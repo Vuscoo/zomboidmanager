@@ -36,6 +36,8 @@ public sealed record BackupRestoreResult(
 public static class BackupRestorer
 {
     internal const string StagingPrefix = ".zm-restore-";
+    /// <summary>SQLite side files; a stale one next to a restored database would corrupt it.</summary>
+    private static readonly string[] DatabaseSuffixes = ["", "-wal", "-shm", "-journal"];
     private const string MetadataEntry = "backup_info.json";
     private const long FreeSpaceReserveBytes = 256L * 1024 * 1024;
 
@@ -147,6 +149,8 @@ public static class BackupRestorer
             // Server/<file> is swapped per file, Saves/Multiplayer/<world> as a whole folder.
             if (parts.Length == 2 && IsName(parts[0], "Server"))
                 targets.Add(Path.Combine("Server", parts[1]));
+            else if (parts.Length == 2 && IsName(parts[0], "db") && GetDatabaseName(parts[1]) is { } database)
+                targets.UnionWith(DatabaseSuffixes.Select(suffix => Path.Combine("db", database + suffix)));
             else if (parts.Length >= 4 && IsName(parts[0], "Saves") && IsName(parts[1], "Multiplayer"))
                 targets.Add(Path.Combine("Saves", "Multiplayer", parts[2]));
             else
@@ -162,6 +166,18 @@ public static class BackupRestorer
             files.Select(pair => (pair.Value, pair.Key)).ToList(),
             targets.ToList(),
             files.Values.Sum(entry => entry.Length));
+    }
+
+    /// <summary>Returns "name.db" for a database or one of its side files, otherwise null.</summary>
+    private static string? GetDatabaseName(string fileName)
+    {
+        foreach (string suffix in DatabaseSuffixes)
+        {
+            if (fileName.EndsWith(".db" + suffix, StringComparison.OrdinalIgnoreCase))
+                return fileName[..^suffix.Length];
+        }
+
+        return null;
     }
 
     private static bool IsName(string value, string expected) =>
@@ -250,6 +266,8 @@ public static class BackupRestorer
                 }
 
                 string fresh = Path.Combine(incoming, target);
+                if (!Path.Exists(fresh))
+                    continue;
                 Move(fresh, live);
                 undo.Push((live, fresh));
             }

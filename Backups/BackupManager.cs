@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Data.Sqlite;
 
 namespace ZomboidManager;
 
@@ -44,8 +45,96 @@ public static class BackupManager
         if (entries.Count == 0)
             return BackupResult.Fail("No important files found to backup. Check Zomboid data path / loaded INI.");
 
-        return WriteArchive(
-            entries, GetBackupsRoot(), zomboidData, config.LastIniFilePath, string.Empty, progress, cancellationToken);
+        string snapshotDir = Path.Combine(Path.GetTempPath(), "zm-backup-db-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            entries.AddRange(CollectAccountDatabases(zomboidData, baseName, snapshotDir));
+            return WriteArchive(
+                entries, GetBackupsRoot(), zomboidData, config.LastIniFilePath, string.Empty, progress, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            return BackupResult.Fail(ex.Message);
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(snapshotDir))
+                    Directory.Delete(snapshotDir, recursive: true);
+            }
+            catch
+            {
+                // ignore temp cleanup races
+            }
+        }
+    }
+
+    /// <summary>
+    /// Player accounts and whitelist live in db/&lt;server&gt;.db. SQLite's own backup is used so a
+    /// database the running server is writing to is still copied in a consistent state.
+    /// </summary>
+    internal static List<BackupFileEntry> CollectAccountDatabases(
+        string zomboidData,
+        string? baseName,
+        string snapshotDir)
+    {
+        var entries = new List<BackupFileEntry>();
+        string dbDir = Path.Combine(zomboidData, "db");
+        if (!Directory.Exists(dbDir))
+            return entries;
+
+        foreach (string database in Directory.GetFiles(dbDir, "*.db"))
+        {
+            string name = Path.GetFileName(database);
+            if (!string.IsNullOrWhiteSpace(baseName)
+                && !string.Equals(name, baseName + ".db", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            try
+            {
+                Directory.CreateDirectory(snapshotDir);
+                string snapshot = Path.Combine(snapshotDir, name);
+                using (var source = OpenDatabase(database, SqliteOpenMode.ReadOnly))
+                using (var copy = OpenDatabase(snapshot, SqliteOpenMode.ReadWriteCreate))
+                    source.BackupDatabase(copy);
+                entries.Add(new BackupFileEntry(snapshot, ToZipPath("db", name)));
+            }
+            catch (SqliteException)
+            {
+                // Locked or unreadable as SQLite: keep the raw file and its recovery journal instead.
+                foreach (string suffix in (string[])["", "-wal", "-journal"])
+                {
+                    if (File.Exists(database + suffix))
+                        entries.Add(new BackupFileEntry(database + suffix, ToZipPath("db", name + suffix)));
+                }
+            }
+        }
+
+        return entries;
+    }
+
+    private static SqliteConnection OpenDatabase(string path, SqliteOpenMode mode)
+    {
+        // Without pooling the file handle is released as soon as the connection is disposed.
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = path,
+            Mode = mode,
+            Pooling = false
+        }.ToString());
+        try
+        {
+            connection.Open();
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Zips the given files into a dated archive. A failed or cancelled run leaves no zip behind.</summary>

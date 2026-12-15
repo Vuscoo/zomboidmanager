@@ -343,7 +343,7 @@
     "sandbox.noFile": "Keine SandboxVars-Datei geladen.",
 
     "backup.title": "Backup-Manager",
-    "backup.hint": "Erstellt ein datiertes .zip unter Backups/ mit wichtigen Server-Configs und Multiplayer-Saves.",
+    "backup.hint": "Erstellt ein datiertes .zip unter Backups/ mit wichtigen Server-Configs, Multiplayer-Saves, Spielerkonten und Whitelist.",
     "backup.create": "Jetzt Backup erstellen",
     "backup.refresh": "Liste aktualisieren",
     "backup.close": "Schließen",
@@ -357,7 +357,7 @@
     "backup.progressWait": "Save-Dateien werden in ein Zip-Archiv gepackt…",
     "backup.progressCount": "{done} / {total} Dateien ({percent}%)",
     "backup.restore": "Wiederherstellen",
-    "backup.restoreConfirm": "{name} wiederherstellen?\n\nDie aktuelle Welt und die Server-Konfiguration werden durch den Stand aus diesem Backup ersetzt. Der aktuelle Stand wird vorher als neues Backup gesichert. Der Server muss gestoppt sein.",
+    "backup.restoreConfirm": "{name} wiederherstellen?\n\nDie aktuelle Welt, die Server-Konfiguration und (falls enthalten) Spielerkonten, Whitelist und Bans werden durch den Stand aus diesem Backup ersetzt. Der aktuelle Stand wird vorher als neues Backup gesichert. Der Server muss gestoppt sein.",
     "backup.restoreProgressTitle": "Backup wird wiederhergestellt…",
     "backup.restoreProgressWait": "Aktueller Stand wird gesichert, danach wird das Backup entpackt…",
     "backup.scheduleTitle": "Automatische Backups",

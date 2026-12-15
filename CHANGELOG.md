@@ -6,6 +6,7 @@ This release brings the work of [catgirl3d](https://github.com/catgirl3d)'s fork
 
 ### New
 - **Restore backups** — every zip in the Backup Manager has a Restore button that brings back its world and server configuration. The server must be stopped; the current state is saved as a new `_before-restore` backup first, and if anything goes wrong the previous files are put back
+- **Player accounts in backups** — new backups include the server's account database (player accounts, access levels, whitelist, and bans), and Restore brings it back. Older backups without it leave the current accounts untouched
 
 ### Improved
 - **Official updates and links** — in-app updates come from the official Vuscoo repository, and the Discord and Donate buttons are available in Help. If you use a fork build (v1.1.1 or v1.2.0), install this EXE manually once

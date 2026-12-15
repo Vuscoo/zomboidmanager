@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using Microsoft.Data.Sqlite;
 
 namespace ZomboidManager.Tests;
 
@@ -136,6 +137,8 @@ public sealed class BackupRestorerTests : IDisposable
     [InlineData("Saves/Multiplayer/../x/evil.txt")]
     [InlineData("Saves/Multiplayer/loose.txt")]
     [InlineData("Lua/evil.lua")]
+    [InlineData("db/evil.exe")]
+    [InlineData("db/sub/evil.db")]
     public void Restore_RejectsPathsABackupNeverContains(string entryName)
     {
         SeedLiveServer();
@@ -212,6 +215,95 @@ public sealed class BackupRestorerTests : IDisposable
         }
 
         AssertLiveUntouched();
+    }
+
+    private static SqliteConnection OpenDb(string path)
+    {
+        var connection = new SqliteConnection($"Data Source={path};Pooling=False");
+        connection.Open();
+        return connection;
+    }
+
+    private static void Execute(SqliteConnection connection, string sql)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+
+    private string ReadAccounts()
+    {
+        using SqliteConnection connection = OpenDb(Path.Combine(Data, "db", "servertest.db"));
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "SELECT group_concat(username) FROM whitelist";
+        return command.ExecuteScalar()?.ToString() ?? "";
+    }
+
+    private string ZipEntries(List<BackupFileEntry> entries)
+    {
+        BackupResult result = BackupManager.WriteArchive(entries, Backups, Data, null, "", null, default);
+        Assert.True(result.Success, result.Message);
+        return result.Path!;
+    }
+
+    [Fact]
+    public void AccountDatabase_IsBackedUpWhileOpenAndRestored()
+    {
+        Directory.CreateDirectory(Path.Combine(Data, "db"));
+        string snapshots = Path.Combine(_root, "snapshots");
+        string zip;
+        using (SqliteConnection server = OpenDb(Path.Combine(Data, "db", "servertest.db")))
+        {
+            // WAL keeps fresh rows outside the .db file, so a plain file copy would miss alice.
+            Execute(server, "PRAGMA journal_mode=WAL; CREATE TABLE whitelist(username TEXT); INSERT INTO whitelist VALUES('alice');");
+            WriteLive(@"db\other.db", "another server");
+
+            List<BackupFileEntry> entries = BackupManager.CollectAccountDatabases(Data, "servertest", snapshots);
+            Assert.Equal("db/servertest.db", Assert.Single(entries).ZipPath);
+            zip = ZipEntries(entries);
+            Execute(server, "DELETE FROM whitelist; INSERT INTO whitelist VALUES('mallory');");
+        }
+
+        BackupRestoreResult result = Restore(zip);
+        Assert.Equal(BackupRestoreStatus.Success, result.Status);
+        Assert.Equal("alice", ReadAccounts());
+        Assert.Equal("another server", ReadLive(@"db\other.db"));
+
+        Assert.Equal(BackupRestoreStatus.Success, Restore(result.SafetyBackupPath!).Status);
+        Assert.Equal("mallory", ReadAccounts());
+    }
+
+    [Fact]
+    public void AccountDatabase_StaleSideFilesAreRemovedOnRestore()
+    {
+        WriteLive(@"db\servertest.db", "live");
+        WriteLive(@"db\servertest.db-journal", "stale");
+
+        Assert.Equal(BackupRestoreStatus.Success, Restore(CreateZip(("db/servertest.db", "backup"))).Status);
+
+        Assert.Equal("backup", ReadLive(@"db\servertest.db"));
+        Assert.False(File.Exists(Path.Combine(Data, @"db\servertest.db-journal")));
+    }
+
+    [Fact]
+    public void AccountDatabase_FallsBackToARawCopyWhenSqliteCannotReadIt()
+    {
+        WriteLive(@"db\servertest.db", "this is not a SQLite database, but it is still worth keeping");
+
+        List<BackupFileEntry> entries = BackupManager.CollectAccountDatabases(
+            Data, "servertest", Path.Combine(_root, "snapshots"));
+
+        Assert.Equal(Path.Combine(Data, "db", "servertest.db"), Assert.Single(entries).SourcePath);
+    }
+
+    [Fact]
+    public void Restore_OlderBackupWithoutAccountsKeepsTheCurrentOnes()
+    {
+        SeedLiveServer();
+        WriteLive(@"db\servertest.db", "accounts");
+
+        Assert.Equal(BackupRestoreStatus.Success, Restore(CreateServerZip()).Status);
+        Assert.Equal("accounts", ReadLive(@"db\servertest.db"));
     }
 
     [Fact]
