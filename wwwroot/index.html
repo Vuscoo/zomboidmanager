@@ -988,6 +988,20 @@
                 </button>
               </div>
             </div>
+            <div class="settings-section" style="margin-top:20px">
+              <h4 data-i18n="backup.keepTitle">Delete old backups</h4>
+              <label class="form-field" style="max-width:420px">
+                <span data-i18n="backup.keepCount">Number of backups to keep (0 = keep all)</span>
+                <input id="backup-keep-count" type="number" min="0" max="999" step="1" value="0" style="max-width:120px" />
+              </label>
+              <p class="muted" style="margin:8px 0 0" data-i18n="backup.keepHint">After each successful backup, the oldest backups of this server beyond this number are permanently deleted. Renamed zips, copies saved before a restore, and old folder backups are never deleted.</p>
+              <div class="button-row" style="margin-top:12px">
+                <button class="btn" type="button" id="backup-keep-save">
+                  <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+                  <span data-i18n="backup.keepSave">Save</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <div id="broadcast-panel" class="card hidden">

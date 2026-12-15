@@ -45,6 +45,9 @@ public class AppConfig
 
     public BackupScheduleConfig BackupSchedule { get; set; } = new();
 
+    /// <summary>Backups to keep per server; older ones are deleted after a new backup. 0 keeps all.</summary>
+    public int BackupKeepCount { get; set; }
+
     public ModUpdateAutoRestartConfig ModUpdateAutoRestart { get; set; } = new();
 
     /// <summary>

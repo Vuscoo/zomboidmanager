@@ -26,6 +26,7 @@
     "Time": "03:00",
     "OneTimeDateTime": ""
   },
+  "BackupKeepCount": 0,
   "ModUpdateAutoRestart": {
     "Enabled": false,
     "WarningMessage": "",

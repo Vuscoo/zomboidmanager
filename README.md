@@ -44,7 +44,7 @@ https://github.com/user-attachments/assets/d56770f2-6d71-4295-ab10-fcc8029d1ee5
 
 ### Tools
 - Hub for backups, broadcasts, players, Discord, logs, mods, SteamCMD server update, and admin commands
-- **Backup Manager** — dated zip of server configs, Multiplayer world, and player accounts / whitelist; Backup Now or weekly / one-time schedules; one-click restore that saves the current state first; progress in a corner panel (cancel supported)
+- **Backup Manager** — dated zip of server configs, Multiplayer world, and player accounts / whitelist; Backup Now or weekly / one-time schedules; one-click restore that saves the current state first; optional automatic deletion of old backups; progress in a corner panel (cancel supported)
 - **Log Analyzer** — readable table from the server `logs` folder and `Zomboid\Logs`; filter by level / category, search, ERROR/WARN tinting, row context, System Info / Mod Info panels
 - **Server update (SteamCMD)** — check/update the dedicated server to the configured Steam branch (B42 Stable by default); SteamCMD is found automatically, or downloaded from Settings → Paths, Server update, or Mod Manager when missing
 - **Server Broadcaster** — up to 5 scheduled in-game announcements via RCON (vanilla `servermsg` banner) plus Send Now

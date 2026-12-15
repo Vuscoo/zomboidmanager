@@ -126,6 +126,7 @@ public partial class MainForm
             });
             if (result.Success)
             {
+                await PruneOldBackupsAsync(result.Path!);
                 HandleListBackups();
                 if (fromScheduler)
                 {
@@ -355,11 +356,41 @@ public partial class MainForm
         LastIniFilePath = source.LastIniFilePath
     };
 
+    private async Task PruneOldBackupsAsync(string newBackupPath)
+    {
+        int keep = BackupRetention.ClampKeepCount(_config.BackupKeepCount);
+        try
+        {
+            BackupRetentionResult pruned = await Task.Run(() => BackupRetention.Prune(newBackupPath, keep));
+            if (pruned.Deleted.Count > 0)
+                SendToWeb("log", Ui("backup.pruned", pruned.Deleted.Count, string.Join(", ", pruned.Deleted)));
+            if (pruned.Failed.Count > 0)
+                SendToWeb("log", Ui("backup.pruneFailed", string.Join(", ", pruned.Failed)));
+        }
+        catch (Exception ex)
+        {
+            // The new backup is fine; a cleanup problem must not report it as failed.
+            SendToWeb("log", Ui("backup.pruneFailed", ex.Message));
+        }
+    }
+
+    private void HandleSaveBackupRetention(JsonElement data)
+    {
+        _config.BackupKeepCount = BackupRetention.ClampKeepCount(
+            ReadJsonInt(data, "keepCount", _config.BackupKeepCount));
+        ConfigManager.Save(_config);
+        HandleListBackups();
+        SendToWeb("log", _config.BackupKeepCount > 0
+            ? Ui("backup.keepSaved", _config.BackupKeepCount)
+            : Ui("backup.keepAllSaved"));
+    }
+
     private void HandleListBackups()
     {
         List<BackupInfo> backups = BackupManager.ListBackups();
         SendToWeb("backup_list", new
         {
+            keepCount = BackupRetention.ClampKeepCount(_config.BackupKeepCount),
             backups = backups.Select(b => new
             {
                 name = b.Name,

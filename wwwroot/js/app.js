@@ -2650,6 +2650,17 @@
   }
 
   function setupBackupScheduleControls() {
+    document.getElementById("backup-keep-save")?.addEventListener("click", () => {
+      const input = document.getElementById("backup-keep-count");
+      // An empty or invalid value must never turn into "delete more than intended".
+      if (!input || input.value.trim() === "" || !input.checkValidity()) {
+        input?.reportValidity();
+        input?.focus();
+        return;
+      }
+      sendToCSharp("save_backup_retention", { keepCount: Number(input.value) });
+      showToast(tr("backup.keepSaved"), true);
+    });
     document.getElementById("backup-schedule-mode")?.addEventListener("change", updateBackupScheduleModeUi);
     document.getElementById("backup-schedule-save")?.addEventListener("click", () => {
       const days = Array.from(document.querySelectorAll("#backup-days input[data-day]:checked"))
@@ -4173,6 +4184,10 @@
     const list = document.getElementById("backup-list");
     if (!list) {
       return;
+    }
+    const keepInput = document.getElementById("backup-keep-count");
+    if (keepInput && payload?.keepCount !== undefined && document.activeElement !== keepInput) {
+      keepInput.value = String(payload.keepCount);
     }
     const backups = payload?.backups || [];
     if (!backups.length) {

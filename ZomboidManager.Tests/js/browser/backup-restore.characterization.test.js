@@ -51,6 +51,21 @@ describe("backup restore", () => {
     assert.deepEqual(await app.sent(), []);
   });
 
+  test("keep count is shown, validated, and saved", async () => {
+    await app.send({ type: "backup_list", payload: { keepCount: 7, backups: [] } });
+    assert.equal(await app.value("#backup-keep-count"), "7");
+
+    for (const invalid of ["", "-1", "2.5"]) {
+      await app.setValue("#backup-keep-count", invalid);
+      await app.click("#backup-keep-save");
+    }
+    assert.deepEqual(await app.sent(), []);
+
+    await app.setValue("#backup-keep-count", "5");
+    await app.click("#backup-keep-save");
+    assert.deepEqual(await app.sent(), [{ action: "save_backup_retention", data: { keepCount: 5 } }]);
+  });
+
   test("progress shows the restore title and locks Cancel during the swap", async () => {
     const progress = { operation: "restore", active: true, done: 1, total: 2, percent: 50, file: "a" };
     await app.send({ type: "backup_progress", payload: { ...progress, cancellable: true } });

@@ -529,6 +529,10 @@ public partial class MainForm : Form
                     HandleListBackups();
                     break;
 
+                case "save_backup_retention":
+                    HandleSaveBackupRetention(message.Data);
+                    break;
+
                 case "save_backup_schedule":
                     HandleSaveBackupSchedule(message.Data);
                     break;

@@ -4,15 +4,28 @@
 
 This release brings the work of [catgirl3d](https://github.com/catgirl3d)'s fork into the official project, including everything listed under v1.1.1 and v1.2.0 below, which were released only in the fork. Many thanks to catgirl3d!
 
+### Highlights since v1.1.0
+- **Safer stop and restart** — the server saves and confirms it before it is stopped. Stopping or restarting a running server now requires RCON
+- **Reliable server status** — online is confirmed by RCON or the current server log, including portable servers and servers started before the manager
+- **Mod Manager** — add mods by Workshop URL or ID, with SteamCMD download when needed
+- **SteamCMD setup** — found automatically or downloaded from inside the app
+- **Player management** — working XP and ban commands, and access levels that can be removed again
+- **Config editor** — unsaved edits and changes made outside the app are protected
+- **New look** — redesigned tabs, SVG icons, dark title bar, and a Ukrainian translation
+
 ### New
 - **Restore backups** — every zip in the Backup Manager has a Restore button that brings back its world and server configuration. The server must be stopped; the current state is saved as a new `_before-restore` backup first, and if anything goes wrong the previous files are put back
 - **Player accounts in backups** — new backups include the server's account database (player accounts, access levels, whitelist, and bans), and Restore brings it back. Older backups without it leave the current accounts untouched
+- **Delete old backups automatically** — choose in the Backup Manager how many backups to keep. After each successful backup the oldest ones of the same server are deleted; renamed zips, `_before-restore` copies, and old folder backups always stay. Off by default
 
 ### Improved
 - **Backups of a running server** — the manager now tells the server to save over RCON before copying files, for manual and scheduled backups. If saving is not possible or not confirmed, the backup is still created and the message says that recent progress may be missing
+- **Mod update restart progress** — the Restarts tab shows the live state of a pending mod-update restart: countdown, waiting for an empty server, shutting down, and starting
+- **More complete German UI** — server.ini and SandboxVars labels, file dialogs, restart warnings, and backup messages now follow the selected language
 - **Official updates and links** — in-app updates come from the official Vuscoo repository, and the Discord and Donate buttons are available in Help. If you use a fork build (v1.1.1 or v1.2.0), install this EXE manually once
 
 ### Fixed
+- **Backups created in the same second** — a second backup no longer overwrites the first one
 - **.NET security update** — the app now ships with .NET 10.0.16, which fixes two denial-of-service vulnerabilities in JSON processing (CVE-2026-128145, CVE-2026-136570)
 - **Multiple servers on one machine** — Stop, Restart, and close now only terminate the server configured in the manager: a second Project Zomboid server in another folder keeps running and no longer counts as this server's online status. Switching to a new server folder without a recognizable launcher also drops the previous StartServer.bat from the ownership check. A server installed directly in a drive root is recognized by its bundled Java, without claiming other programs on that drive.
 - **Mod update auto-restart reliability** — `mod_update_state.json` is now written atomically and retains committed timestamps in memory if saving to disk fails (e.g., read-only folder or full disk), preventing a 15-minute restart loop; scheduled checks started while the server is still booting wait for the new launch before committing, and Discord `Mods updated` notices are no longer sent on manual non-mod restarts or repeated on failed auto-restart retries. Scheduled checks without updates no longer show a toast, and a repeated pending auto-restart no longer repeats the update toast or log entry.
