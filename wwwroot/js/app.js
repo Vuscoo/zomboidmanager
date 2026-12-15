@@ -5139,6 +5139,7 @@
     const cancelled = Boolean(message.payload?.cancelled);
     const text = message.payload?.message
       || (cancelled ? tr("backup.cancelled") : (success ? tr("backup.created") : tr("backup.failed")));
+    const outdatedWarning = Boolean(message.payload?.mayBeOutdated);
     if (message.payload?.operation === "restore") {
       showToast(text, success, 9000);
       if (success) {
@@ -5152,7 +5153,7 @@
       }
       return;
     }
-    showToast(text, success);
+    showToast(text, success, outdatedWarning ? 9000 : undefined);
     return;
   }
 

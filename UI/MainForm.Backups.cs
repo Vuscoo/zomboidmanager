@@ -88,6 +88,8 @@ public partial class MainForm
                 });
             });
 
+            BackupPreSaveResult preSave = await SaveWorldBeforeBackupAsync(token);
+
             BackupResult result = await Task.Run(
                 () => BackupManager.CreateBackup(snapshot, progress, token),
                 token).ConfigureAwait(true);
@@ -106,6 +108,12 @@ public partial class MainForm
                 : result.Success
                     ? Ui("backup.resultCreated", result.FileCount, Path.GetFileName(result.Path ?? ""))
                     : result.Message;
+            if (result.Success && preSave.MayBeOutdated)
+            {
+                displayMessage += " " + (preSave.Outcome == BackupPreSaveOutcome.RconNotConfigured
+                    ? Ui("backup.notSavedNoRcon")
+                    : Ui("backup.notSavedUnconfirmed", preSave.Response));
+            }
 
             SendToWeb("backup_result", new
             {
@@ -113,7 +121,8 @@ public partial class MainForm
                 cancelled = result.Cancelled,
                 message = displayMessage,
                 path = result.Path,
-                fileCount = result.FileCount
+                fileCount = result.FileCount,
+                mayBeOutdated = preSave.MayBeOutdated
             });
             if (result.Success)
             {
@@ -122,6 +131,10 @@ public partial class MainForm
                 {
                     SendToWeb("log", Ui("backup.completed", displayMessage));
                     _backupScheduler.MarkOneTimeDone();
+                }
+                else if (preSave.MayBeOutdated)
+                {
+                    SendToWeb("log", displayMessage);
                 }
             }
             else if (fromScheduler)
@@ -177,6 +190,42 @@ public partial class MainForm
             try { _backupCts?.Dispose(); } catch { /* ignore */ }
             _backupCts = null;
         }
+    }
+
+    private async Task<BackupPreSaveResult> SaveWorldBeforeBackupAsync(CancellationToken token)
+    {
+        bool running = await Task.Run(_serverProcessManager.IsPzServerJavaRunning, token);
+        bool rconConfigured = IsRconConfigured();
+        if (running && rconConfigured)
+        {
+            SendToWeb("backup_progress", new
+            {
+                active = true,
+                done = 0,
+                total = 0,
+                percent = 0,
+                file = Ui("backup.savingWorld"),
+                cancellable = true
+            });
+            SendToWeb("server_console", new { line = Ui("rcon.prefix", "save") });
+        }
+
+        BackupPreSaveResult result = await BackupPreSave.RunAsync(
+            running,
+            rconConfigured,
+            ct => _rconManager.SendCommandAsync(
+                _config.RconHost,
+                _config.RconPort,
+                _config.RconPassword,
+                "save",
+                TimeSpan.FromSeconds(15),
+                ct,
+                allowRetry: true),
+            BackupPreSave.DefaultSettleDelay,
+            token);
+        if (result.Response.Length > 0)
+            SendToWeb("server_console", new { line = Ui("rcon.response", result.Response) });
+        return result;
     }
 
     private async Task HandleRestoreBackupAsync(string backupName)

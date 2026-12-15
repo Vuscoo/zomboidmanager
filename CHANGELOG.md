@@ -9,6 +9,7 @@ This release brings the work of [catgirl3d](https://github.com/catgirl3d)'s fork
 - **Player accounts in backups** — new backups include the server's account database (player accounts, access levels, whitelist, and bans), and Restore brings it back. Older backups without it leave the current accounts untouched
 
 ### Improved
+- **Backups of a running server** — the manager now tells the server to save over RCON before copying files, for manual and scheduled backups. If saving is not possible or not confirmed, the backup is still created and the message says that recent progress may be missing
 - **Official updates and links** — in-app updates come from the official Vuscoo repository, and the Discord and Donate buttons are available in Help. If you use a fork build (v1.1.1 or v1.2.0), install this EXE manually once
 
 ### Fixed
