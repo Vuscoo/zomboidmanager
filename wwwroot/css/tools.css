@@ -293,7 +293,17 @@
   border-radius: var(--radius-sm);
 }
 
+.backup-item > div {
+  min-width: 0;
+}
+
+.backup-item .btn {
+  flex: none;
+  align-self: center;
+}
+
 .backup-item code {
+  overflow-wrap: anywhere;
   font-size: 11px;
   opacity: 0.7;
 }

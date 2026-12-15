@@ -179,6 +179,125 @@ public partial class MainForm
         }
     }
 
+    private async Task HandleRestoreBackupAsync(string backupName)
+    {
+        void Reply(bool success, string message, bool cancelled = false)
+        {
+            SendToWeb("backup_result", new { operation = "restore", success, cancelled, message });
+            SendToWeb("log", message);
+        }
+
+        void PushProgress(bool active, BackupProgressUpdate? update, bool cancellable) =>
+            SendToWeb("backup_progress", new
+            {
+                operation = "restore",
+                active,
+                done = update?.Done ?? 0,
+                total = update?.Total ?? 0,
+                percent = update?.Percent ?? 0,
+                file = update?.CurrentFile ?? "",
+                cancellable
+            });
+
+        if (_backupInProgress)
+        {
+            Reply(false, Ui(_backupRestoreInFlight ? "backup.restoreRunning" : "backup.alreadyRunning"));
+            return;
+        }
+
+        if (IsServerMaintenanceActive)
+        {
+            Reply(false, ResolveMaintenanceBlockMessage("restart.inProgress"));
+            return;
+        }
+
+        // Only names from our own list are accepted, never a path from the page.
+        BackupInfo? backup = BackupManager.ListBackups().FirstOrDefault(b =>
+            b.IsZip && string.Equals(b.Name, backupName, StringComparison.OrdinalIgnoreCase));
+        if (backup is null)
+        {
+            Reply(false, Ui("backup.restoreNotFound", backupName));
+            return;
+        }
+
+        _backupInProgress = true;
+        _backupRestoreInFlight = true;
+        var cts = new CancellationTokenSource();
+        _backupCts = cts;
+        CancellationToken token = cts.Token;
+        bool finished = false;
+        PushProgress(true, null, cancellable: true);
+
+        try
+        {
+            await _serverBootMonitor.EvaluateAsync();
+            if (ServerStartGuard.ShouldBlockStart(
+                    _serverBootMonitor.Snapshot.State,
+                    _serverProcessManager.IsPzServerJavaRunning()))
+            {
+                Reply(false, Ui("backup.restoreServerRunning"));
+                return;
+            }
+
+            string? dataPath = ServerDataPathResolver.ResolveConfigured(_config).DataPath;
+            bool swapping = false;
+            var progress = new Progress<BackupProgressUpdate>(update =>
+            {
+                if (!finished && !swapping && !token.IsCancellationRequested)
+                    PushProgress(true, update, cancellable: true);
+            });
+            IProgress<bool> swapStarted = new Progress<bool>(_ =>
+            {
+                swapping = true;
+                if (!finished)
+                    PushProgress(true, null, cancellable: false);
+            });
+
+            BackupRestoreResult result = await Task.Run(() => BackupRestorer.Restore(
+                backup.Path,
+                dataPath,
+                BackupManager.GetBackupsRoot(),
+                _serverProcessManager.IsPzServerJavaRunning,
+                progress,
+                () => swapStarted.Report(true),
+                token));
+
+            string safetyName = Path.GetFileName(result.SafetyBackupPath ?? "");
+            string message = result.Status switch
+            {
+                BackupRestoreStatus.Success => safetyName.Length > 0
+                    ? Ui("backup.restoreDone", result.Detail, result.FileCount, safetyName)
+                    : Ui("backup.restoreDoneNoSafety", result.Detail, result.FileCount),
+                BackupRestoreStatus.Cancelled => Ui("backup.restoreCancelled"),
+                BackupRestoreStatus.InvalidBackup => Ui("backup.restoreInvalid", result.Detail),
+                BackupRestoreStatus.DataFolderMissing => Ui("backup.restoreNoDataFolder"),
+                BackupRestoreStatus.NotEnoughSpace => Ui("backup.restoreNoSpace", result.Detail),
+                BackupRestoreStatus.SafetyBackupFailed => Ui("backup.restoreSafetyFailed", result.Detail),
+                BackupRestoreStatus.ServerRunning => Ui("backup.restoreServerRunning"),
+                BackupRestoreStatus.RollbackFailed => Ui("backup.restoreRollbackFailed", result.Detail, safetyName),
+                _ => Ui("backup.restoreFailed", result.Detail)
+            };
+            if (result.Status is BackupRestoreStatus.Failed or BackupRestoreStatus.RollbackFailed)
+                AppLog.Write($"Backup restore {result.Status}: {result.Detail}");
+
+            Reply(result.Success, message, result.Status == BackupRestoreStatus.Cancelled);
+        }
+        catch (Exception ex)
+        {
+            Reply(false, Ui("backup.restoreFailed", ex.Message));
+        }
+        finally
+        {
+            finished = true;
+            _backupInProgress = false;
+            _backupRestoreInFlight = false;
+            _backupCts = null;
+            cts.Dispose();
+            PushProgress(false, null, cancellable: false);
+            HandleListBackups();
+        }
+    }
+
     private static AppConfig CloneConfigForBackup(AppConfig source) => new()
     {
         ServerPath = source.ServerPath,

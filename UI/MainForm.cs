@@ -79,6 +79,7 @@ public partial class MainForm : Form
     private readonly bool _isFirstStart;
     private int? _lastDiscordCustomHour;
     private bool _backupInProgress;
+    private bool _backupRestoreInFlight;
     private CancellationTokenSource? _backupCts;
     private readonly HashSet<int> _broadcastInFlight = new();
     private LogAnalyzeSession? _logSession;
@@ -518,6 +519,10 @@ public partial class MainForm : Form
 
                 case "cancel_backup":
                     CancelBackupInProgress();
+                    break;
+
+                case "restore_backup":
+                    _ = HandleRestoreBackupAsync(ReadJsonString(message.Data, "name"));
                     break;
 
                 case "list_backups":

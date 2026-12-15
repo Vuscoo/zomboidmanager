@@ -32,6 +32,17 @@ public class ServerMaintenanceGuardTests
     }
 
     [Fact]
+    public void IsActive_ReportsABackupRestoreInFlight()
+    {
+        Assert.True(ServerMaintenanceGuard.IsActive(
+            false,
+            false,
+            false,
+            false,
+            backupRestoreInFlight: true));
+    }
+
+    [Fact]
     public void IsActive_IsFalseWhenNoOperationRuns()
     {
         Assert.False(ServerMaintenanceGuard.IsActive(false, false, false, false));

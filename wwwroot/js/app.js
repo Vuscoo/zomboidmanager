@@ -2460,7 +2460,7 @@
     }
   }
 
-  function setBackupProgressModal(active, done, file, total, percent) {
+  function setBackupProgressModal(active, done, file, total, percent, restoring = false, cancellable = true) {
     const modal = document.getElementById("backup-progress-modal");
     if (!modal) {
       return;
@@ -2469,6 +2469,10 @@
     const count = document.getElementById("backup-progress-count");
     const fileEl = document.getElementById("backup-progress-file");
     const bar = document.getElementById("backup-progress-bar");
+    const title = document.getElementById("backup-progress-title");
+    if (title && active) {
+      title.textContent = restoring ? tr("backup.restoreProgressTitle") : tr("backup.progressTitle");
+    }
     const cancelBtn = document.getElementById("backup-progress-cancel");
 
     const totalN = Number(total) || 0;
@@ -2495,10 +2499,10 @@
     if (fileEl && file) {
       fileEl.textContent = file;
     } else if (fileEl && active) {
-      fileEl.textContent = tr("backup.progressWait");
+      fileEl.textContent = restoring ? tr("backup.restoreProgressWait") : tr("backup.progressWait");
     }
     if (cancelBtn) {
-      cancelBtn.disabled = !active;
+      cancelBtn.disabled = !active || !cancellable;
     }
   }
 
@@ -4178,12 +4182,32 @@
     list.innerHTML = backups.map((b) => `
       <div class="backup-item">
         <div>
-          <strong>${b.name || ""}</strong>
-          <div class="muted">${b.createdAt || ""}${b.sizeLabel ? ` · ${b.sizeLabel}` : ""}${b.isZip ? " · zip" : ""}</div>
-          <code>${b.path || ""}</code>
+          <strong>${escapeHtml(b.name || "")}</strong>
+          <div class="muted">${escapeHtml(b.createdAt || "")}${b.sizeLabel ? ` · ${escapeHtml(b.sizeLabel)}` : ""}${b.isZip ? " · zip" : ""}</div>
+          <code>${escapeHtml(b.path || "")}</code>
         </div>
+        ${b.isZip ? `
+        <button class="btn secondary" type="button" data-restore-backup="${escapeHtml(b.name || "")}">
+          <svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg>
+          <span>${escapeHtml(tr("backup.restore"))}</span>
+        </button>` : ""}
       </div>
     `).join("");
+    list.querySelectorAll("[data-restore-backup]").forEach((button) => {
+      button.addEventListener("click", () => requestBackupRestore(button.dataset.restoreBackup));
+    });
+  }
+
+  function requestBackupRestore(name) {
+    const dirty = isConfigDirty("config-categories-container")
+      || isConfigDirty("sandbox-categories-container");
+    if (dirty && !confirm(tr("config.discardEditsConfirm"))) {
+      return;
+    }
+    if (!confirm(fillTemplate("backup.restoreConfirm", { name }))) {
+      return;
+    }
+    sendToCSharp("restore_backup", { name });
   }
 
   function renderModList(payload) {
@@ -5097,7 +5121,9 @@
       message.payload?.done || 0,
       message.payload?.file || "",
       message.payload?.total || 0,
-      message.payload?.percent
+      message.payload?.percent,
+      message.payload?.operation === "restore",
+      message.payload?.cancellable !== false
     );
     return;
   }
@@ -5113,6 +5139,19 @@
     const cancelled = Boolean(message.payload?.cancelled);
     const text = message.payload?.message
       || (cancelled ? tr("backup.cancelled") : (success ? tr("backup.created") : tr("backup.failed")));
+    if (message.payload?.operation === "restore") {
+      showToast(text, success, 9000);
+      if (success) {
+        // The editors still show the replaced files; unsaved edits were confirmed before the restore.
+        if (currentIniPath) {
+          requestIniLoad(currentIniPath, true);
+        }
+        if (currentSandboxPath) {
+          requestSandboxLoad(currentSandboxPath, true);
+        }
+      }
+      return;
+    }
     showToast(text, success);
     return;
   }

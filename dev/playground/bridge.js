@@ -228,6 +228,11 @@
     ["get_stats_history", (data) => push("stats_history", buildHistory(data && data.range))],
     ["list_config_profiles", () => push("config_profiles", { profiles: clone(fixtures.configProfiles) })],
     ["list_backups", () => push("backup_list", { backups: clone(fixtures.backups) })],
+    ["restore_backup", (data) => push("backup_result", {
+      operation: "restore",
+      success: true,
+      message: `Backup ${(data && data.name) || ""} restored.`
+    })],
     ["get_backup_schedule", () => push("backup_schedule_status", { backupSchedule: clone(fixtures.backupSchedule) })],
     ["save_backup_schedule", (data) => {
       push("backup_schedule_status", {

@@ -44,9 +44,26 @@ public static class BackupManager
         if (entries.Count == 0)
             return BackupResult.Fail("No important files found to backup. Check Zomboid data path / loaded INI.");
 
-        Directory.CreateDirectory(GetBackupsRoot());
+        return WriteArchive(
+            entries, GetBackupsRoot(), zomboidData, config.LastIniFilePath, string.Empty, progress, cancellationToken);
+    }
+
+    /// <summary>Zips the given files into a dated archive. A failed or cancelled run leaves no zip behind.</summary>
+    internal static BackupResult WriteArchive(
+        List<BackupFileEntry> entries,
+        string backupsRoot,
+        string zomboidData,
+        string? lastIniFilePath,
+        string nameSuffix,
+        IProgress<BackupProgressUpdate>? progress,
+        CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(backupsRoot);
         string stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
-        string zipPath = Path.Combine(GetBackupsRoot(), stamp + ".zip");
+        string zipPath = Path.Combine(backupsRoot, stamp + nameSuffix + ".zip");
+        // Never replace an existing backup, even when two are created within the same second.
+        for (int copy = 2; File.Exists(zipPath); copy++)
+            zipPath = Path.Combine(backupsRoot, $"{stamp}{nameSuffix}_{copy}.zip");
         string partialPath = zipPath + ".partial";
 
         TryDelete(partialPath);
@@ -101,7 +118,7 @@ public static class BackupManager
                 {
                     createdAt = DateTime.Now.ToString("o"),
                     zomboidDataPath = zomboidData,
-                    lastIniFilePath = config.LastIniFilePath,
+                    lastIniFilePath,
                     fileCount = entries.Count,
                     format = "zip"
                 };
@@ -115,8 +132,6 @@ public static class BackupManager
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (File.Exists(zipPath))
-                File.Delete(zipPath);
             File.Move(partialPath, zipPath);
 
             Report(Path.GetFileName(zipPath), force: true);
@@ -236,6 +251,24 @@ public static class BackupManager
         return entries;
     }
 
+    /// <summary>Lists every current file below the given relative paths, including folders normal backups skip.</summary>
+    internal static List<BackupFileEntry> CollectExisting(string root, IEnumerable<string> relativePaths)
+    {
+        var entries = new List<BackupFileEntry>();
+        foreach (string relative in relativePaths)
+        {
+            string path = Path.Combine(root, relative);
+            if (File.Exists(path))
+                entries.Add(new BackupFileEntry(path, ToZipPath(relative)));
+            else if (Directory.Exists(path))
+                entries.AddRange(Directory
+                    .EnumerateFiles(path, "*", SearchOption.AllDirectories)
+                    .Select(file => new BackupFileEntry(file, ToZipPath(Path.GetRelativePath(root, file)))));
+        }
+
+        return entries;
+    }
+
     private static void CollectDirectoryFiles(string sourceDir, string zipPrefix, List<BackupFileEntry> entries)
     {
         foreach (string dir in Directory.GetDirectories(sourceDir))
@@ -272,35 +305,36 @@ public static class BackupManager
         }
     }
 
-    private sealed class ProgressThrottle
+}
+
+internal sealed class ProgressThrottle
+{
+    private readonly TimeSpan _minInterval;
+    private readonly int _fileBatch;
+    private DateTime _lastReportUtc = DateTime.MinValue;
+    private int _lastReportedDone;
+
+    public ProgressThrottle(TimeSpan minInterval, int fileBatch)
     {
-        private readonly TimeSpan _minInterval;
-        private readonly int _fileBatch;
-        private DateTime _lastReportUtc = DateTime.MinValue;
-        private int _lastReportedDone;
+        _minInterval = minInterval;
+        _fileBatch = Math.Max(1, fileBatch);
+    }
 
-        public ProgressThrottle(TimeSpan minInterval, int fileBatch)
-        {
-            _minInterval = minInterval;
-            _fileBatch = Math.Max(1, fileBatch);
-        }
+    public bool ShouldReport(int done, bool force)
+    {
+        if (force)
+            return true;
+        if (done - _lastReportedDone >= _fileBatch)
+            return true;
+        if (DateTime.UtcNow - _lastReportUtc >= _minInterval)
+            return true;
+        return false;
+    }
 
-        public bool ShouldReport(int done, bool force)
-        {
-            if (force)
-                return true;
-            if (done - _lastReportedDone >= _fileBatch)
-                return true;
-            if (DateTime.UtcNow - _lastReportUtc >= _minInterval)
-                return true;
-            return false;
-        }
-
-        public void MarkReported(int done)
-        {
-            _lastReportedDone = done;
-            _lastReportUtc = DateTime.UtcNow;
-        }
+    public void MarkReported(int done)
+    {
+        _lastReportedDone = done;
+        _lastReportUtc = DateTime.UtcNow;
     }
 }
 

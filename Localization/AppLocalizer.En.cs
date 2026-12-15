@@ -153,6 +153,18 @@ public static partial class AppLocalizer
 
             // Backup
             ["backup.cancelRequested"] = "Backup cancel requested.",
+            ["backup.restoreRunning"] = "A backup is being restored. Wait for it to finish.",
+            ["backup.restoreNotFound"] = "Backup not found: {0}",
+            ["backup.restoreServerRunning"] = "Stop the server before restoring a backup. Nothing was changed.",
+            ["backup.restoreDone"] = "Backup {0} restored ({1} files). The previous state was saved as {2}.",
+            ["backup.restoreDoneNoSafety"] = "Backup {0} restored ({1} files).",
+            ["backup.restoreCancelled"] = "Restore cancelled. Nothing was changed.",
+            ["backup.restoreInvalid"] = "This backup is damaged or not valid, nothing was changed: {0}",
+            ["backup.restoreNoDataFolder"] = "The Zomboid data folder is not configured or missing.",
+            ["backup.restoreNoSpace"] = "Not enough free disk space to restore (needed / free): {0}",
+            ["backup.restoreSafetyFailed"] = "The current state could not be saved first, so nothing was changed: {0}",
+            ["backup.restoreFailed"] = "Restore failed, the previous files were kept: {0}",
+            ["backup.restoreRollbackFailed"] = "Restore failed and some files could not be put back. Do not start the server. The previous files are in {0} and in the backup {1}.",
             ["backup.scheduleSaved"] = "Backup schedule saved.",
             ["backup.alreadyRunning"] = "A backup is already in progress.",
             ["backup.scheduledTriggered"] = "Scheduled backup triggered.",

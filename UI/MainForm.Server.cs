@@ -13,17 +13,21 @@ public partial class MainForm
         restartInProgress: _restartInProgress,
         userStopInProgress: _userStopInProgress,
         modUpdateRestartActive: _modUpdateRestartFlow.IsActive,
-        modWorkshopDownloadInFlight: _modAddDownloadInFlight || IsModAddDownloadOrphanAlive());
+        modWorkshopDownloadInFlight: _modAddDownloadInFlight || IsModAddDownloadOrphanAlive(),
+        backupRestoreInFlight: _backupRestoreInFlight);
 
     private bool IsServerMaintenanceActiveForClose => ServerMaintenanceGuard.IsActive(
         steamCmdUpdateInFlight: _steamCmdUpdateInFlight,
         restartInProgress: _restartInProgress,
         userStopInProgress: _userStopInProgress,
         modUpdateRestartActive: _modUpdateRestartFlow.IsActive,
-        modWorkshopDownloadInFlight: _modAddDownloadInFlight);
+        modWorkshopDownloadInFlight: _modAddDownloadInFlight,
+        backupRestoreInFlight: _backupRestoreInFlight);
 
     private string ResolveMaintenanceBlockMessage(string fallbackKey) =>
-        Ui(_steamCmdUpdateInFlight ? "steamcmd.alreadyRunning" : fallbackKey);
+        Ui(_steamCmdUpdateInFlight
+            ? "steamcmd.alreadyRunning"
+            : _backupRestoreInFlight ? "backup.restoreRunning" : fallbackKey);
 
     private void WireServerProcessEvents()
     {
