@@ -27,6 +27,8 @@
     (SignPath / Azure Trusted Signing) after publish — not in this project.
   -->
   <PropertyGroup>
+    <!-- Runtime bundled into the EXE. 10.0.16 fixes CVE-2026-128145 and CVE-2026-136570; raise with each .NET patch. -->
+    <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
@@ -58,7 +60,7 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.11" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4129.50" />
     <PackageReference Include="System.Management" Version="10.0.15" />
-    <PackageReference Include="System.Text.Json" Version="10.0.10" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
