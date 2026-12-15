@@ -14,7 +14,7 @@ namespace ZomboidManager;
 /// </summary>
 internal static class AppUpdater
 {
-    public const string GitHubOwner = "catgirl3d";
+    public const string GitHubOwner = "Vuscoo";
     public const string GitHubRepo = "zomboidmanager";
     public const string ReleasesPageUrl = $"https://github.com/{GitHubOwner}/{GitHubRepo}/releases";
     public const string LatestReleaseApiUrl =

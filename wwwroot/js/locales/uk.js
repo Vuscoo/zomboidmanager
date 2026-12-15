@@ -510,6 +510,9 @@
 
     "help.desc": "Zomboid Manager керує вашим виділеним сервером Project Zomboid: автоматичні рестарти, керування через RCON і інструменти сервера — усе в одному місці.",
     "help.updates": "Оновлення",
+    "help.discord": "Discord",
+    "help.donate": "Підтримати",
+    "help.footer": "Створено для спільноти Project Zomboid. Зі значним внеском catgirl3d.",
 
     "settings.title": "Підключення до сервера та шляхи",
     "settings.langTitle": "Мова",

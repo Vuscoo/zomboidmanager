@@ -2,6 +2,11 @@
 
 ## v1.2.1 (unreleased)
 
+This release brings the work of [catgirl3d](https://github.com/catgirl3d)'s fork into the official project, including everything listed under v1.1.1 and v1.2.0 below, which were released only in the fork. Many thanks to catgirl3d!
+
+### Improved
+- **Official updates and links** — in-app updates come from the official Vuscoo repository, and the Discord and Donate buttons are available in Help. If you use a fork build (v1.1.1 or v1.2.0), install this EXE manually once
+
 ### Fixed
 - **Multiple servers on one machine** — Stop, Restart, and close now only terminate the server configured in the manager: a second Project Zomboid server in another folder keeps running and no longer counts as this server's online status. Switching to a new server folder without a recognizable launcher also drops the previous StartServer.bat from the ownership check. A server installed directly in a drive root is recognized by its bundled Java, without claiming other programs on that drive.
 - **Mod update auto-restart reliability** — `mod_update_state.json` is now written atomically and retains committed timestamps in memory if saving to disk fails (e.g., read-only folder or full disk), preventing a 15-minute restart loop; scheduled checks started while the server is still booting wait for the new launch before committing, and Discord `Mods updated` notices are no longer sent on manual non-mod restarts or repeated on failed auto-restart retries. Scheduled checks without updates no longer show a toast, and a repeated pending auto-restart no longer repeats the update toast or log entry.

@@ -509,6 +509,9 @@
 
     "help.desc": "Zomboid Manager manages your Project Zomboid Dedicated Server: automated restarts, RCON control, and server tools — all in one place.",
     "help.updates": "Update",
+    "help.discord": "Discord",
+    "help.donate": "Donate",
+    "help.footer": "Built for the Project Zomboid community. With major contributions by catgirl3d.",
 
     "settings.title": "Server connection & paths",
     "settings.langTitle": "Language",

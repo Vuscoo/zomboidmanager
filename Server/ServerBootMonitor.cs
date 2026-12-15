@@ -380,7 +380,7 @@ public sealed class ServerBootMonitor : IDisposable
                     && _process is not null
                     && _process.StartedUtc != DateTime.MinValue
                     && string.IsNullOrWhiteSpace(_readinessSource);
-                if (resetExternalLogPositions)
+                if (resetExternalLogPositions && _process is not null)
                     _logReader.ResetForSession(roots, _process.StartedUtc);
 
                 bool canObserveServer = _process is not null || _processUnknown;

@@ -83,9 +83,9 @@ public static class ModUpdateChecker
             return details
                 .Where(detail => !string.IsNullOrWhiteSpace(detail.PublishedFileId))
                 .Select(detail => new WorkshopFileInfo(
-                    detail.PublishedFileId,
+                    detail.PublishedFileId!,
                     string.IsNullOrWhiteSpace(detail.Title)
-                        ? detail.PublishedFileId
+                        ? detail.PublishedFileId!
                         : detail.Title.Trim(),
                     detail.FileDescription ?? "",
                     detail.TimeUpdated))

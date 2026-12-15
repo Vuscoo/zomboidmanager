@@ -470,6 +470,9 @@
 
     "help.desc": "Zomboid Manager steuert deinen Project-Zomboid-Dedicated-Server: automatische Neustarts, RCON und Server-Tools — alles an einem Ort.",
     "help.updates": "Update",
+    "help.discord": "Discord",
+    "help.donate": "Spenden",
+    "help.footer": "Für die Project-Zomboid-Community. Mit umfangreichen Beiträgen von catgirl3d.",
 
     "settings.title": "Serververbindung & Pfade",
     "settings.langTitle": "Sprache / Language",

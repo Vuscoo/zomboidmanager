@@ -2,7 +2,7 @@
 
 No installer. **Distribute the EXE only** — the UI is embedded and settings live in AppData.
 
-- Repo: https://github.com/catgirl3d/zomboidmanager
+- Repo: https://github.com/Vuscoo/zomboidmanager
 - Settings: `%LocalAppData%\ZomboidManager\config.json`
 - UI cache: `%LocalAppData%\ZomboidManager\ui\`
 
@@ -50,16 +50,16 @@ The workflow:
 
 Re-running the workflow for the same version deletes and recreates that release and tag.
 
-> The workflow publishes to the repository it runs in, and the in-app updater checks `catgirl3d/zomboidmanager`, so releases must run in this repository.
+> The workflow publishes to the repository it runs in, and the in-app updater checks `Vuscoo/zomboidmanager`, so releases must run in this repository.
 
 ### 3. Verify
 
 1. The workflow run is green.
 2. The GitHub release has tag `vX.Y.Z`, asset `ZomboidManager.exe`, and is marked **Latest**.
 3. Download the EXE and open **Properties → Details**: File version is `X.Y.Z.0`; product version starts with `X.Y.Z` (the SDK appends `+<commit>`).
-4. From a build that already checks `catgirl3d/zomboidmanager` (v1.1.1 or newer), open **Help → Update** (or relaunch and accept the startup prompt). The update must install and the app must report the new version.
+4. From an older official build, open **Help → Update** (or relaunch and accept the startup prompt). The update must install and the app must report the new version.
 
-> Builds older than v1.1.1 check the previous Vuscoo repository. They will not be offered this release automatically — install the new EXE manually once. Later versions update from `catgirl3d/zomboidmanager`.
+> v1.1.1 and v1.2.0 were published only in the catgirl3d fork. Those builds check the fork and need this EXE installed manually once; official builds up to v1.1.0 update automatically.
 
 Signing is not part of the workflow; the published EXE is unsigned.
 
@@ -75,7 +75,7 @@ The updater only accepts versions greater than the current one (`Updates/AppUpda
 To stop offering a bad release:
 
 ```powershell
-gh release delete vX.Y.Z --yes --cleanup-tag --repo catgirl3d/zomboidmanager
+gh release delete vX.Y.Z --yes --cleanup-tag --repo Vuscoo/zomboidmanager
 ```
 
 This removes the release and its tag, so the updater no longer sees it. Clients that already updated stay on that version. Deleting a release and tag is destructive: confirm the exact version and repository before running the command.
@@ -117,7 +117,7 @@ Create `release-notes.md` with only the `## vX.Y.Z` section from `CHANGELOG.md` 
 
 ```powershell
 $sha = git rev-parse HEAD
-gh release create vX.Y.Z "dist\ZomboidManager\ZomboidManager.exe" --title "Zomboid Manager vX.Y.Z" --notes-file release-notes.md --target $sha --repo catgirl3d/zomboidmanager
+gh release create vX.Y.Z "dist\ZomboidManager\ZomboidManager.exe" --title "Zomboid Manager vX.Y.Z" --notes-file release-notes.md --target $sha --repo Vuscoo/zomboidmanager
 ```
 
 ## Users
@@ -125,4 +125,4 @@ gh release create vX.Y.Z "dist\ZomboidManager\ZomboidManager.exe" --title "Zombo
 1. Download `ZomboidManager.exe` once and run it.
 2. After that, update from inside the app (**Help → Update**).
 
-> Builds older than v1.1.1 check the old Vuscoo repository and need a one-time manual EXE replacement. From v1.1.1 onward, auto-update reads the latest release from `catgirl3d/zomboidmanager` and replaces the EXE in place. Settings under `%LocalAppData%\ZomboidManager\` are preserved.
+> Auto-update reads the latest release from `Vuscoo/zomboidmanager` and replaces the EXE in place. Settings under `%LocalAppData%\ZomboidManager\` are preserved.

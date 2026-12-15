@@ -174,6 +174,9 @@ public partial class MainForm
         }
     }
 
+    private const string DiscordInviteUrl = "https://discord.gg/2YJTzATKGn";
+    private const string DonateUrl = "https://linktr.ee/vusco";
+
     private void OpenExternalUrl(string url)
     {
         try

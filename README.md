@@ -7,9 +7,13 @@
 Zomboid Manager is a Windows app for running a Project Zomboid dedicated server. It handles start/stop and scheduled restarts, server.ini and SandboxVars.lua editing, RCON, backups, players, mods, and Discord notifications - all from one window, without a remote shell or web panel. 
 
 <p align="center">
-  <a href="https://github.com/catgirl3d/zomboidmanager/releases"><img src="https://img.shields.io/github/v/release/catgirl3d/zomboidmanager?label=Download&color=7c5cff" alt="Latest release" /></a>
+  <a href="https://github.com/Vuscoo/zomboidmanager/releases"><img src="https://img.shields.io/github/v/release/Vuscoo/zomboidmanager?label=Download&color=7c5cff" alt="Latest release" /></a>
+  <a href="https://discord.gg/2YJTzATKGn"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord" /></a>
+  <a href="https://linktr.ee/vusco"><img src="https://img.shields.io/badge/Donate-linktree-ff5e5b" alt="Donate" /></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Changelog-view-7c5cff" alt="Changelog" /></a>
 </p>
+
+https://github.com/user-attachments/assets/d56770f2-6d71-4295-ab10-fcc8029d1ee5
 
 ## Features
 
@@ -60,9 +64,9 @@ Zomboid Manager is a Windows app for running a Project Zomboid dedicated server.
 
 ### App
 - Trilingual UI (English, German & Ukrainian)
-- Help & Info tab: version and in-app / startup update checks
+- Help & Info tab: version and in-app / startup update checks, Discord, donate
 - Single-file distribution — settings live in `%LocalAppData%\ZomboidManager\`
-- Open source on this repository; prebuilt EXE releases are available under [Releases](https://github.com/catgirl3d/zomboidmanager/releases)
+- Open source on this repository; prebuilt EXE releases are available under [Releases](https://github.com/Vuscoo/zomboidmanager/releases)
 
 ---
 
@@ -78,7 +82,7 @@ Zomboid Manager is a Windows app for running a Project Zomboid dedicated server.
 
 ## Getting started
 
-1. Download **`ZomboidManager.exe`** from [Releases](https://github.com/catgirl3d/zomboidmanager/releases)
+1. Download **`ZomboidManager.exe`** from [Releases](https://github.com/Vuscoo/zomboidmanager/releases)
 2. Run the EXE (no installer)
 3. Open **Settings** → set Server folder and RCON details. The startup `.bat` and Zomboid data folder are auto-detected from the server folder when possible (or pick them with Browse); leave the data folder empty for Auto mode
 4. Use **Server**, **Statistics**, **Restarts**, **Config**, **RCON**, and **Tools**
@@ -89,12 +93,22 @@ Settings are stored under `%LocalAppData%\ZomboidManager\` so updates do not wip
 
 ---
 
+## Support
+
+- Discord: https://discord.gg/2YJTzATKGn
+- Donate: https://linktr.ee/vusco
+- Found a bug or have an idea? [Open an issue](https://github.com/Vuscoo/zomboidmanager/issues)
+
+Keep RCON on `127.0.0.1` or your LAN. **Do not** expose it to the public internet.
+
+## Credits
+
+Created by Vusco as a personal hobby project, built with AI-assisted development. Many features and fixes since v1.1.0 were contributed by [catgirl3d](https://github.com/catgirl3d), including safer stop/restart, the Mod Manager add flow, SteamCMD setup, the Ukrainian translation, the UI overhaul, and the test suite.
+
 ## License
 
-Licensed under the [MIT License](LICENSE).
+Licensed under the [MIT License](LICENSE). Copyright (c) 2026 Vusco.
 
-This is the catgirl3d fork, maintained independently. Not affiliated with The Indie Stone. Project Zomboid is © The Indie Stone.  
+Not affiliated with The Indie Stone. Project Zomboid is © The Indie Stone.  
 
 Use at your own risk and always keep world backups.
-
-Found a bug or have an idea? [Open an issue](https://github.com/catgirl3d/zomboidmanager/issues).

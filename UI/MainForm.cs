@@ -461,6 +461,14 @@ public partial class MainForm : Form
                     HandleCancelAddMod();
                     break;
 
+                case "open_discord":
+                    OpenExternalUrl(DiscordInviteUrl);
+                    break;
+
+                case "open_donate":
+                    OpenExternalUrl(DonateUrl);
+                    break;
+
                 case "open_url":
                     if (message.Data.ValueKind == JsonValueKind.Object
                         && message.Data.TryGetProperty("url", out JsonElement urlEl)

@@ -1,6 +1,6 @@
 # Building Zomboid Manager from source
 
-For end users: download the ready-made EXE from [Releases](https://github.com/catgirl3d/zomboidmanager/releases) instead.
+For end users: download the ready-made EXE from [Releases](https://github.com/Vuscoo/zomboidmanager/releases) instead.
 
 ## Requirements
 
