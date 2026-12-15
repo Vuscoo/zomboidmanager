@@ -98,8 +98,8 @@ selftest-*.txt
 **/servertest_SandboxVars.lua.*
 **/*_SandboxVars.lua.pre-repair.bak
 
-## Raw screenshot originals (not for GitHub)
-docs/screenshots/_raw/
+## Marketing texts, videos, and screenshots (local only)
+/docs/
 
 ## Local test / scratch at the repo root (personal machine paths, throwaway servers)
 # Root-anchored so nested test folders are not silently ignored.

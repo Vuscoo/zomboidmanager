@@ -15,9 +15,9 @@ Releases are built and published by the **Publish Windows release** workflow. It
 1. Bump all three version fields in `ZomboidManager.csproj`:
 
    ```xml
-   <Version>1.2.0</Version>
-   <FileVersion>1.2.0.0</FileVersion>
-   <InformationalVersion>1.2.0</InformationalVersion>
+   <Version>1.2.1</Version>
+   <FileVersion>1.2.1.0</FileVersion>
+   <InformationalVersion>1.2.1</InformationalVersion>
    ```
 
    Use a stable `major.minor.patch` version. The in-app updater compares the assembly version (from `<Version>`).
@@ -25,13 +25,13 @@ Releases are built and published by the **Publish Windows release** workflow. It
 2. Add or update the newest `## vX.Y.Z (unreleased)` section at the top of `CHANGELOG.md`:
 
    ```markdown
-   ## v1.2.0 (unreleased)
+   ## v1.2.1 (unreleased)
 
    ### New
    - ...
    ```
 
-   The workflow uses exactly this section as the GitHub release notes. Before dispatching, replace `(unreleased)` with the release date (for example `## v1.2.0 — 2026-12-05`); other heading suffixes such as `## v1.0.9 — Big Update` are also fine. The section must not be empty.
+   The workflow uses exactly this section as the GitHub release notes. Before dispatching, replace `(unreleased)` with the release date (for example `## v1.2.1 — 2026-12-15`); other heading suffixes such as `## v1.0.9 — Big Update` are also fine. The section must not be empty.
 
 3. Commit and push to `main`.
 

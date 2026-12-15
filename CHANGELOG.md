@@ -1,35 +1,54 @@
 # Changelog
 
-## v1.2.1 (unreleased)
+## v1.2.1 — 2026-12-15
 
-This release brings the work of [catgirl3d](https://github.com/catgirl3d)'s fork into the official project, including everything listed under v1.1.1 and v1.2.0 below, which were released only in the fork. Many thanks to catgirl3d!
+This release brings the work of [catgirl3d](https://github.com/catgirl3d)'s fork into the official project and adds crash recovery, backup restore, and flexible restart times on top. It also contains everything listed under v1.1.1 and v1.2.0 below, which were released only in the fork. Many thanks to catgirl3d!
 
 ### Highlights since v1.1.0
-- **Safer stop and restart** — the server saves and confirms it before it is stopped. Stopping or restarting a running server now requires RCON
-- **Reliable server status** — online is confirmed by RCON or the current server log, including portable servers and servers started before the manager
+- **Restart after a crash** — the manager can bring a crashed server back by itself and tell your Discord
+- **Backups you can restore** — pick a backup, press Restore, and get the world, configuration, and player accounts back
+- **Free restart times** — any time such as 04:30, daily or only on chosen weekdays
 - **Mod Manager** — add mods by Workshop URL or ID, with SteamCMD download when needed
 - **SteamCMD setup** — found automatically or downloaded from inside the app
+- **Safer stop and restart** — the server saves and confirms it before it is stopped. Stopping or restarting a running server now requires RCON
+- **Reliable server status** — online is confirmed by RCON or the current server log, including portable servers and servers started before the manager
 - **Player management** — working XP and ban commands, and access levels that can be removed again
 - **Config editor** — unsaved edits and changes made outside the app are protected
 - **New look** — redesigned tabs, SVG icons, dark title bar, and a Ukrainian translation
 
 ### New
-- **Restore backups** — every zip in the Backup Manager has a Restore button that brings back its world and server configuration. The server must be stopped; the current state is saved as a new `_before-restore` backup first, and if anything goes wrong the previous files are put back
+- **Restart after a crash** — the manager can start the server again by itself when it crashes. After 3 restarts within 60 minutes it stops trying. Stopping the server yourself does not count as a crash. Works while the manager is open; off by default, in the Restarts tab
+- **Free restart times** — besides the full hours you can add any time, such as 04:30, daily or only on chosen weekdays. The Restarts tab also shows the next restart
+- **Restore backups** — the Backup Manager can bring back the world and server configuration from any of its zips. If the server is running, the manager offers to save and stop it first. The current state is saved as a new `_before-restore` backup, and if anything goes wrong the previous files are put back. The server can be started again afterwards
 - **Player accounts in backups** — new backups include the server's account database (player accounts, access levels, whitelist, and bans), and Restore brings it back. Older backups without it leave the current accounts untouched
 - **Delete old backups automatically** — choose in the Backup Manager how many backups to keep. After each successful backup the oldest ones of the same server are deleted; renamed zips, `_before-restore` copies, and old folder backups always stay. Off by default
+- **Options for server updates** — before a SteamCMD update you can choose to create a backup first, warn players one minute before, and start the server afterwards. If the backup fails, the update does not start
+- **More Discord messages** — new events announce a server update, a crash with automatic restart, and a server that keeps crashing. Text and on/off switch are in Discord Events
 
 ### Improved
 - **Backups of a running server** — the manager now tells the server to save over RCON before copying files, for manual and scheduled backups. If saving is not possible or not confirmed, the backup is still created and the message says that recent progress may be missing
+- **Backup list as a dropdown** — the Backup Manager no longer grows with every backup; pick one from the list to see its details. The next scheduled backup is shown in the selected language
+- **Second window** — opening the manager twice now asks first, because both windows would run scheduled restarts and backups
+- **Loading mods** — large mod lists no longer freeze the window; a small card shows that the mods are still loading
 - **Mod update restart progress** — the Restarts tab shows the live state of a pending mod-update restart: countdown, waiting for an empty server, shutting down, and starting
 - **More complete German UI** — server.ini and SandboxVars labels, file dialogs, restart warnings, and backup messages now follow the selected language
 - **Official updates and links** — in-app updates come from the official Vuscoo repository, and the Discord and Donate buttons are available in Help. If you use a fork build (v1.1.1 or v1.2.0), install this EXE manually once
 
 ### Fixed
+- **"The server could not be verified as stopped"** — Stop, Restart, SteamCMD update, and close waited only a few fixed seconds, which is too short for servers with many mods. They now wait until the server process has really ended: up to 90 seconds for a clean shutdown, and up to 30 more if it has to be terminated
+- **SteamCMD update of a stopped server** — the update no longer aborts because a server that is not running cannot be saved
+- **Multiple servers on one machine** — Stop, Restart, and close only end the server configured in the manager. A second Project Zomboid server in another folder keeps running and no longer counts as this server's online status
+- **Server in a drive root** — a server installed directly in a drive root is recognized without claiming other programs on that drive
+- **Windows 11 without WMIC** — Microsoft has removed the `wmic` tool from supported Windows 11 versions, so the manager now queries Windows (WMI) directly. Without the tool, leftover server consoles stayed open and an unrelated Java program could block Start. Folder names with non-Latin letters are now read correctly too
+- **Mod update auto-restart** — a read-only folder or full disk no longer causes a restart loop every 15 minutes, checks made while the server is still starting wait for it, and "Mods updated" is no longer sent to Discord after unrelated restarts or repeated after a failed attempt. Repeated checks no longer repeat the same toast and log entry
+- **Restart during a backup** — a scheduled restart now waits until a running backup is finished, for example when both are set to 03:00
 - **Backups created in the same second** — a second backup no longer overwrites the first one
+- **Scheduled messages while the server is off** — a due in-game message checked the server every 5 seconds and filled the log. It is now retried once a minute and logged once
+- **Statistics** — CPU usage was recorded as 0 % until the Server tab had been opened, and the uptime was too high after the manager had been closed by a crash or power loss
+- **App update with special characters in the folder name** — the in-app update no longer fails when the Windows user name or folder contains letters such as ä, ö, ü, or ß. If the new file cannot be copied, the previous version starts again
+- **Steam links in the Mod Manager** — the links in the mod list were dark blue on a dark background and are readable now
+- **Error log size** — `error.log` no longer grows without limit
 - **.NET security update** — the app now ships with .NET 10.0.16, which fixes two denial-of-service vulnerabilities in JSON processing (CVE-2026-128145, CVE-2026-136570)
-- **Multiple servers on one machine** — Stop, Restart, and close now only terminate the server configured in the manager: a second Project Zomboid server in another folder keeps running and no longer counts as this server's online status. Switching to a new server folder without a recognizable launcher also drops the previous StartServer.bat from the ownership check. A server installed directly in a drive root is recognized by its bundled Java, without claiming other programs on that drive.
-- **Mod update auto-restart reliability** — `mod_update_state.json` is now written atomically and retains committed timestamps in memory if saving to disk fails (e.g., read-only folder or full disk), preventing a 15-minute restart loop; scheduled checks started while the server is still booting wait for the new launch before committing, and Discord `Mods updated` notices are no longer sent on manual non-mod restarts or repeated on failed auto-restart retries. Scheduled checks without updates no longer show a toast, and a repeated pending auto-restart no longer repeats the update toast or log entry.
-- **Windows 11 without WMIC** — Microsoft has removed the `wmic` tool from supported Windows 11 versions, so the manager now queries Windows (WMI) directly. Without the tool it could not read process command lines: leftover server consoles stayed open, and an unrelated Java program could block Start. Command lines with non-Latin folder names are now read correctly too.
 
 ## v1.2.0 — 2026-12-06
 

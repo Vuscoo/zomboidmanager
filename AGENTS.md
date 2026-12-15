@@ -4,7 +4,7 @@
 
 - **Always update `CHANGELOG.md`** when adding or materially changing an important user-facing feature, behavior, or fix.
 - New entries go into the newest `## vX.Y.Z (unreleased)` section at the top of the file. Sections are ordered newest first. If no unreleased section exists, create one for the next version.
-- When a release is cut, replace `(unreleased)` with the release date, for example `## v1.2.0 — 2026-12-05`. The release workflow uses exactly that section as the GitHub release notes, so it must not be empty.
+- When a release is cut, replace `(unreleased)` with the release date, for example `## v1.2.1 — 2026-12-15`. The release workflow uses exactly that section as the GitHub release notes, so it must not be empty.
 - Entries are user-visible release notes, not an activity log. Describe what changed for users; do not add internal refactors, formatting-only changes, or test-only changes.
 - While a feature is still unreleased, adjust its own bullet to the final behavior instead of adding an entry for every iteration. Once a feature has shipped, later fixes get their own entries.
 - Before finishing any serious change, compare the final diff with `CHANGELOG.md` and make sure every important user-facing change is covered.

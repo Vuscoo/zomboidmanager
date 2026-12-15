@@ -1,114 +1,122 @@
 <p align="center">
-  <img src="docs/images/logo.svg" alt="Zomboid Manager" width="560">
+  <img src=".github/assets/logo.svg" alt="Zomboid Manager" width="560">
 </p>
-
-# Zomboid Manager
-
-Zomboid Manager is a Windows app for running a Project Zomboid dedicated server. It handles start/stop and scheduled restarts, server.ini and SandboxVars.lua editing, RCON, backups, players, mods, and Discord notifications - all from one window, without a remote shell or web panel. 
 
 <p align="center">
-  <a href="https://github.com/Vuscoo/zomboidmanager/releases"><img src="https://img.shields.io/github/v/release/Vuscoo/zomboidmanager?label=Download&color=7c5cff" alt="Latest release" /></a>
-  <a href="https://discord.gg/2YJTzATKGn"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord" /></a>
-  <a href="https://linktr.ee/vusco"><img src="https://img.shields.io/badge/Donate-linktree-ff5e5b" alt="Donate" /></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Changelog-view-7c5cff" alt="Changelog" /></a>
+  <b>Run your Project Zomboid dedicated server from one Windows app.</b><br>
+  Crash recovery, scheduled restarts, backups you can restore, mods, config, players, and Discord. Free and open source.
 </p>
 
-https://github.com/user-attachments/assets/d56770f2-6d71-4295-ab10-fcc8029d1ee5
+<p align="center">
+  <a href="https://github.com/Vuscoo/zomboidmanager/releases/latest"><img src="https://img.shields.io/github/v/release/Vuscoo/zomboidmanager?label=Download&color=7c5cff" alt="Latest release" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Changelog-view-7c5cff" alt="Changelog" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-46c882" alt="MIT License" /></a>
+  <a href="https://discord.gg/2YJTzATKGn"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Discord" /></a>
+  <a href="https://linktr.ee/vusco"><img src="https://img.shields.io/badge/Donate-linktree-ff5e5b" alt="Donate" /></a>
+</p>
 
-## Features
+![Server dashboard with status, players, hardware usage, and console](.github/assets/01-server.png)
 
-### Server Control
-- Start / Stop / Restart with live status, address, players, and last restart time
-- Online is confirmed by RCON or the current launch's `SERVER STARTED` log marker; a running server that cannot be confirmed is shown as unverified
-- Server dashboard: status/players cards, live CPU / memory / disk meters, configured ports, recent manager console
-- Show Players for a quick connected-player list
-- Closing the app while the server runs asks whether to stop it or leave it in the background; closing is blocked while a stop, restart, or SteamCMD update is in progress
+## Why Zomboid Manager?
 
-### Restarts & Automation
-- Hourly restart schedule (pick any hours of the day)
-- Optional 10- and 5-minute in-game restart warnings (1-minute warning always kept)
-- **Mod Update Auto-Restart** — when Steam Workshop mods update, optionally warn players, wait until the server is empty, then cleanly save → quit → start (warn minutes and schedule delay share one value; cancel can notify Discord)
-- Manual controls: Check for Mod Updates Now, Restart Now, Schedule Restart In…, Cancel Pending Mod Update
-
-### Config Management
-- Edit `server.ini` / `servertest.ini` with categories and search
-- Dedicated SandboxVars.lua categories (including Lua-table mod option blocks)
-- Clean Mods & Workshop section (Workshop IDs + Mod IDs)
-- **Manual Mod Mapping** — optional friendly names when one Workshop item contains several Mod IDs
-- **Config Profiles** — save named snapshots of the active server.ini + SandboxVars.lua, then load / rename / delete them (load backs up what you have first and offers a restart)
-
-### RCON & Players
-- Full RCON console + quick actions (list players, save world, server message, quit)
-- Player management: search, kick / ban / unban (including SteamID), access levels (including removing admin rights), godmode / invisible, teleport, items / XP; selecting a player or whitelist row fills the player and SteamID
-- **Whitelist Manager** — accounts from the world database (username, access level, SteamID, banned); add / remove via RCON; info note if the server is open (`Open=true`)
-
-### Tools
-- Hub for backups, broadcasts, players, Discord, logs, mods, SteamCMD server update, and admin commands
-- **Backup Manager** — dated zip of server configs, Multiplayer world, and player accounts / whitelist; Backup Now or weekly / one-time schedules; one-click restore that saves the current state first; optional automatic deletion of old backups; progress in a corner panel (cancel supported)
-- **Log Analyzer** — readable table from the server `logs` folder and `Zomboid\Logs`; filter by level / category, search, ERROR/WARN tinting, row context, System Info / Mod Info panels
-- **Server update (SteamCMD)** — check/update the dedicated server to the configured Steam branch (B42 Stable by default); SteamCMD is found automatically, or downloaded from Settings → Paths, Server update, or Mod Manager when missing
-- **Server Broadcaster** — up to 5 scheduled in-game announcements via RCON (vanilla `servermsg` banner) plus Send Now
-- **Admin Command Reference** — searchable Build 42 admin commands (English / German keywords)
-- **Mod Manager** — browse configured Workshop/Mod IDs with installed metadata and Steam links; add a mod by Workshop URL or ID, preview detected Mod IDs, download it with SteamCMD when missing, and append only missing entries to `WorkshopItems=` and `Mods=` (the server must be stopped for downloads and INI writes)
-
-### Notifications
-- Discord webhook with a master switch and configurable events (enable toggle, editable template, placeholders, live preview)
-- Events include the 5-minute restart warning, server restarting, server back online after confirmed readiness, and Workshop mods updated
-
-### Statistics
-- Dedicated Statistics tab (separate from the live hardware meters on Server)
-- Records player count, CPU, RAM, and free disk while the dedicated server is running
-- Charts for players and CPU/RAM with **24h / 7 days / 30 days** ranges
-- Restart history with reason: scheduled, manual, mod-update, or unexpected exit
-- Uptime % plus planned vs unexpected downtime; history kept for a configurable number of days (default 30)
-
-### App
-- Trilingual UI (English, German & Ukrainian)
-- Help & Info tab: version and in-app / startup update checks, Discord, donate
-- Single-file distribution — settings live in `%LocalAppData%\ZomboidManager\`
-- Open source on this repository; prebuilt EXE releases are available under [Releases](https://github.com/Vuscoo/zomboidmanager/releases)
-
----
-
-## Requirements
-
-- Windows 10 / 11 (x64)
-- [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (usually preinstalled)
-- Your Project Zomboid dedicated server folder + start `.bat` (e.g. `StartServer64.bat`)
-- RCON enabled in `server.ini` for console, player management, whitelist changes, broadcasts, restart warnings, and the mod-update restart flow. Start, configuration, local whitelist viewing, backups, logs, and hardware statistics work without it; stopping or restarting a running server requires RCON
-- Release builds are **self-contained**. You do **not** need to install the .NET runtime to run the downloaded EXE.
-
----
+- **It keeps the server running.** If the server crashes, the manager can start it again and tell your Discord.
+- **It protects your world.** Scheduled backups include the world, configuration, and player accounts, and you can restore them from inside the app.
+- **It saves you the file digging.** Edit `server.ini` and `SandboxVars.lua` in a searchable editor, and add mods by pasting a Workshop link.
+- **It stays on your PC.** One EXE, no installer, no account, no public web panel.
 
 ## Getting started
 
-1. Download **`ZomboidManager.exe`** from [Releases](https://github.com/Vuscoo/zomboidmanager/releases)
-2. Run the EXE (no installer)
-3. Open **Settings** → set Server folder and RCON details. The startup `.bat` and Zomboid data folder are auto-detected from the server folder when possible (or pick them with Browse); leave the data folder empty for Auto mode
-4. Use **Server**, **Statistics**, **Restarts**, **Config**, **RCON**, and **Tools**
+1. Download **`ZomboidManager.exe`** from the [latest release](https://github.com/Vuscoo/zomboidmanager/releases/latest) and run it. There is no installer.
+2. Open **Settings** and choose your server folder. The start `.bat` and the Zomboid data folder are detected automatically when possible.
+3. Enter the RCON port and password from your `server.ini`.
+4. Press **Start** on the **Server** tab.
 
-SteamCMD is optional to install yourself: the app finds an existing copy, and the server update and Mod Manager flows offer to download it when missing.
+**You need:**
 
-Settings are stored under `%LocalAppData%\ZomboidManager\` so updates do not wipe your configuration.
+- Windows 10 or 11 (x64)
+- A Project Zomboid dedicated server with its start file, for example `StartServer64.bat`
+- [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which is usually already installed
+- RCON enabled in `server.ini` to stop or restart a running server, manage players, and send messages. Starting the server, configuration, backups, logs, and statistics work without it
 
----
+.NET does not have to be installed. If SteamCMD is missing, the app offers to download it when you need it.
 
-## Support
+> [!IMPORTANT]
+> Keep RCON on `127.0.0.1` or inside your own network. Never expose it to the public internet.
 
-- Discord: https://discord.gg/2YJTzATKGn
-- Donate: https://linktr.ee/vusco
-- Found a bug or have an idea? [Open an issue](https://github.com/Vuscoo/zomboidmanager/issues)
+## Features
 
-Keep RCON on `127.0.0.1` or your LAN. **Do not** expose it to the public internet.
+### Server and restarts
+
+- Start, stop, and restart with live status, players, CPU, memory, and disk usage
+- The world is saved, and the save confirmed, before the server is stopped
+- Restart on full hours or at any time such as 04:30, daily or only on chosen weekdays
+- In-game warnings 10, 5, and 1 minute before a restart
+- Optional restart after a crash, limited to 3 restarts within 60 minutes (off by default)
+- Optional restart when Workshop mods were updated, right away or once the server is empty
+
+![Restart schedule with a free restart time on Fridays](.github/assets/02-restarts.png)
+
+### Backups
+
+- Backups as dated zip files: world, server configuration, player accounts, and whitelist
+- Manual, weekly, or one-time backups, also while the server is running
+- Restore from inside the app. Your current state is saved first
+- Old backups can be deleted automatically
+
+![Backup Manager with the backup list and schedule](.github/assets/05-backups.png)
+
+### Mods and configuration
+
+- Add mods by Workshop link or ID. The app finds the Mod IDs and downloads the mod with SteamCMD when needed
+- Edit `server.ini` and `SandboxVars.lua` by category, with search
+- Save complete setups as profiles and switch between them
+- Update the dedicated server with SteamCMD, with an optional backup and player warning first
+
+![Mod Manager with the mod list](.github/assets/03-mod-manager.png)
+
+![Sandbox settings in the config editor](.github/assets/04-config.png)
+
+### Players and messages
+
+- Kick, ban, teleport, give items or XP, and set access levels
+- Manage the whitelist
+- Up to 5 scheduled in-game messages
+- Full RCON console and a searchable reference of Build 42 admin commands
+- Discord messages for restarts, crashes, server updates, and mod updates, with your own texts
+
+### Logs and statistics
+
+- Server logs as a searchable table with highlighted errors and warnings
+- Charts for players, CPU, and memory over 24 hours, 7 days, or 30 days
+- Uptime and restart history, including the reason for each restart
+
+![Statistics with uptime, players, CPU, and memory](.github/assets/08-statistics.png)
+
+The app is available in English, German, and Ukrainian and can update itself.
+
+## Good to know
+
+- Schedules, crash restarts, and messages only work while the manager is open.
+- Settings are stored in `%LocalAppData%\ZomboidManager\`, so updates do not delete them. Backups are stored in a `Backups` folder next to the EXE.
+- The EXE is not code-signed, so Windows may show a SmartScreen warning at the first start.
+- Coming from the fork builds v1.1.1 or v1.2.0? Download this version manually once. After that, updates work from inside the app.
+
+The screenshots show demo data.
+
+## Help and feedback
+
+- Questions and chat: [Discord](https://discord.gg/2YJTzATKGn)
+- Bugs and ideas: [open an issue](https://github.com/Vuscoo/zomboidmanager/issues)
+- Support the project: [linktr.ee/vusco](https://linktr.ee/vusco)
+
+Want to build it yourself? See [BUILD.md](BUILD.md).
 
 ## Credits
 
-Created by Vusco as a personal hobby project, built with AI-assisted development. Many features and fixes since v1.1.0 were contributed by [catgirl3d](https://github.com/catgirl3d), including safer stop/restart, the Mod Manager add flow, SteamCMD setup, the Ukrainian translation, the UI overhaul, and the test suite.
+Created by Vusco as a personal hobby project, built with AI-assisted development. [catgirl3d](https://github.com/catgirl3d) contributed many features and fixes, including safer stop and restart, adding mods, SteamCMD setup, the Ukrainian translation, the redesigned interface, and the test suite.
 
 ## License
 
-Licensed under the [MIT License](LICENSE). Copyright (c) 2026 Vusco.
+[MIT License](LICENSE), Copyright (c) 2026 Vusco.
 
-Not affiliated with The Indie Stone. Project Zomboid is © The Indie Stone.  
-
-Use at your own risk and always keep world backups.
+This is an unofficial community tool and not affiliated with The Indie Stone. Project Zomboid is © The Indie Stone. Use it at your own risk and always keep your own copies of important worlds.
