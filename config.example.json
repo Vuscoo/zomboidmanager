@@ -1,5 +1,11 @@
 {
   "SelectedHours": [],
+  "RestartTimes": [],
+  "RestartAfterCrash": false,
+  "UpdateBackupFirst": true,
+  "UpdateWarnPlayers": true,
+  "UpdateStartAfter": true,
+  "RestoreStartAfter": false,
   "ServerPath": "C:\\Path\\To\\Your\\ProjectZomboidServer",
   "SteamCmdPath": "C:\\steamcmd\\steamcmd.exe",
   "SteamUpdateBranch": "",

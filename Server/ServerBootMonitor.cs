@@ -114,11 +114,9 @@ public sealed class ServerBootMonitor : IDisposable
 
     public ServerBootSnapshot Snapshot
     {
-        get
-        {
-            lock (_sync)
-                return _snapshot;
-        }
+        // Immutable and replaced as a whole, so no lock: the lock is held while server logs are
+        // read, and waiting for that would freeze the window during a long server start.
+        get => Volatile.Read(ref _snapshot);
     }
 
     public void UpdateOptions(ServerBootOptions options)

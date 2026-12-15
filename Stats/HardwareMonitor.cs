@@ -153,6 +153,16 @@ public sealed class HardwareMonitor : IDisposable
                 return _latest;
         }
 
+        bool firstCpuSample;
+        lock (_gate)
+            firstCpuSample = _cpuCounter is null && !_cpuPrimed;
+        if (firstCpuSample)
+        {
+            // The counter measures between two reads. Runs on the stats thread, never on the UI.
+            EnsureCpuCounter();
+            Thread.Sleep(500);
+        }
+
         return SampleDynamic(serverPath);
     }
 

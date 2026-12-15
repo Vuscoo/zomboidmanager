@@ -43,7 +43,8 @@ public partial class MainForm
         }
     }
 
-    private async Task HandleCreateBackupAsync(bool fromScheduler = false)
+    /// <returns>True when a complete backup was created.</returns>
+    private async Task<bool> HandleCreateBackupAsync(bool fromScheduler = false)
     {
         if (_backupInProgress)
         {
@@ -52,9 +53,10 @@ public partial class MainForm
                 success = false,
                 message = Ui("backup.alreadyRunning")
             });
-            return;
+            return false;
         }
 
+        bool created = false;
         _backupInProgress = true;
         _backupCts?.Dispose();
         _backupCts = new CancellationTokenSource();
@@ -124,6 +126,7 @@ public partial class MainForm
                 fileCount = result.FileCount,
                 mayBeOutdated = preSave.MayBeOutdated
             });
+            created = result.Success;
             if (result.Success)
             {
                 await PruneOldBackupsAsync(result.Path!);
@@ -191,6 +194,8 @@ public partial class MainForm
             try { _backupCts?.Dispose(); } catch { /* ignore */ }
             _backupCts = null;
         }
+
+        return created;
     }
 
     private async Task<BackupPreSaveResult> SaveWorldBeforeBackupAsync(CancellationToken token)
@@ -229,7 +234,7 @@ public partial class MainForm
         return result;
     }
 
-    private async Task HandleRestoreBackupAsync(string backupName)
+    private async Task HandleRestoreBackupAsync(string backupName, bool stopServer, bool startAfter)
     {
         void Reply(bool success, string message, bool cancelled = false)
         {
@@ -270,6 +275,10 @@ public partial class MainForm
             return;
         }
 
+        _config.RestoreStartAfter = startAfter;
+        ConfigManager.Save(_config);
+        bool stoppedHere = false;
+        bool startServer = false;
         _backupInProgress = true;
         _backupRestoreInFlight = true;
         var cts = new CancellationTokenSource();
@@ -280,13 +289,50 @@ public partial class MainForm
 
         try
         {
-            await _serverBootMonitor.EvaluateAsync();
-            if (ServerStartGuard.ShouldBlockStart(
-                    _serverBootMonitor.Snapshot.State,
-                    _serverProcessManager.IsPzServerJavaRunning()))
+            await Task.Run(() => _serverBootMonitor.EvaluateAsync());
+            bool javaRunning = await Task.Run(_serverProcessManager.IsPzServerJavaRunning);
+            if (ServerStartGuard.ShouldBlockStart(_serverBootMonitor.Snapshot.State, javaRunning))
             {
-                Reply(false, Ui("backup.restoreServerRunning"));
-                return;
+                if (!IsRconConfigured())
+                {
+                    Reply(false, Ui("backup.restoreStopFailed", Ui("server.rconRequiredStop")));
+                    return;
+                }
+
+                if (!stopServer)
+                {
+                    SendToWeb("confirm_restore_stop", new
+                    {
+                        name = backup.Name,
+                        startAfter,
+                        message = Ui("backup.restoreStopPrompt", backup.Name)
+                    });
+                    return;
+                }
+
+                PushProgress(
+                    true,
+                    new BackupProgressUpdate(0, 0, Ui("backup.restoreStoppingServer")),
+                    cancellable: false);
+                string? stopError;
+                _userStopInProgress = true;
+                try
+                {
+                    stopError = await EnsureServerStoppedAsync();
+                }
+                finally
+                {
+                    _userStopInProgress = false;
+                }
+
+                if (stopError is not null)
+                {
+                    Reply(false, Ui("backup.restoreStopFailed", stopError));
+                    return;
+                }
+
+                stoppedHere = true;
+                PushProgress(true, null, cancellable: true);
             }
 
             string? dataPath = ServerDataPathResolver.ResolveConfigured(_config).DataPath;
@@ -331,6 +377,12 @@ public partial class MainForm
                 AppLog.Write($"Backup restore {result.Status}: {result.Detail}");
 
             Reply(result.Success, message, result.Status == BackupRestoreStatus.Cancelled);
+
+            // Without a restore the world is unchanged, so a server stopped for it may run again.
+            // After a failed rollback files are missing and it must stay off.
+            startServer = startAfter
+                && result.Status is not (BackupRestoreStatus.RollbackFailed or BackupRestoreStatus.ServerRunning)
+                && (result.Success || stoppedHere);
         }
         catch (Exception ex)
         {
@@ -346,6 +398,9 @@ public partial class MainForm
             PushProgress(false, null, cancellable: false);
             HandleListBackups();
         }
+
+        if (startServer)
+            HandleStartServer();
     }
 
     private static AppConfig CloneConfigForBackup(AppConfig source) => new()
@@ -391,6 +446,7 @@ public partial class MainForm
         SendToWeb("backup_list", new
         {
             keepCount = BackupRetention.ClampKeepCount(_config.BackupKeepCount),
+            restoreStartAfter = _config.RestoreStartAfter,
             backups = backups.Select(b => new
             {
                 name = b.Name,

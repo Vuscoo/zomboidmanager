@@ -1,16 +1,23 @@
+using System.Globalization;
+
 namespace ZomboidManager;
 
 public class ScheduleManager
 {
+    public const int MaxCustomTimes = 20;
+
+    /// <summary>Longest gap between two ticks that is made up for, e.g. while the window was blocked.</summary>
+    private static readonly TimeSpan MaxCatchUp = TimeSpan.FromMinutes(3);
+
     private readonly HashSet<int> _selectedHours = new();
-    private int? _lastTriggeredHour;
+    private readonly List<(TimeSpan Time, HashSet<int> Days)> _customTimes = new();
     private bool _announce10Min;
     private bool _announce5Min;
-    private string? _last10AnnounceKey;
-    private string? _last5AnnounceKey;
     private bool _active;
+    private DateTime? _lastMinute;
 
-    public event Action<int>? RestartTriggered;
+    /// <summary>Fired with the scheduled time as HH:mm.</summary>
+    public event Action<string>? RestartTriggered;
     /// <summary>Fired with minutes-before (10 or 5) when a pre-restart announcement should be sent.</summary>
     public event Action<int>? WarningAnnouncementTriggered;
     public event Action<string>? LogMessage;
@@ -27,6 +34,43 @@ public class ScheduleManager
         }
     }
 
+    public void UpdateCustomTimes(IEnumerable<RestartTimeSlot>? slots)
+    {
+        _customTimes.Clear();
+        foreach (RestartTimeSlot slot in NormalizeCustomTimes(slots))
+        {
+            if (!TryParseTime(slot.Time, out TimeSpan time))
+                continue;
+            IEnumerable<int> days = slot.Days.Count == 0 ? Enumerable.Range(0, 7) : slot.Days;
+            _customTimes.Add((time, days.ToHashSet()));
+        }
+    }
+
+    /// <summary>Drops invalid times, merges duplicates, and sorts. No days means every day.</summary>
+    public static List<RestartTimeSlot> NormalizeCustomTimes(IEnumerable<RestartTimeSlot>? slots)
+    {
+        var result = new SortedDictionary<TimeSpan, HashSet<int>>();
+        foreach (RestartTimeSlot? slot in slots ?? Enumerable.Empty<RestartTimeSlot>())
+        {
+            if (slot is null || !TryParseTime(slot.Time, out TimeSpan time))
+                continue;
+
+            List<int> days = (slot.Days ?? new List<int>()).Where(day => day is >= 0 and <= 6).ToList();
+            if (days.Count == 0)
+                days = Enumerable.Range(0, 7).ToList();
+            if (result.TryGetValue(time, out HashSet<int>? existing))
+                existing.UnionWith(days);
+            else if (result.Count < MaxCustomTimes)
+                result[time] = days.ToHashSet();
+        }
+
+        return result.Select(entry => new RestartTimeSlot
+        {
+            Time = entry.Key.ToString(@"hh\:mm", CultureInfo.InvariantCulture),
+            Days = entry.Value.Count == 7 ? new List<int>() : entry.Value.Order().ToList()
+        }).ToList();
+    }
+
     public void UpdateWarningSettings(bool announce10Min, bool announce5Min)
     {
         _announce10Min = announce10Min;
@@ -36,6 +80,7 @@ public class ScheduleManager
     public void Start()
     {
         _active = true;
+        _lastMinute = null;
         LogMessage?.Invoke("scheduler.started");
     }
 
@@ -45,68 +90,85 @@ public class ScheduleManager
         LogMessage?.Invoke("scheduler.stopped");
     }
 
+    /// <summary>The next scheduled restart after <paramref name="now"/>, or null without any time.</summary>
+    public DateTime? GetNextRestart(DateTime now)
+    {
+        for (int offset = 0; offset <= 7; offset++)
+        {
+            DateTime day = now.Date.AddDays(offset);
+            DateTime? next = _selectedHours
+                .Select(hour => day.AddHours(hour))
+                .Concat(_customTimes
+                    .Where(slot => slot.Days.Contains((int)day.DayOfWeek))
+                    .Select(slot => day + slot.Time))
+                .Where(candidate => candidate > now)
+                .Select(candidate => (DateTime?)candidate)
+                .Min();
+            if (next is not null)
+                return next;
+        }
+
+        return null;
+    }
+
     /// <summary>Invoked by <see cref="SchedulerHeartbeat"/>; no-op while the restart scheduler is off.</summary>
-    public void Tick()
+    public void Tick() => Tick(DateTime.Now);
+
+    internal void Tick(DateTime now)
     {
         if (!_active)
             return;
 
-        DateTime now = DateTime.Now;
-
-        CheckPreRestartAnnouncements(now);
-
-        if (now.Minute != 0)
-        {
-            _lastTriggeredHour = null;
-            return;
-        }
-
-        int hour = now.Hour;
-        if (!_selectedHours.Contains(hour))
+        DateTime minute = now.Date.AddHours(now.Hour).AddMinutes(now.Minute);
+        if (_lastMinute == minute)
             return;
 
-        if (_lastTriggeredHour == hour)
-            return;
+        // Handle every minute once. A short gap is made up for; after sleep or a clock change
+        // only the current minute counts, so old restarts are not fired late.
+        DateTime from = _lastMinute is { } last && minute > last && minute - last <= MaxCatchUp
+            ? last.AddMinutes(1)
+            : minute;
+        _lastMinute = minute;
 
-        _lastTriggeredHour = hour;
-        RestartTriggered?.Invoke(hour);
-        LogMessage?.Invoke($"scheduler.restartHour|{hour}");
+        for (DateTime current = from; current <= minute; current = current.AddMinutes(1))
+            ProcessMinute(current);
     }
 
-    private void CheckPreRestartAnnouncements(DateTime now)
+    private void ProcessMinute(DateTime minute)
     {
-        if (!_announce10Min && !_announce5Min)
+        if (_announce10Min)
+            AnnounceIfDue(minute, 10);
+        if (_announce5Min)
+            AnnounceIfDue(minute, 5);
+
+        if (!IsDue(minute))
             return;
 
-        // Restart at H:00 → 10-min warn at (H-1):50, 5-min warn at (H-1):55
-        if (now.Minute is not (50 or 55))
-            return;
+        string time = minute.ToString("HH:mm", CultureInfo.InvariantCulture);
+        RestartTriggered?.Invoke(time);
+        LogMessage?.Invoke($"scheduler.restartHour|{time}");
+    }
 
-        int targetHour = (now.Hour + 1) % 24;
-        if (!_selectedHours.Contains(targetHour))
+    private void AnnounceIfDue(DateTime minute, int minutesBefore)
+    {
+        DateTime target = minute.AddMinutes(minutesBefore);
+        if (!IsDue(target))
             return;
-
-        int minutesBefore = now.Minute == 50 ? 10 : 5;
-        if (minutesBefore == 10 && !_announce10Min)
-            return;
-        if (minutesBefore == 5 && !_announce5Min)
-            return;
-
-        string key = $"{now:yyyy-MM-dd}-{targetHour}";
-        if (minutesBefore == 10)
-        {
-            if (_last10AnnounceKey == key)
-                return;
-            _last10AnnounceKey = key;
-        }
-        else
-        {
-            if (_last5AnnounceKey == key)
-                return;
-            _last5AnnounceKey = key;
-        }
 
         WarningAnnouncementTriggered?.Invoke(minutesBefore);
-        LogMessage?.Invoke($"scheduler.preAnnounce|{minutesBefore}|{targetHour}");
+        LogMessage?.Invoke(
+            $"scheduler.preAnnounce|{minutesBefore}|{target.ToString("HH:mm", CultureInfo.InvariantCulture)}");
     }
+
+    private bool IsDue(DateTime minute) =>
+        (minute.Minute == 0 && _selectedHours.Contains(minute.Hour))
+        || _customTimes.Any(slot =>
+            slot.Time == minute.TimeOfDay && slot.Days.Contains((int)minute.DayOfWeek));
+
+    private static bool TryParseTime(string? value, out TimeSpan time) =>
+        TimeSpan.TryParseExact(
+            value?.Trim(),
+            new[] { @"hh\:mm", @"h\:mm" },
+            CultureInfo.InvariantCulture,
+            out time);
 }

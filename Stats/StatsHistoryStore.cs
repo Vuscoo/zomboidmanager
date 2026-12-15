@@ -83,6 +83,26 @@ public sealed class StatsHistoryStore : IDisposable
         _dbPath = dbPath ?? Path.Combine(dir, "stats_history.db");
         EnsureParentDirectory();
         Open();
+        CloseAbandonedSessions();
+    }
+
+    /// <summary>
+    /// A session stays open when the manager was killed or the PC lost power. End it at the last
+    /// sample, otherwise the whole time until the next start would count as uptime.
+    /// </summary>
+    private void CloseAbandonedSessions()
+    {
+        lock (_gate)
+        {
+            using var cmd = _conn!.CreateCommand();
+            cmd.CommandText =
+                """
+                UPDATE sessions
+                SET end_ts = COALESCE((SELECT MAX(ts) FROM samples WHERE ts >= sessions.start_ts), start_ts)
+                WHERE end_ts IS NULL
+                """;
+            cmd.ExecuteNonQuery();
+        }
     }
 
     public string DbPath => _dbPath;

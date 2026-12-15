@@ -443,7 +443,7 @@
                     <h3 class="restarts-card-title" data-i18n="restarts.title">Automatic Restarts</h3>
                   </div>
                   <p class="restarts-hint" data-i18n="restarts.hint">
-                    Select the hours (on the hour) when the server should restart automatically.
+                    Select the hours or add your own times when the server should restart automatically.
                   </p>
                 </div>
                 <button class="btn success restarts-scheduler-btn" type="button" id="scheduler-toggle-btn">
@@ -479,11 +479,26 @@
                 <div class="hour-tile" data-hour="23">23:00</div>
               </div>
 
+              <div class="restart-times">
+                <div class="restart-times-head">
+                  <div>
+                    <div class="restarts-warnings-title" data-i18n="restarts.timesTitle">Additional times</div>
+                    <p class="muted restart-times-hint" data-i18n="restarts.timesHint">Any time, for example 04:30. Without a selected day the restart runs daily.</p>
+                  </div>
+                  <button class="btn secondary btn-sm" type="button" id="restart-time-add">
+                    <svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>
+                    <span data-i18n="restarts.timeAdd">Add time</span>
+                  </button>
+                </div>
+                <div id="restart-times-list" class="restart-times-list"></div>
+              </div>
+
               <div class="restarts-schedule-bar">
                 <div class="restarts-quick-pick">
                   <button class="btn secondary btn-sm" type="button" id="hours-select-all" data-i18n="restarts.selectAll">Select all</button>
                   <button class="btn secondary btn-sm" type="button" id="hours-select-none" data-i18n="restarts.selectNone">None</button>
                 </div>
+                <span id="next-restart" class="muted next-restart"></span>
                 <button class="btn" type="button" id="hours-save">
                   <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
                   <span data-i18n="restarts.save">Save</span>
@@ -513,6 +528,16 @@
                   </label>
                 </div>
               </div>
+            </section>
+
+            <section class="restarts-card">
+              <label class="checkbox-row">
+                <input id="crash-restart-enabled" type="checkbox" />
+                <strong data-i18n="crashRestart.enabled">Restart the server automatically after a crash</strong>
+              </label>
+              <p class="restarts-hint crash-restart-hint" data-i18n="crashRestart.hint">
+                Works while the manager is open. After 3 restarts within 60 minutes it stops trying. Stopping the server yourself does not count as a crash.
+              </p>
             </section>
 
             <section class="restarts-card mod-restart-card">
@@ -944,7 +969,25 @@
                 </button>
               </div>
             </div>
-            <div id="backup-list" class="backup-list" style="margin-top:16px"></div>
+            <div id="backup-list" class="backup-list" style="margin-top:16px">
+              <p id="backup-empty" class="muted" data-i18n="backup.empty">No backups yet.</p>
+              <div id="backup-picker" class="hidden">
+                <label class="form-field">
+                  <span id="backup-select-label"></span>
+                  <select id="backup-select"></select>
+                </label>
+                <div class="backup-item">
+                  <div>
+                    <div id="backup-selected-meta" class="muted"></div>
+                    <code id="backup-selected-path"></code>
+                  </div>
+                  <button class="btn secondary" type="button" id="backup-restore">
+                    <svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg>
+                    <span data-i18n="backup.restore">Restore</span>
+                  </button>
+                </div>
+              </div>
+            </div>
             <div class="settings-section" style="margin-top:20px">
               <h4 data-i18n="backup.scheduleTitle">Automatic Backups</h4>
               <label class="checkbox-row">
@@ -1491,7 +1534,12 @@
               <p class="help-desc" data-i18n="help.desc">
                 Zomboid Manager manages your Project Zomboid Dedicated Server: automated restarts, RCON control, and server tools — all in one place.
               </p>
-              <p class="muted" style="margin:12px 0 0" data-i18n="help.footer">Built for the Project Zomboid community. With major contributions by catgirl3d.</p>
+              <p class="muted help-credits">
+                <span data-i18n="help.footerBy">Built by</span>
+                <a href="https://github.com/Vuscoo/zomboidmanager" data-external-link>Vusco</a>
+                <span data-i18n="help.footerCommunity">for the Project Zomboid community. With major contributions by</span>
+                <a href="https://github.com/catgirl3d/zomboidmanager" data-external-link>catgirl3d</a>.
+              </p>
             </section>
           </div>
         </div>
@@ -1517,6 +1565,27 @@
     </div>
   </div>
 
+  <div id="options-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="options-modal-title">
+    <div class="modal-card">
+      <h2 id="options-modal-title"></h2>
+      <p class="muted options-modal-message" id="options-modal-message"></p>
+      <div id="options-modal-options" class="options-modal-options"></div>
+      <div class="button-row options-modal-buttons">
+        <button class="btn secondary" type="button" id="options-modal-cancel" data-i18n="common.cancel">Cancel</button>
+        <button class="btn" type="button" id="options-modal-confirm"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="progress-stack">
+  <div id="mod-loading-modal" class="backup-progress-float hidden" role="status">
+    <div class="backup-progress-card">
+      <h2 data-i18n="mod.loadingTitle">Loading mods…</h2>
+      <p class="muted" data-i18n="mod.loadingWait">Mods are loading, please wait…</p>
+      <div class="progress-track"><div class="progress-bar indeterminate" style="width:30%"></div></div>
+    </div>
+  </div>
+
   <div id="steamcmd-progress-modal" class="backup-progress-float hidden">
     <div class="backup-progress-card">
       <h2 data-i18n="steamcmd.progressTitle">Updating server…</h2>
@@ -1535,6 +1604,8 @@
         <button class="btn secondary" type="button" id="backup-progress-cancel" data-i18n="backup.cancel">Cancel</button>
       </div>
     </div>
+  </div>
+
   </div>
 
   <div id="log-system-modal" class="modal hidden">

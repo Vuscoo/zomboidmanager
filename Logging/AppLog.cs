@@ -6,6 +6,7 @@ namespace ZomboidManager;
 /// </summary>
 public static class AppLog
 {
+    private const long MaxBytes = 5 * 1024 * 1024;
     private static readonly object Sync = new();
 
     public static void Write(string message, string? directory = null)
@@ -23,6 +24,8 @@ public static class AppLog
             string path = Path.Combine(target, "error.log");
             lock (Sync)
             {
+                if (File.Exists(path) && new FileInfo(path).Length > MaxBytes)
+                    File.Move(path, Path.Combine(target, "error.old.log"), overwrite: true);
                 File.AppendAllText(
                     path,
                     $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}");

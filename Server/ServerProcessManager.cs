@@ -71,6 +71,47 @@ public class ServerProcessManager
             : LookupServer(launchedAfterUtc, requireOwnership: true);
     }
 
+    /// <summary>
+    /// True when the given process has ended, false while it runs, null when unknown.
+    /// A reused PID is recognized by its different start time.
+    /// </summary>
+    internal static bool? HasProcessExited(PzServerProcessInfo? info)
+    {
+        if (info is null)
+            return null;
+
+        try
+        {
+            using Process process = Process.GetProcessById(info.Pid);
+            if (process.WaitForExit(0))
+                return true;
+            DateTime startedUtc = TryGetStartTimeUtc(process);
+            if (startedUtc == DateTime.MinValue || info.StartedUtc == DateTime.MinValue)
+                return null;
+            return startedUtc != info.StartedUtc;
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool IsFullyExited(Process process)
+    {
+        try
+        {
+            return process.WaitForExit(0);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private PzServerProcessLookupResult LookupServer(DateTime? launchedAfterUtc, bool requireOwnership)
     {
         string? serverDir;
@@ -100,6 +141,9 @@ public class ServerProcessManager
             {
                 try
                 {
+                    if (IsFullyExited(javaProcess))
+                        continue;
+
                     DateTime startedUtc = TryGetStartTimeUtc(javaProcess);
                     bool isPzServer = TryClassifyPzServerJavaProcess(
                         javaProcess,
@@ -332,8 +376,11 @@ public class ServerProcessManager
                 try
                 {
                     int pid = javaProcess.Id;
-                    RunTaskKill(pid);
-                    messages.Add($"Terminated Project Zomboid Java process (PID {pid}).");
+                    bool terminated = RunTaskKill(pid) || IsFullyExited(javaProcess);
+                    messages.Add(terminated
+                        ? $"Terminated Project Zomboid Java process (PID {pid})."
+                        : $"Windows did not confirm terminating the Project Zomboid Java process (PID {pid}). "
+                          + "If the server was started as administrator, start the manager as administrator too.");
                 }
                 catch (Exception ex)
                 {
@@ -470,7 +517,9 @@ public class ServerProcessManager
                 (serverDir, batPath) = GetServerContextNoLock();
         }
 
-        Process[] javaProcesses = Process.GetProcessesByName("java");
+        Process[] javaProcesses = Process.GetProcessesByName("java")
+            .Concat(Process.GetProcessesByName("javaw"))
+            .ToArray();
         foreach (Process javaProcess in javaProcesses)
         {
             bool keep = false;
@@ -914,7 +963,7 @@ public class ServerProcessManager
         return new WmicFieldResult(null, false);
     }
 
-    private static void RunTaskKill(int pid)
+    private static bool RunTaskKill(int pid)
     {
         var killInfo = new ProcessStartInfo
         {
@@ -925,6 +974,6 @@ public class ServerProcessManager
         };
 
         using Process? killProcess = Process.Start(killInfo);
-        killProcess?.WaitForExit(5000);
+        return killProcess is not null && killProcess.WaitForExit(5000) && killProcess.ExitCode == 0;
     }
 }

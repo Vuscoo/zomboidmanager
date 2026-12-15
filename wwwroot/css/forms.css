@@ -221,3 +221,8 @@ select optgroup + optgroup {
   background-position: 12px center;
   background-size: 16px;
 }
+
+input[type="time"],
+input[type="datetime-local"] {
+  color-scheme: dark;
+}

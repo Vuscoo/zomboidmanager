@@ -316,11 +316,14 @@
 
 /* Non-blocking backup progress — does not cover the whole UI */
 
-.backup-progress-float {
+.progress-stack {
   position: fixed;
   right: 20px;
   bottom: 20px;
   z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   pointer-events: none;
 }
 
@@ -341,4 +344,8 @@
 .backup-progress-card h2 {
   margin: 0 0 8px 0;
   font-size: 16px;
+}
+
+#backup-picker .backup-item {
+  margin-top: 10px;
 }

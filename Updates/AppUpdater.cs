@@ -151,18 +151,45 @@ internal static class AppUpdater
             Path.GetTempPath(),
             $"zomboidmanager-update-{Guid.NewGuid():N}.cmd");
 
+        Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
+        File.WriteAllText(
+            scriptPath,
+            BuildUpdateScript(logPath, downloadedExePath, targetExePath, processId),
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+        // "cmd /c start" creates a fully detached process that is not killed when we exit.
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            Arguments = $"/c start \"ZomboidManagerUpdate\" /min \"{scriptPath}\"",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = Path.GetTempPath()
+        });
+    }
+
+    internal static string BuildUpdateScript(
+        string logPath,
+        string downloadedExePath,
+        string targetExePath,
+        int processId)
+    {
+        static string Escape(string path) => path.Replace("%", "%%");
+
         // cmd.exe is more reliable than PowerShell here: must outlive the WinForms process.
+        // The UTF-8 code page keeps folder names such as "C:\Users\Müller" intact.
         string script = $"""
 @echo off
+chcp 65001 >nul
 setlocal EnableExtensions
-set "LOG={logPath}"
-set "SRC={downloadedExePath}"
-set "DST={targetExePath}"
+set "LOG={Escape(logPath)}"
+set "SRC={Escape(downloadedExePath)}"
+set "DST={Escape(targetExePath)}"
 set "PID={processId}"
 
 call :log started pid=%PID%
-call :log src=%SRC%
-call :log dst=%DST%
+call :log src="%SRC%"
+call :log dst="%DST%"
 
 :wait
 tasklist /FI "PID eq %PID%" 2>nul | findstr /I /C:"%PID%" >nul
@@ -180,6 +207,7 @@ copy /Y "%SRC%" "%DST%" >nul
 if not errorlevel 1 goto launch
 if %tries% GEQ 60 (
   call :log copy_failed_after_retries
+  start "" "%DST%"
   goto cleanup
 )
 timeout /t 1 /nobreak >nul
@@ -201,18 +229,8 @@ exit /b 0
 exit /b 0
 """;
 
-        Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
-        File.WriteAllText(scriptPath, script, Encoding.ASCII);
-
-        // "cmd /c start" creates a fully detached process that is not killed when we exit.
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = "cmd.exe",
-            Arguments = $"/c start \"ZomboidManagerUpdate\" /min \"{scriptPath}\"",
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WorkingDirectory = Path.GetTempPath()
-        });
+        // cmd.exe needs CRLF to find its labels reliably.
+        return script.ReplaceLineEndings("\r\n") + "\r\n";
     }
 
     public static string ResolveRunningExePath()

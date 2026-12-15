@@ -325,3 +325,73 @@
   font-size: 12px;
   font-style: italic;
 }
+
+.restart-times {
+  margin: 4px 0 16px;
+}
+
+.restart-times-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.restart-times-head .restarts-warnings-title {
+  margin-bottom: 4px;
+}
+
+.restart-times-hint,
+.crash-restart-hint {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.crash-restart-hint {
+  margin: 6px 0 0 26px;
+}
+
+.restart-times-list:not(:empty) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.restart-time-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.restart-time-row input[type="time"] {
+  width: 120px;
+}
+
+.restart-day {
+  min-width: 42px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.restart-day:hover {
+  border-color: var(--accent);
+}
+
+.restart-day[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.next-restart {
+  margin-left: auto;
+  font-size: 12.5px;
+}

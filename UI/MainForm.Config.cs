@@ -813,7 +813,10 @@ public partial class MainForm
         var payload = new
         {
             selectedHours = _config.SelectedHours ?? new List<int>(),
+            restartTimes = BuildRestartTimesPayload(),
             schedulerActive = _config.SchedulerActive,
+            nextRestart = BuildNextRestartPayload(),
+            restartAfterCrash = _config.RestartAfterCrash,
             announce10MinBeforeRestart = _config.Announce10MinBeforeRestart,
             announce5MinBeforeRestart = _config.Announce5MinBeforeRestart,
             serverPath = _config.ServerPath ?? string.Empty,

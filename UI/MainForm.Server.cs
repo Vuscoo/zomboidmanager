@@ -98,6 +98,12 @@ public partial class MainForm
 
     private void HandleStartServer()
     {
+        _crashRestartPolicy.Reset();
+        StartConfiguredServer();
+    }
+
+    private void StartConfiguredServer()
+    {
         try
         {
             if (IsServerMaintenanceActive)
@@ -140,6 +146,7 @@ public partial class MainForm
 
             SendToWeb("server_console", new { line = Ui("server.starting", batPath) });
             ServerBootOptions bootOptions = BuildServerBootOptions();
+            _serverExitCodes.Clear();
             long launchId = _serverBootMonitor.BeginManagedLaunch(bootOptions);
 
             Process process;
@@ -183,65 +190,14 @@ public partial class MainForm
             return;
         }
 
-        if (!IsRconConfigured())
-        {
-            string blocked = Ui("server.rconRequiredStop");
-            SendToWeb("server_console", new { line = blocked });
-            SendToWeb("server_action_result", new { success = false, message = blocked });
-            return;
-        }
-
         _userStopInProgress = true;
         try
         {
-            SendToWeb("server_console", new { line = Ui("server.stoppingRcon") });
-            SendToWeb("server_console", new { line = Ui("rcon.prefix", "save") });
-            string saveResponse = await _rconManager.SendCommandAsync(
-                _config.RconHost,
-                _config.RconPort,
-                _config.RconPassword,
-                "save",
-                TimeSpan.FromSeconds(15),
-                allowRetry: true);
-            SendToWeb("server_console", new { line = Ui("rcon.response", saveResponse) });
-            if (!RconResponse.IsSaveConfirmed(saveResponse))
+            // The page also writes the result message to the console, so it is not logged here.
+            string? error = await SaveAndStopServerAsync();
+            if (error is not null)
             {
-                string saveFailed = Ui("server.rconSaveFailed", saveResponse);
-                SendToWeb("server_console", new { line = saveFailed });
-                SendToWeb("server_action_result", new { success = false, message = saveFailed });
-                return;
-            }
-
-            string response = await _rconManager.SendCommandAsync(
-                _config.RconHost,
-                _config.RconPort,
-                _config.RconPassword,
-                "quit",
-                TimeSpan.FromSeconds(10),
-                allowRetry: true);
-            SendToWeb("server_console", new { line = Ui("rcon.prefix", response) });
-
-            if (!RconResponse.IsSuccess(response))
-            {
-                string failed = Ui("server.rconStopFailed", response);
-                SendToWeb("server_console", new { line = failed });
-                SendToWeb("server_action_result", new { success = false, message = failed });
-                return;
-            }
-
-            CancelServerStartedDiscordWatch();
-            await Task.Delay(8000);
-
-            foreach (string message in _serverProcessManager.KillServerTree())
-                SendToWeb("server_console", new { line = message });
-
-            await Task.Delay(2000);
-            PzServerProcessLookupResult remaining = _serverProcessManager.LookupOwnedServer();
-            if (remaining.Status != PzServerProcessLookupStatus.Missing)
-            {
-                string failed = Ui("server.stopUnverified");
-                SendToWeb("server_console", new { line = failed });
-                SendToWeb("server_action_result", new { success = false, message = failed });
+                SendToWeb("server_action_result", new { success = false, message = error });
                 return;
             }
 
@@ -258,14 +214,18 @@ public partial class MainForm
         }
     }
 
-    private async Task<bool> ExecuteStopOnlyAsync()
+    /// <summary>
+    /// Saves, quits over RCON, and waits until the server process is gone. The caller owns the
+    /// in-progress flag. Returns null on success, otherwise the message to show.
+    /// </summary>
+    private async Task<string?> SaveAndStopServerAsync()
     {
         if (!IsRconConfigured())
-        {
-            string blocked = Ui("server.rconRequiredStop");
-            SendToWeb("server_console", new { line = blocked });
-            return false;
-        }
+            return Ui("server.rconRequiredStop");
+
+        SendToWeb("server_console", new { line = Ui("server.stoppingRcon") });
+        PzServerProcessInfo? tracked =
+            (await Task.Run(() => _serverProcessManager.LookupOwnedServer())).Process;
 
         SendToWeb("server_console", new { line = Ui("rcon.prefix", "save") });
         string saveResponse = await _rconManager.SendCommandAsync(
@@ -277,11 +237,7 @@ public partial class MainForm
             allowRetry: true);
         SendToWeb("server_console", new { line = Ui("rcon.response", saveResponse) });
         if (!RconResponse.IsSaveConfirmed(saveResponse))
-        {
-            string saveFailed = Ui("server.rconSaveFailed", saveResponse);
-            SendToWeb("server_console", new { line = saveFailed });
-            return false;
-        }
+            return Ui("server.rconSaveFailed", saveResponse);
 
         string response = await _rconManager.SendCommandAsync(
             _config.RconHost,
@@ -291,41 +247,81 @@ public partial class MainForm
             TimeSpan.FromSeconds(10),
             allowRetry: true);
         SendToWeb("server_console", new { line = Ui("rcon.prefix", response) });
-
         if (!RconResponse.IsSuccess(response))
-        {
-            string failed = Ui("server.rconStopFailed", response);
-            SendToWeb("server_console", new { line = failed });
-            return false;
-        }
+            return Ui("server.rconStopFailed", response);
 
-        await Task.Delay(15000);
+        CancelServerStartedDiscordWatch();
+        ServerExitOutcome outcome = await WaitForServerExitAsync(
+            tracked,
+            line => SendToWeb("server_console", new { line }));
+        return outcome == ServerExitOutcome.Unverified ? Ui("server.stopUnverified") : null;
+    }
 
-        PzServerProcessLookupResult lookup = _serverProcessManager.LookupOwnedServer();
-        if (lookup.Status == PzServerProcessLookupStatus.Indeterminate)
-        {
-            string unverified = Ui("steamcmd.stopUnverified");
-            SendToWeb("server_console", new { line = unverified });
-            return false;
-        }
+    /// <summary>
+    /// Waits for a server that was told to quit, terminates it when it does not, and closes its
+    /// leftover console. Runs off the UI thread so the window stays responsive.
+    /// </summary>
+    private async Task<ServerExitOutcome> WaitForServerExitAsync(
+        PzServerProcessInfo? tracked,
+        Action<string> log,
+        TimeSpan? gracePeriod = null)
+    {
+        TimeSpan grace = gracePeriod ?? ServerExitWaiter.DefaultGracePeriod;
+        long launchId = _serverBootMonitor.Snapshot.LaunchId;
+        log(Ui("restart.waitingCleanShutdown", (int)grace.TotalSeconds));
 
-        if (lookup.Status == PzServerProcessLookupStatus.Found)
-        {
-            foreach (string message in _serverProcessManager.KillServerTree())
-                SendToWeb("server_console", new { line = message });
-
-            await Task.Delay(2000);
-            lookup = _serverProcessManager.LookupOwnedServer();
-            if (lookup.Status != PzServerProcessLookupStatus.Missing)
+        ServerExitOutcome outcome = await Task.Run(() => ServerExitWaiter.WaitAsync(
+            () => _serverProcessManager.LookupOwnedServer(),
+            () => ServerProcessManager.HasProcessExited(tracked),
+            () =>
             {
-                string unverified = Ui("steamcmd.stopUnverified");
-                SendToWeb("server_console", new { line = unverified });
-                return false;
-            }
+                log(Ui("restart.javaKill"));
+                foreach (string message in _serverProcessManager.KillServerTree())
+                    log(message);
+            },
+            grace,
+            ServerExitWaiter.DefaultKillWait,
+            ServerExitWaiter.DefaultInterval));
+
+        if (outcome == ServerExitOutcome.Unverified)
+            return outcome;
+
+        // The exit events can arrive after the in-progress flag is cleared again; this launch
+        // ended on purpose and must not be recorded as a crash.
+        if (launchId > 0)
+            Interlocked.Exchange(ref _lastUnexpectedExitLaunchId, launchId);
+        _expectedServerExitPid = tracked?.Pid;
+
+        if (outcome == ServerExitOutcome.Clean)
+        {
+            log(Ui("restart.cleanShutdown"));
+            foreach (string message in await Task.Run(_serverProcessManager.CloseOrphanServerConsoles))
+                log(message);
         }
 
-        await HandleGetServerStatusAsync();
-        return true;
+        // Let the status follow right away instead of at the next poll.
+        await Task.Run(() => _serverBootMonitor.EvaluateAsync());
+        return outcome;
+    }
+
+    /// <summary>Like <see cref="SaveAndStopServerAsync"/>, but succeeds right away when no server runs.</summary>
+    private async Task<string?> EnsureServerStoppedAsync()
+    {
+        PzServerProcessLookupResult lookup =
+            await Task.Run(() => _serverProcessManager.LookupOwnedServer());
+        if (lookup.Status == PzServerProcessLookupStatus.Missing)
+        {
+            // A server that was just launched has no Java process yet, but is not stopped either.
+            await Task.Run(() => _serverBootMonitor.EvaluateAsync());
+            return _serverBootMonitor.Snapshot.State == ServerBootState.Offline
+                ? null
+                : Ui("server.stopUnverified");
+        }
+
+        string? error = await SaveAndStopServerAsync();
+        if (error is null)
+            await HandleGetServerStatusAsync();
+        return error;
     }
 
     private async Task HandleUpdateServerAsync()
@@ -360,7 +356,10 @@ public partial class MainForm
 
         SendToWeb("confirm_update", new
         {
-            message = Ui("steamcmd.confirm")
+            message = Ui("steamcmd.confirm"),
+            backupFirst = _config.UpdateBackupFirst,
+            warnPlayers = _config.UpdateWarnPlayers,
+            startAfter = _config.UpdateStartAfter
         });
     }
 
@@ -385,8 +384,16 @@ public partial class MainForm
         SendToWeb("server_console", new { line = progress ?? line });
     }
 
-    private async Task HandleUpdateServerConfirmedAsync()
+    private async Task HandleUpdateServerConfirmedAsync(JsonElement data)
     {
+        bool backupFirst = ReadSteamCmdFlag(data, "backupFirst");
+        bool warnPlayers = ReadSteamCmdFlag(data, "warnPlayers");
+        bool startAfter = ReadSteamCmdFlag(data, "startAfter");
+        _config.UpdateBackupFirst = backupFirst;
+        _config.UpdateWarnPlayers = warnPlayers;
+        _config.UpdateStartAfter = startAfter;
+        ConfigManager.Save(_config);
+
         if (_steamCmdUpdateInFlight)
         {
             SendToWeb("log", Ui("steamcmd.alreadyRunning"));
@@ -405,6 +412,15 @@ public partial class MainForm
             return;
         }
 
+        if (_backupInProgress)
+        {
+            string busy = Ui("steamcmd.backupBusy");
+            SendToWeb("server_action_result", new { success = false, message = busy });
+            SendToWeb("log", busy);
+            return;
+        }
+
+        bool startServer = false;
         _steamCmdUpdateInFlight = true;
         SteamCmdConsoleFilter.ResetProgressTracking();
         PushSteamCmdUpdateStatus(true, Ui("steamcmd.statusChecking"));
@@ -446,15 +462,37 @@ public partial class MainForm
                 return;
             }
 
+            bool wasRunning = await Task.Run(_serverProcessManager.IsPzServerJavaRunning);
+            if (warnPlayers && wasRunning)
+                await WarnPlayersBeforeUpdateAsync();
+
             PushSteamCmdUpdateStatus(true, Ui("steamcmd.statusStopping"));
             SendToWeb("server_console", new { line = Ui("steamcmd.stoppingServer") });
-            if (!await ExecuteStopOnlyAsync())
+            string? stopError = await EnsureServerStoppedAsync();
+            if (stopError is not null)
             {
+                SendToWeb("server_console", new { line = stopError });
                 string stopped = Ui("steamcmd.stopFailed");
                 PushSteamCmdUpdateStatus(false, stopped);
                 SendToWeb("server_console", new { line = stopped });
                 SendToWeb("log", stopped);
                 return;
+            }
+
+            _ = NotifyDiscordEventAsync(DiscordEventCatalog.ServerUpdating);
+            if (backupFirst)
+            {
+                PushSteamCmdUpdateStatus(true, Ui("steamcmd.statusBackup"));
+                SendToWeb("server_console", new { line = Ui("steamcmd.statusBackup") });
+                if (!await HandleCreateBackupAsync())
+                {
+                    string aborted = Ui("steamcmd.backupFailed");
+                    SendToWeb("server_console", new { line = aborted });
+                    SendToWeb("log", aborted);
+                    // Nothing was updated, so the server can go back to how it was.
+                    startServer = startAfter && wasRunning;
+                    return;
+                }
             }
 
             PushSteamCmdUpdateStatus(true, Ui("steamcmd.statusRunning"));
@@ -507,6 +545,7 @@ public partial class MainForm
                 SendToWeb("server_console", new { line = Ui("steamcmd.finished") + versionNote });
                 SendToWeb("log", Ui("steamcmd.finished") + versionNote);
                 SendToWeb("toast_success", new { message = Ui("steamcmd.toastSuccess") });
+                startServer = startAfter;
             }
             else
             {
@@ -523,7 +562,32 @@ public partial class MainForm
         {
             _steamCmdUpdateInFlight = false;
             PushSteamCmdUpdateStatus(false);
+            if (startServer)
+                HandleStartServer();
         }
+    }
+
+    /// <summary>One minute of notice in the in-game chat; skipped when nobody is online.</summary>
+    private async Task WarnPlayersBeforeUpdateAsync()
+    {
+        if (!IsRconConfigured() || await TryGetPlayerCountAsync() is not > 0)
+            return;
+
+        string command = BroadcastRconCommand.FormatOutgoingMessage(Ui("steamcmd.playerWarning"));
+        SendToWeb("server_console", new { line = Ui("rcon.prefix", command) });
+        string response = await _rconManager.SendCommandAsync(
+            _config.RconHost,
+            _config.RconPort,
+            _config.RconPassword,
+            command,
+            TimeSpan.FromSeconds(5));
+        if (!RconResponse.IsSuccess(response))
+            return;
+
+        string waiting = Ui("steamcmd.statusWarned");
+        PushSteamCmdUpdateStatus(true, waiting);
+        SendToWeb("server_console", new { line = waiting });
+        await Task.Delay(TimeSpan.FromSeconds(60));
     }
 
     private void CancelServerStartedDiscordWatch()
@@ -598,6 +662,9 @@ public partial class MainForm
 
             _ = HandleGetServerStatusAsync(includePlayers: false);
 
+            if (current.ProcessId is { } serverPid)
+                _serverExitCodes.Watch(serverPid);
+
             ServerBootState previousState = _lastBootState;
             _lastBootState = current.State;
 
@@ -658,13 +725,13 @@ public partial class MainForm
             if (current.ProcessId.HasValue && current.ProcessId.Value != pid)
                 return;
 
-            if (current.IsManagedLaunch
-                && !_restartInProgress
+            if (!_restartInProgress
                 && !_userStopInProgress
                 && !_steamCmdUpdateInFlight
-                && !_modUpdateRestartFlow.IsActive)
+                && !_modUpdateRestartFlow.IsActive
+                && pid != _expectedServerExitPid)
             {
-                NotifyUnexpectedExitOnce(launchId);
+                HandleUnexpectedServerExit(pid, launchId, current.IsManagedLaunch);
             }
             _ = HandleGetServerStatusAsync(includePlayers: false);
         }
@@ -674,8 +741,95 @@ public partial class MainForm
         }
     }
 
+    /// <summary>Runs once per ended server process, on the UI thread.</summary>
+    private void HandleUnexpectedServerExit(int pid, long launchId, bool managedLaunch)
+    {
+        // A failed process lookup can look like an exit; the open handle knows better.
+        if (_serverExitCodes.IsStillRunning(pid))
+            return;
+
+        int? exitCode = _serverExitCodes.TryGetExitCode(pid);
+        if (CrashRestartPolicy.IsDeliberateExit(exitCode))
+        {
+            SendToWeb("log", Ui("crash.deliberate"));
+            return;
+        }
+
+        if (managedLaunch)
+        {
+            NotifyUnexpectedExitOnce(launchId);
+        }
+        else if (exitCode is null)
+        {
+            // Not started here and no exit code: nothing proves that this was a crash.
+            return;
+        }
+        else
+        {
+            _statsCollector.NotifyUnexpectedExit();
+        }
+
+        string detected = Ui("crash.detected", exitCode?.ToString() ?? "?");
+        AppLog.Write($"Server process {pid} ended unexpectedly (exit code {exitCode?.ToString() ?? "unknown"}).");
+        SendToWeb("log", detected);
+        SendToWeb("server_console", new { line = detected });
+        if (_config.RestartAfterCrash && !_crashRestartPending)
+            _ = RestartAfterCrashAsync();
+    }
+
+    private async Task RestartAfterCrashAsync()
+    {
+        void Mirror(string text)
+        {
+            SendToWeb("log", text);
+            SendToWeb("server_console", new { line = text });
+        }
+
+        if (!_crashRestartPolicy.TryRegister(DateTime.UtcNow))
+        {
+            Mirror(Ui(
+                "crash.limitReached",
+                CrashRestartPolicy.MaxRestarts,
+                (int)CrashRestartPolicy.Window.TotalMinutes));
+            _ = NotifyDiscordEventAsync(DiscordEventCatalog.ServerCrashLoop);
+            return;
+        }
+
+        _crashRestartPending = true;
+        try
+        {
+            Mirror(Ui("crash.restarting", 10));
+            _ = NotifyDiscordEventAsync(DiscordEventCatalog.ServerCrashed);
+
+            // Gives Windows time to release ports and files, and the user time to step in.
+            await Task.Delay(TimeSpan.FromSeconds(10));
+            if (IsDisposed || _allowClose)
+                return;
+
+            bool running = await Task.Run(_serverProcessManager.IsPzServerJavaRunning);
+            if (!_config.RestartAfterCrash || IsServerMaintenanceActive || running)
+            {
+                Mirror(Ui("crash.restartSkipped"));
+                return;
+            }
+
+            StartConfiguredServer();
+        }
+        catch (Exception ex)
+        {
+            Mirror(Ui("server.startFailed", ex.Message));
+        }
+        finally
+        {
+            _crashRestartPending = false;
+        }
+    }
+
     private void NotifyUnexpectedExitOnce(long launchId)
     {
+        if (CrashRestartPolicy.IsDeliberateExit(_serverExitCodes.TryGetExitCode()))
+            return;
+
         if (launchId > 0
             && Interlocked.Exchange(ref _lastUnexpectedExitLaunchId, launchId) == launchId)
         {
@@ -900,6 +1054,9 @@ public partial class MainForm
             SendToWeb("rcon_response", new { success = false, response = Ui("rcon.noCommand") });
             return;
         }
+
+        if (string.Equals(command.TrimStart('/'), "quit", StringComparison.OrdinalIgnoreCase))
+            _expectedServerExitPid = _serverBootMonitor.Snapshot.ProcessId;
 
         string response = await _rconManager.SendCommandAsync(
             _config.RconHost,

@@ -48,6 +48,10 @@ public partial class MainForm : Form
     private long _lastDiscordReadyLaunchId;
     private long _pendingRestartReadyLaunchId;
     private long _lastUnexpectedExitLaunchId;
+    private int? _expectedServerExitPid;
+    private bool _crashRestartPending;
+    private readonly CrashRestartPolicy _crashRestartPolicy = new();
+    private readonly ServerExitCodeReader _serverExitCodes = new();
     private ServerBootState _lastBootState = ServerBootState.Offline;
 
     private AppConfig _config;
@@ -334,6 +338,10 @@ public partial class MainForm : Form
                     HandleToggleScheduler();
                     break;
 
+                case "save_crash_restart":
+                    HandleSaveCrashRestart(message.Data);
+                    break;
+
                 case "save_restart_warnings":
                     HandleSaveRestartWarnings(message.Data);
                     break;
@@ -443,7 +451,7 @@ public partial class MainForm : Form
                     break;
 
                 case "get_mod_list":
-                    HandleGetModList();
+                    _ = HandleGetModListAsync();
                     break;
 
                 case "select_workshop_folder":
@@ -498,7 +506,7 @@ public partial class MainForm : Form
                     break;
 
                 case "update_server_confirmed":
-                    _ = HandleUpdateServerConfirmedAsync();
+                    _ = HandleUpdateServerConfirmedAsync(message.Data);
                     break;
 
                 case "download_steamcmd":
@@ -522,7 +530,10 @@ public partial class MainForm : Form
                     break;
 
                 case "restore_backup":
-                    _ = HandleRestoreBackupAsync(ReadJsonString(message.Data, "name"));
+                    _ = HandleRestoreBackupAsync(
+                        ReadJsonString(message.Data, "name"),
+                        stopServer: ReadSteamCmdFlag(message.Data, "stopServer"),
+                        startAfter: ReadSteamCmdFlag(message.Data, "startAfter"));
                     break;
 
                 case "list_backups":
@@ -648,7 +659,7 @@ public partial class MainForm : Form
     {
         Version? asm = Assembly.GetExecutingAssembly().GetName().Version;
         if (asm is null)
-            return "1.1.0";
+            return "1.2.1";
         return $"{asm.Major}.{asm.Minor}.{asm.Build}";
     }
 
@@ -826,6 +837,7 @@ public partial class MainForm : Form
             try { _modUpdateRestartFlow.TryCancel(); } catch { /* ignore */ }
             try { CancelServerStartedDiscordWatch(); } catch { /* ignore */ }
             try { _serverBootMonitor.Dispose(); } catch { /* ignore */ }
+            _serverExitCodes.Dispose();
             // Flush any coalesced config.json write before tearing down.
             ConfigManager.SaveImmediately(_config);
             ConfigManager.DisposeDebounceTimer();
@@ -941,58 +953,12 @@ public partial class MainForm : Form
                 _userStopInProgress = true;
                 try
                 {
-                    SendToWeb("server_console", new { line = Ui("rcon.prefix", "save") });
-                    string saveResponse = await _rconManager.SendCommandAsync(
-                        _config.RconHost,
-                        _config.RconPort,
-                        _config.RconPassword,
-                        "save",
-                        TimeSpan.FromSeconds(15),
-                        allowRetry: true);
-                    SendToWeb("server_console", new { line = Ui("rcon.response", saveResponse) });
-                    if (!RconResponse.IsSaveConfirmed(saveResponse))
+                    string? error = await SaveAndStopServerAsync();
+                    if (error is not null)
                     {
                         MessageBox.Show(
                             this,
-                            Ui("server.rconSaveFailed", saveResponse),
-                            Ui("close.title"),
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Warning);
-                        return;
-                    }
-
-                    string response = await _rconManager.SendCommandAsync(
-                        _config.RconHost,
-                        _config.RconPort,
-                        _config.RconPassword,
-                        "quit",
-                        TimeSpan.FromSeconds(10),
-                        allowRetry: true);
-                    SendToWeb("server_console", new { line = Ui("rcon.prefix", response) });
-                    if (!RconResponse.IsSuccess(response))
-                    {
-                        MessageBox.Show(
-                            this,
-                            Ui("server.rconStopFailed", response),
-                            Ui("close.title"),
-                            MessageBoxButtons.OK,
-                            MessageBoxIcon.Warning);
-                        return;
-                    }
-
-                    CancelServerStartedDiscordWatch();
-                    await Task.Delay(5000);
-
-                    foreach (string message in _serverProcessManager.KillServerTree())
-                        SendToWeb("server_console", new { line = message });
-
-                    await Task.Delay(2000);
-                    PzServerProcessLookupResult remaining = _serverProcessManager.LookupOwnedServer();
-                    if (remaining.Status != PzServerProcessLookupStatus.Missing)
-                    {
-                        MessageBox.Show(
-                            this,
-                            Ui("server.stopUnverified"),
+                            error,
                             Ui("close.title"),
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Warning);

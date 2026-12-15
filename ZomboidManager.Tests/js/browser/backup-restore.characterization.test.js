@@ -33,22 +33,103 @@ describe("backup restore", () => {
     await app.close();
   });
 
-  test("only zip backups can be restored and names are escaped", async () => {
-    const names = await app.page.locator("[data-restore-backup]")
-      .evaluateAll((buttons) => buttons.map((button) => button.dataset.restoreBackup));
-    assert.deepEqual(names, ["2026-12-06.zip", "<b>x</b>\".zip"]);
+  test("backups are in a dropdown, only zips can be restored, names are escaped", async () => {
+    const names = await app.page.locator("#backup-select option")
+      .evaluateAll((options) => options.map((option) => option.value));
+    assert.deepEqual(names, ["2026-12-06.zip", "old-folder", "<b>x</b>\".zip"]);
     assert.equal(await app.page.locator("#backup-list b").count(), 0);
+    assert.equal(await app.text("#backup-selected-path"), "C:\\B\\2026-12-06.zip");
+
+    await app.page.selectOption("#backup-select", "old-folder");
+    assert.equal(await app.text("#backup-selected-path"), "C:\\B\\old-folder");
+    assert.equal(await app.page.locator("#backup-restore").isVisible(), false);
+
+    await app.page.selectOption("#backup-select", "<b>x</b>\".zip");
+    await app.click("#backup-restore");
+    await app.click("#options-modal-confirm");
+    assert.equal((await app.lastSent()).data.name, "<b>x</b>\".zip");
+  });
+
+  test("a refresh keeps an older choice, otherwise the newest backup is shown", async () => {
+    const newer = { name: "2026-12-07.zip", isZip: true };
+    const newest = { name: "2026-12-08.zip", isZip: true };
+    const send = (...added) => app.send({
+      type: "backup_list", payload: { backups: [...added, ...LIST.payload.backups] }
+    });
+    await send(newer);
+    assert.equal(await app.value("#backup-select"), "2026-12-07.zip");
+    await app.page.selectOption("#backup-select", "2026-12-06.zip");
+    await send(newest, newer);
+    assert.equal(await app.value("#backup-select"), "2026-12-06.zip");
+
+    await app.send({ type: "backup_list", payload: { backups: [] } });
+    assert.equal(await app.page.locator("#backup-picker").isVisible(), false);
+    assert.equal(await app.page.locator("#backup-empty").isVisible(), true);
+  });
+
+  test("the next backup follows the selected language", async () => {
+    await app.send({
+      type: "backup_schedule_status",
+      payload: { backupSchedule: { enabled: true, mode: "recurring", days: [3], time: "03:00", nextBackupAt: "2026-12-16T03:00:00" } }
+    });
+    assert.match(await app.text("#backup-next-label"), /^Next backup: Wednesday.*03:00$/);
+    await app.send({ type: "language_saved", payload: { language: "de" } });
+    assert.match(await app.text("#backup-next-label"), /^Nächstes Backup: Mittwoch.*03:00$/);
   });
 
   test("restore sends the name after confirmation", async () => {
-    await app.click("[data-restore-backup='2026-12-06.zip']");
-    assert.deepEqual(await app.sent(), [{ action: "restore_backup", data: { name: "2026-12-06.zip" } }]);
+    await app.send({ type: "backup_list", payload: { ...LIST.payload, restoreStartAfter: true } });
+    await app.click("#backup-restore");
+    assert.deepEqual(await app.sent(), []);
+    await app.click("#options-modal-confirm");
+    assert.deepEqual(await app.sent(), [
+      { action: "restore_backup", data: { name: "2026-12-06.zip", startAfter: true } }
+    ]);
   });
 
   test("declining the confirmation sends nothing", async () => {
-    await app.page.evaluate(() => { window.confirm = () => false; });
-    await app.click("[data-restore-backup='2026-12-06.zip']");
+    await app.click("#backup-restore");
+    await app.click("#options-modal-cancel");
+    await app.click("#backup-restore");
+    await app.page.keyboard.press("Escape");
+    assert.equal(await app.page.locator("#options-modal").isVisible(), false);
     assert.deepEqual(await app.sent(), []);
+  });
+
+  test("a running server is only stopped after a second confirmation", async () => {
+    const prompt = { type: "confirm_restore_stop", payload: { name: "2026-12-06.zip", message: "Stop?" } };
+    await app.page.evaluate(() => { window.confirm = () => false; });
+    await app.send(prompt);
+    assert.deepEqual(await app.sent(), []);
+
+    await app.page.evaluate(() => { window.confirm = () => true; });
+    await app.send(prompt);
+    assert.deepEqual(await app.sent(), [
+      { action: "restore_backup", data: { name: "2026-12-06.zip", stopServer: true, startAfter: false } }
+    ]);
+  });
+
+  test("the mod loading card appears only while mods load", async () => {
+    const card = app.page.locator("#mod-loading-modal");
+    await app.send({ type: "mod_list_loading", payload: { active: true } });
+    await card.waitFor({ state: "visible" });
+    await app.send({ type: "mod_list_loading", payload: { active: false } });
+    await card.waitFor({ state: "hidden" });
+
+    await app.send({ type: "mod_list_loading", payload: { active: true } });
+    await app.send({ type: "mod_list_loading", payload: { active: false } });
+    await app.page.waitForTimeout(300);
+    assert.equal(await card.isVisible(), false);
+  });
+
+  test("the credits open both GitHub projects", async () => {
+    await app.page.evaluate(() => {
+      document.querySelectorAll("a[data-external-link]").forEach((link) => link.click());
+    });
+    assert.deepEqual((await app.sent()).map((entry) => [entry.action, entry.data.url]), [
+      ["open_url", "https://github.com/Vuscoo/zomboidmanager"],
+      ["open_url", "https://github.com/catgirl3d/zomboidmanager"]
+    ]);
   });
 
   test("keep count is shown, validated, and saved", async () => {

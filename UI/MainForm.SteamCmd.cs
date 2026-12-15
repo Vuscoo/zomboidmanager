@@ -27,7 +27,7 @@ public partial class MainForm
         if (_modListGeneration > 0
             && !string.Equals(previous, resolved, StringComparison.OrdinalIgnoreCase))
         {
-            HandleGetModList();
+            _ = HandleGetModListAsync();
         }
 
         return resolved;

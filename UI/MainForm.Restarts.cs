@@ -29,11 +29,12 @@ public partial class MainForm
             SendToWeb("log", line);
             SendToWeb("server_console", new { line = line });
         };
-        _scheduleManager.RestartTriggered += hour =>
+        _scheduleManager.RestartTriggered += time =>
         {
-            string msg = Ui("scheduler.scheduledRestart", hour);
+            string msg = Ui("scheduler.scheduledRestart", time);
             SendToWeb("log", msg);
             SendToWeb("server_console", new { line = msg });
+            PushSchedulerStatus();
             _ = ExecuteRestartRoutine(RestartReasons.Scheduled);
         };
         _scheduleManager.WarningAnnouncementTriggered += minutesBefore =>
@@ -42,9 +43,45 @@ public partial class MainForm
         };
     }
 
+    private object BuildRestartTimesPayload() =>
+        ScheduleManager.NormalizeCustomTimes(_config.RestartTimes)
+            .Select(slot => new { time = slot.Time, days = slot.Days });
+
+    private object? BuildNextRestartPayload()
+    {
+        if (!_config.SchedulerActive || _scheduleManager.GetNextRestart(DateTime.Now) is not { } next)
+            return null;
+
+        return new
+        {
+            time = next.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            day = (int)next.DayOfWeek,
+            daysAhead = (next.Date - DateTime.Today).Days
+        };
+    }
+
+    private void PushSchedulerStatus() =>
+        SendToWeb("scheduler_status", new
+        {
+            active = _config.SchedulerActive,
+            nextRestart = BuildNextRestartPayload()
+        });
+
+    private void HandleSaveCrashRestart(JsonElement data)
+    {
+        _config.RestartAfterCrash = ReadSteamCmdFlag(data, "enabled");
+        ConfigManager.Save(_config);
+        _crashRestartPolicy.Reset();
+        string message = Ui(_config.RestartAfterCrash ? "crash.enabled" : "crash.disabled");
+        SendToWeb("toast_success", new { message });
+        SendToWeb("log", message);
+    }
+
     private void RestoreSchedulerFromConfig()
     {
+        _config.RestartTimes = ScheduleManager.NormalizeCustomTimes(_config.RestartTimes);
         _scheduleManager.UpdateSelectedHours(_config.SelectedHours ?? new List<int>());
+        _scheduleManager.UpdateCustomTimes(_config.RestartTimes);
         _scheduleManager.UpdateWarningSettings(
             _config.Announce10MinBeforeRestart,
             _config.Announce5MinBeforeRestart);
@@ -68,16 +105,30 @@ public partial class MainForm
 
         hours = hours.Where(h => h is >= 0 and <= 23).Distinct().OrderBy(h => h).ToList();
         _config.SelectedHours = hours;
+        if (data.ValueKind == JsonValueKind.Object
+            && data.TryGetProperty("times", out JsonElement timesElement)
+            && timesElement.ValueKind == JsonValueKind.Array)
+        {
+            _config.RestartTimes = ScheduleManager.NormalizeCustomTimes(
+                JsonSerializer.Deserialize<List<RestartTimeSlot>>(timesElement.GetRawText(), JsonOptions));
+        }
+
         ConfigManager.Save(_config);
         _scheduleManager.UpdateSelectedHours(hours);
+        _scheduleManager.UpdateCustomTimes(_config.RestartTimes);
         _scheduleManager.UpdateWarningSettings(
             _config.Announce10MinBeforeRestart,
             _config.Announce5MinBeforeRestart);
 
-        string summary = hours.Count == 0
-            ? Ui("hours.none")
-            : string.Join(", ", hours.Select(h => $"{h:00}:00"));
-        SendToWeb("log", Ui("hours.saved", summary));
+        List<string> saved = hours.Select(h => $"{h:00}:00")
+            .Concat(_config.RestartTimes.Select(slot =>
+                slot.Days.Count == 0 ? slot.Time : $"{slot.Time} ({slot.Days.Count}/7)"))
+            .ToList();
+        string summary = Ui("hours.saved", saved.Count == 0 ? Ui("hours.none") : string.Join(", ", saved));
+        SendToWeb("restart_times_saved", new { times = BuildRestartTimesPayload() });
+        SendToWeb("toast_success", new { message = summary });
+        SendToWeb("log", summary);
+        PushSchedulerStatus();
     }
 
     private void HandleSaveRestartWarnings(JsonElement data)
@@ -195,7 +246,7 @@ public partial class MainForm
         }
 
         ConfigManager.Save(_config);
-        SendToWeb("scheduler_status", new { active = _config.SchedulerActive });
+        PushSchedulerStatus();
     }
 
     private async Task RunCleanSaveQuitStartAsync(
@@ -217,6 +268,15 @@ public partial class MainForm
             throw new InvalidOperationException(Ui("server.rconRequiredRestart"));
 
         ct.ThrowIfCancellationRequested();
+
+        // A backup and a restart are often scheduled for the same time.
+        if (_backupInProgress)
+        {
+            Mirror(Ui("restart.waitingForBackup"));
+            DateTime giveUp = DateTime.UtcNow.AddMinutes(30);
+            while (_backupInProgress && DateTime.UtcNow < giveUp)
+                await Task.Delay(500, ct);
+        }
 
         Mirror(Ui("rcon.prefix", "save"));
         string saveResponse = await _rconManager.SendCommandAsync(
@@ -242,6 +302,8 @@ public partial class MainForm
         Mirror(Ui("restart.waiting5"));
         await Task.Delay(TimeSpan.FromSeconds(5), ct);
 
+        PzServerProcessInfo? tracked =
+            (await Task.Run(() => _serverProcessManager.LookupOwnedServer())).Process;
         Mirror(Ui("rcon.prefix", "quit"));
         string quitResponse = await _rconManager.SendCommandAsync(
             host,
@@ -255,37 +317,13 @@ public partial class MainForm
         if (!RconResponse.IsSuccess(quitResponse))
             Mirror(Ui("restart.quitRconFailed", quitResponse));
 
-        Mirror(Ui("restart.waitingCleanShutdown"));
-        await Task.Delay(TimeSpan.FromSeconds(15), CancellationToken.None);
-
-        PzServerProcessLookupResult lookup = _serverProcessManager.LookupOwnedServer();
-        if (lookup.Status == PzServerProcessLookupStatus.Indeterminate)
+        // Without an accepted quit there is no shutdown worth a long wait.
+        TimeSpan? grace = RconResponse.IsSuccess(quitResponse) ? null : TimeSpan.FromSeconds(15);
+        if (await WaitForServerExitAsync(tracked, Mirror, grace) == ServerExitOutcome.Unverified)
         {
             string unverified = Ui("restart.stopUnverified");
             Mirror(unverified);
             throw new InvalidOperationException(unverified);
-        }
-
-        if (lookup.Status == PzServerProcessLookupStatus.Found)
-        {
-            Mirror(Ui("restart.javaKill"));
-            foreach (string message in _serverProcessManager.KillServerTree())
-                Mirror(message);
-
-            await Task.Delay(2000);
-            lookup = _serverProcessManager.LookupOwnedServer();
-            if (lookup.Status != PzServerProcessLookupStatus.Missing)
-            {
-                string unverified = Ui("restart.stopUnverified");
-                Mirror(unverified);
-                throw new InvalidOperationException(unverified);
-            }
-        }
-        else
-        {
-            Mirror(Ui("restart.cleanShutdown"));
-            foreach (string message in _serverProcessManager.CloseOrphanServerConsoles())
-                Mirror(message);
         }
 
         if (_steamCmdUpdateInFlight)
@@ -296,6 +334,7 @@ public partial class MainForm
             _modUpdateRestartFlow.NotifyEnteringStartPhase();
 
         ServerBootOptions bootOptions = BuildServerBootOptions();
+        _serverExitCodes.Clear();
         long launchId = _serverBootMonitor.BeginManagedLaunch(bootOptions);
         _pendingRestartReadyLaunchId = launchId;
 

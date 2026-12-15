@@ -189,6 +189,7 @@
 }
 
 .mod-row-steam {
+  color: var(--accent-hover);
   font-size: 11px;
   white-space: nowrap;
   justify-self: end;

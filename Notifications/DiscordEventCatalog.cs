@@ -2,7 +2,7 @@ namespace ZomboidManager;
 
 /// <summary>
 /// Known Discord notification events, default templates, and placeholder substitution.
-/// Only the four active events are exposed in the Discord Events UI.
+/// Only the active events are exposed in the Discord Events UI.
 /// </summary>
 public class DiscordEventSlot
 {
@@ -26,6 +26,9 @@ public static class DiscordEventCatalog
     // Active (UI) events
     public const string PreRestartWarning = "pre_restart_warning";
     public const string ServerRestarting = "server_restarting";
+    public const string ServerUpdating = "server_updating";
+    public const string ServerCrashed = "server_crashed";
+    public const string ServerCrashLoop = "server_crash_loop";
     public const string ServerRestarted = "server_restarted";
     public const string ModsUpdated = "mods_updated";
 
@@ -77,6 +80,30 @@ public static class DiscordEventCatalog
             DefaultTemplate = "🔴 **Game Server** – Server is restarting (takes up to 10 minutes)",
             Placeholders = new[] { "time", "date", "datetime" },
             PlaceholderHelp = "{time}, {date}, {datetime}"
+        },
+        new()
+        {
+            EventKey = ServerUpdating,
+            DisplayName = "Updating the server",
+            DefaultTemplate = "🛠️ **Game Server** – Updating the server",
+            Placeholders = new[] { "time", "date", "datetime" },
+            PlaceholderHelp = "{time}, {date}, {datetime} — sent when a SteamCMD server update starts"
+        },
+        new()
+        {
+            EventKey = ServerCrashed,
+            DisplayName = "Server crashed",
+            DefaultTemplate = "💥 **Game Server** – Server crashed and is restarting",
+            Placeholders = new[] { "time", "date", "datetime" },
+            PlaceholderHelp = "{time}, {date}, {datetime} — sent when \"Restart after a crash\" starts the server again"
+        },
+        new()
+        {
+            EventKey = ServerCrashLoop,
+            DisplayName = "Server keeps crashing",
+            DefaultTemplate = "🛑 **Game Server** – Server keeps crashing, automatic restart paused",
+            Placeholders = new[] { "time", "date", "datetime" },
+            PlaceholderHelp = "{time}, {date}, {datetime} — sent when the crash restart limit is reached"
         },
         new()
         {

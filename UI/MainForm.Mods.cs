@@ -33,8 +33,9 @@ public partial class MainForm
         return false;
     }
 
-    private void HandleGetModList()
+    private async Task HandleGetModListAsync()
     {
+        int generation = ++_modListGeneration;
         try
         {
             string? path = _config.LastIniFilePath;
@@ -49,16 +50,24 @@ public partial class MainForm
                 return;
             }
 
-            Dictionary<string, string> raw = IniManager.ReadIni(path);
-            (List<string> workshopIds, List<string> modIds) = IniManager.ParseModLists(raw);
-            List<ManualModMapping> mappings = ManualModMappingHelper.Normalize(_config.ManualModMappings);
-            ModWorkshopScanResult scan = ModWorkshopScanner.Scan(_config, _lastResolvedSteamCmdPath);
+            // Reading hundreds of Workshop folders takes a while and must not freeze the window.
+            SendToWeb("mod_list_loading", new { active = true });
             var stamp = new FileInfo(path);
             long iniLength = stamp.Length;
             DateTime iniWriteTime = stamp.LastWriteTimeUtc;
+            string? steamCmdPath = _lastResolvedSteamCmdPath;
+            List<ManualModMapping> mappings = ManualModMappingHelper.Normalize(_config.ManualModMappings);
+            (List<string> workshopIds, List<string> modIds, ModWorkshopScanResult scan) = await Task.Run(() =>
+            {
+                (List<string> workshop, List<string> mods) = IniManager.ParseModLists(IniManager.ReadIni(path));
+                return (workshop, mods, ModWorkshopScanner.Scan(_config, steamCmdPath));
+            });
+
+            // A newer request is already loading and sends its own list.
+            if (generation != _modListGeneration)
+                return;
 
             SendModListPayload(path, workshopIds, modIds, mappings, scan);
-            int generation = ++_modListGeneration;
             _ = EnrichModListAsync(
                 path,
                 iniLength,
@@ -71,12 +80,20 @@ public partial class MainForm
         }
         catch (Exception ex)
         {
-            SendToWeb("mod_list_data", new
+            if (generation == _modListGeneration)
             {
-                success = false,
-                message = ex.Message,
-                mods = Array.Empty<object>()
-            });
+                SendToWeb("mod_list_data", new
+                {
+                    success = false,
+                    message = ex.Message,
+                    mods = Array.Empty<object>()
+                });
+            }
+        }
+        finally
+        {
+            if (generation == _modListGeneration)
+                SendToWeb("mod_list_loading", new { active = false });
         }
     }
 
@@ -153,11 +170,10 @@ public partial class MainForm
 
                 if (_discoveredWorkshopRoots.Count > 0)
                 {
-                    ModWorkshopScanResult rescanned =
-                        ModWorkshopScanner.ScanWithExtraWorkshopRoots(
-                            _config,
-                            _discoveredWorkshopRoots,
-                            _lastResolvedSteamCmdPath);
+                    List<string> extraRoots = _discoveredWorkshopRoots.ToList();
+                    string? steamCmdPath = _lastResolvedSteamCmdPath;
+                    ModWorkshopScanResult rescanned = await Task.Run(() =>
+                        ModWorkshopScanner.ScanWithExtraWorkshopRoots(_config, extraRoots, steamCmdPath));
                     if (rescanned.All.Count > scan.All.Count)
                     {
                         scan = rescanned;
@@ -266,7 +282,7 @@ public partial class MainForm
 
         _config.WorkshopContentPath = normalized;
         ConfigManager.SaveImmediately(_config);
-        HandleGetModList();
+        _ = HandleGetModListAsync();
     }
 
     private List<string> GetConfiguredWorkshopIds()
@@ -558,7 +574,7 @@ public partial class MainForm
             warnings
         });
         HandleGetSettings();
-        HandleGetModList();
+        _ = HandleGetModListAsync();
     }
 
     private void HandleModUpdateCancelRestart()
@@ -900,7 +916,7 @@ public partial class MainForm
 
             // Resolve first so items already under an auto-detected SteamCMD are found by the scan.
             string? steamCmdPath = await ResolveSteamCmdPathAsync();
-            ModWorkshopScanResult scan = ModWorkshopScanner.Scan(_config, steamCmdPath);
+            ModWorkshopScanResult scan = await Task.Run(() => ModWorkshopScanner.Scan(_config, steamCmdPath));
             IReadOnlyList<ModWorkshopCandidate> found = scan.FindByWorkshopId(workshopId);
             var warnings = new List<string>();
             bool downloaded = false;
@@ -978,7 +994,7 @@ public partial class MainForm
                         warnings.Add(downloadMessage);
                     else
                     {
-                        scan = ModWorkshopScanner.Scan(_config, steamCmdPath);
+                        scan = await Task.Run(() => ModWorkshopScanner.Scan(_config, steamCmdPath));
                         found = scan.FindByWorkshopId(workshopId);
                         if (found.Count == 0
                             && !string.IsNullOrWhiteSpace(download.ContentPath)
@@ -1170,7 +1186,7 @@ public partial class MainForm
                     ? Ui("modAdd.saved")
                     : Ui("modAdd.alreadyConfigured")
             });
-            HandleGetModList();
+            _ = HandleGetModListAsync();
         }
         catch (Exception ex)
         {

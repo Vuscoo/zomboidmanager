@@ -11,6 +11,17 @@ public class AppConfig
     public AppConfig CloneForSave() => (AppConfig)MemberwiseClone();
 
     public List<int> SelectedHours { get; set; } = new();
+    /// <summary>Restart times in addition to the full hours, each with optional weekdays.</summary>
+    public List<RestartTimeSlot> RestartTimes { get; set; } = new();
+    /// <summary>Start the server again after it crashed (limited by <see cref="CrashRestartPolicy"/>).</summary>
+    public bool RestartAfterCrash { get; set; }
+
+    // Last choices in the server update and restore dialogs.
+    public bool UpdateBackupFirst { get; set; } = true;
+    public bool UpdateWarnPlayers { get; set; } = true;
+    public bool UpdateStartAfter { get; set; } = true;
+    public bool RestoreStartAfter { get; set; }
+
     public string ServerPath { get; set; } = string.Empty;
     public string SteamCmdPath { get; set; } = "C:\\steamcmd\\steamcmd.exe";
     /// <summary>Steam beta branch for app_update. Empty or "public" = B42 Stable (default since 42.20).</summary>
@@ -60,6 +71,14 @@ public class AppConfig
 
     /// <summary>Days of stats/restart history to keep (default 30).</summary>
     public int StatsRetentionDays { get; set; } = 30;
+}
+
+public class RestartTimeSlot
+{
+    /// <summary>HH:mm local time.</summary>
+    public string Time { get; set; } = string.Empty;
+    /// <summary>DayOfWeek ints: 0=Sunday … 6=Saturday. Empty means every day.</summary>
+    public List<int> Days { get; set; } = new();
 }
 
 public class ManualModMapping

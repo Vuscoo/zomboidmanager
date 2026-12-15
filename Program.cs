@@ -90,6 +90,22 @@ static class Program
         };
 
         ApplicationConfiguration.Initialize();
+
+        // Two windows share one configuration and would both run the schedules.
+        using var instance = new Mutex(initiallyOwned: true, @"Local\ZomboidManager.Window", out bool isFirst);
+        if (!isFirst)
+        {
+            string language = ConfigManager.Load().UiLanguage;
+            DialogResult answer = MessageBox.Show(
+                AppLocalizer.Get(language, "app.alreadyOpen"),
+                "Zomboid Manager",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes)
+                return;
+        }
+
         Application.Run(new MainForm());
     }
 

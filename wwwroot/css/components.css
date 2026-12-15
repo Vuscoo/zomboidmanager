@@ -308,3 +308,28 @@
   width: 16px;
   height: 16px;
 }
+
+.options-modal-message {
+  white-space: pre-line;
+}
+
+.options-modal-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.options-modal-options:empty {
+  display: none;
+}
+
+.options-modal-option small {
+  display: block;
+  margin: 3px 0 0 26px;
+  color: var(--text-secondary);
+}
+
+.options-modal-buttons {
+  justify-content: flex-end;
+}

@@ -56,6 +56,137 @@
     if (window.I18N && typeof window.I18N.setLanguage === "function") {
       window.I18N.setLanguage(lang || "en");
     }
+    renderRestartTimes(collectRestartTimes());
+    renderNextRestart();
+    renderBackupSelection();
+    renderNextBackup();
+  }
+
+  let closeOptionsDialog = null;
+
+  // Like confirm(), but with checkboxes. Resolves to { id: checked } or null when cancelled.
+  function showOptionsDialog({ title, message, confirmText, options = [] }) {
+    closeOptionsDialog?.(null);
+    const modal = document.getElementById("options-modal");
+    const confirmButton = document.getElementById("options-modal-confirm");
+    const cancelButton = document.getElementById("options-modal-cancel");
+    const list = document.getElementById("options-modal-options");
+    document.getElementById("options-modal-title").textContent = title;
+    document.getElementById("options-modal-message").textContent = message;
+    confirmButton.textContent = confirmText;
+    list.replaceChildren(...options.map((option) => {
+      const row = document.createElement("label");
+      row.className = "options-modal-option";
+      const line = document.createElement("span");
+      line.className = "checkbox-row";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.checked = Boolean(option.checked);
+      input.dataset.option = option.id;
+      const label = document.createElement("span");
+      label.textContent = option.label;
+      line.append(input, label);
+      row.append(line);
+      if (option.hint) {
+        const hint = document.createElement("small");
+        hint.textContent = option.hint;
+        row.append(hint);
+      }
+      return row;
+    }));
+
+    return new Promise((resolve) => {
+      const previousFocus = document.activeElement;
+      const onKey = (event) => {
+        if (event.key === "Escape") {
+          closeOptionsDialog?.(null);
+        }
+      };
+      closeOptionsDialog = (result) => {
+        closeOptionsDialog = null;
+        document.removeEventListener("keydown", onKey);
+        modal.classList.add("hidden");
+        previousFocus?.focus?.();
+        resolve(result);
+      };
+      confirmButton.onclick = () => closeOptionsDialog?.(Object.fromEntries(
+        Array.from(list.querySelectorAll("[data-option]")).map((input) => [input.dataset.option, input.checked])
+      ));
+      cancelButton.onclick = () => closeOptionsDialog?.(null);
+      document.addEventListener("keydown", onKey);
+      modal.classList.remove("hidden");
+      confirmButton.focus();
+    });
+  }
+
+  function weekdayShort(day) {
+    // 7 January 2024 was a Sunday, which is day 0.
+    return new Date(2024, 0, 7 + day).toLocaleDateString(currentUiLanguage(), { weekday: "short" });
+  }
+
+  function collectRestartTimes() {
+    return Array.from(document.querySelectorAll("#restart-times-list .restart-time-row")).map((row) => ({
+      time: row.querySelector("input[type='time']").value,
+      days: Array.from(row.querySelectorAll(".restart-day[aria-pressed='true']"))
+        .map((button) => Number(button.dataset.day))
+    }));
+  }
+
+  function renderRestartTimes(times) {
+    const list = document.getElementById("restart-times-list");
+    if (!list) {
+      return;
+    }
+    list.replaceChildren(...(times || []).map((slot) => {
+      const row = document.createElement("div");
+      row.className = "restart-time-row";
+      const input = document.createElement("input");
+      input.type = "time";
+      input.required = true;
+      input.value = slot.time || "";
+      input.setAttribute("aria-label", tr("restarts.timeLabel"));
+      row.append(input);
+      [1, 2, 3, 4, 5, 6, 0].forEach((day) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "restart-day";
+        button.dataset.day = String(day);
+        button.textContent = weekdayShort(day);
+        button.setAttribute("aria-pressed", String((slot.days || []).includes(day)));
+        button.addEventListener("click", () => {
+          button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+        });
+        row.append(button);
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "btn secondary btn-sm";
+      remove.textContent = tr("restarts.timeRemove");
+      remove.addEventListener("click", () => row.remove());
+      row.append(remove);
+      return row;
+    }));
+  }
+
+  let lastSchedulerStatus = null;
+
+  function renderNextRestart() {
+    const label = document.getElementById("next-restart");
+    if (!label) {
+      return;
+    }
+    if (!lastSchedulerStatus?.active) {
+      label.textContent = "";
+      return;
+    }
+    const next = lastSchedulerStatus.nextRestart;
+    if (next === undefined) {
+      label.textContent = "";
+      return;
+    }
+    label.textContent = next
+      ? fillTemplate("restarts.next", { time: `${weekdayShort(next.day)} ${next.time}` })
+      : tr("restarts.nextNone");
   }
 
   function currentUiLanguage() {
@@ -293,9 +424,28 @@
         const hours = Array.from(document.querySelectorAll("#hours-grid .hour-tile.selected"))
           .map((tile) => Number(tile.dataset.hour))
           .filter((hour) => Number.isInteger(hour));
-        sendToCSharp("save_hours", { hours });
+        const invalid = document.querySelector("#restart-times-list input:invalid");
+        if (invalid) {
+          invalid.reportValidity();
+          invalid.focus();
+          return;
+        }
+        sendToCSharp("save_hours", { hours, times: collectRestartTimes() });
       });
     }
+
+    document.getElementById("restart-time-add")?.addEventListener("click", () => {
+      const times = collectRestartTimes();
+      if (times.length >= 20) {
+        return;
+      }
+      renderRestartTimes([...times, { time: "04:30", days: [] }]);
+      document.querySelector("#restart-times-list .restart-time-row:last-child input")?.focus();
+    });
+
+    document.getElementById("crash-restart-enabled")?.addEventListener("change", (event) => {
+      sendToCSharp("save_crash_restart", { enabled: event.target.checked });
+    });
 
     if (toggleBtn) {
       toggleBtn.addEventListener("click", () => {
@@ -1038,7 +1188,7 @@
       const header = document.createElement("button");
       header.type = "button";
       header.className = "config-category-header";
-      header.innerHTML = `<span>${categoryName}</span><span class="chevron">${isCollapsed ? "▸" : "▾"}</span>`;
+      header.innerHTML = `<span>${escapeHtml(categoryName)}</span><span class="chevron">${isCollapsed ? "▸" : "▾"}</span>`;
       header.addEventListener("click", () => {
         const collapsed = section.classList.toggle("collapsed");
         categoryOpenState[stateKey] = !collapsed;
@@ -1076,7 +1226,7 @@
 
         const label = document.createElement("label");
         label.title = entry.key;
-        label.innerHTML = `${entry.displayName || entry.key}<span class="field-key">${entry.key}</span>`;
+        label.innerHTML = `${escapeHtml(entry.displayName || entry.key)}<span class="field-key">${escapeHtml(entry.key)}</span>`;
         field.appendChild(label);
         field.appendChild(createIniInput(entry));
         grid.appendChild(field);
@@ -2638,8 +2788,8 @@
     document.querySelectorAll("#backup-days input[data-day]").forEach((cb) => {
       cb.checked = days.has(Number(cb.dataset.day));
     });
-    const next = document.getElementById("backup-next-label");
-    if (next) next.textContent = s.nextLabel || "";
+    nextBackupAt = s.nextBackupAt || null;
+    renderNextBackup();
     updateBackupScheduleModeUi();
   }
 
@@ -3437,7 +3587,7 @@
     if (!body || !modal) return;
     const specs = payload?.specs || [];
     if (!specs.length) {
-      body.innerHTML = `<p class="muted">${payload?.message || tr("logViewer.noSystem")}</p>`;
+      body.innerHTML = `<p class="muted">${escapeHtml(payload?.message || tr("logViewer.noSystem"))}</p>`;
     } else {
       body.innerHTML = specs.map((s) =>
         `<div class="log-info-row"><strong>${escapeHtml(s.label)}</strong><span>${escapeHtml(s.value)}</span></div>`
@@ -3453,7 +3603,7 @@
     const mods = payload?.mods || [];
     const overrides = payload?.overrides || [];
     if (!mods.length && !overrides.length) {
-      body.innerHTML = `<p class="muted">${payload?.message || tr("logViewer.noMods")}</p>`;
+      body.innerHTML = `<p class="muted">${escapeHtml(payload?.message || tr("logViewer.noMods"))}</p>`;
     } else {
       let html = "";
       if (mods.length) {
@@ -4189,40 +4339,83 @@
     if (keepInput && payload?.keepCount !== undefined && document.activeElement !== keepInput) {
       keepInput.value = String(payload.keepCount);
     }
-    const backups = payload?.backups || [];
-    if (!backups.length) {
-      list.innerHTML = `<p class="muted">${tr("backup.empty")}</p>`;
-      return;
+    restoreStartAfter = Boolean(payload?.restoreStartAfter);
+    const select = document.getElementById("backup-select");
+    const previous = select.value;
+    const followNewest = !previous || previous === backupEntries[0]?.name;
+    backupEntries = payload?.backups || [];
+    select.replaceChildren(...backupEntries.map((backup) =>
+      new Option([backup.name, backup.sizeLabel].filter(Boolean).join(" · "), backup.name)));
+    // Keep an older choice across refreshes; otherwise show the newest backup.
+    if (!followNewest && backupEntries.some((backup) => backup.name === previous)) {
+      select.value = previous;
     }
-    list.innerHTML = backups.map((b) => `
-      <div class="backup-item">
-        <div>
-          <strong>${escapeHtml(b.name || "")}</strong>
-          <div class="muted">${escapeHtml(b.createdAt || "")}${b.sizeLabel ? ` · ${escapeHtml(b.sizeLabel)}` : ""}${b.isZip ? " · zip" : ""}</div>
-          <code>${escapeHtml(b.path || "")}</code>
-        </div>
-        ${b.isZip ? `
-        <button class="btn secondary" type="button" data-restore-backup="${escapeHtml(b.name || "")}">
-          <svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg>
-          <span>${escapeHtml(tr("backup.restore"))}</span>
-        </button>` : ""}
-      </div>
-    `).join("");
-    list.querySelectorAll("[data-restore-backup]").forEach((button) => {
-      button.addEventListener("click", () => requestBackupRestore(button.dataset.restoreBackup));
-    });
+    renderBackupSelection();
   }
 
-  function requestBackupRestore(name) {
+  let backupEntries = [];
+
+  function renderBackupSelection() {
+    const select = document.getElementById("backup-select");
+    if (!select) {
+      return;
+    }
+    const backup = backupEntries[select.selectedIndex];
+    document.getElementById("backup-empty").classList.toggle("hidden", Boolean(backup));
+    document.getElementById("backup-picker").classList.toggle("hidden", !backup);
+    if (!backup) {
+      return;
+    }
+    document.getElementById("backup-select-label").textContent =
+      fillTemplate("backup.select", { count: backupEntries.length });
+    document.getElementById("backup-selected-meta").textContent =
+      [backup.createdAt, backup.sizeLabel, backup.isZip ? "zip" : ""].filter(Boolean).join(" · ");
+    document.getElementById("backup-selected-path").textContent = backup.path || "";
+    // Old folder backups cannot be restored by the manager.
+    document.getElementById("backup-restore").classList.toggle("hidden", !backup.isZip);
+  }
+
+  document.getElementById("backup-select")?.addEventListener("change", renderBackupSelection);
+  document.getElementById("backup-restore")?.addEventListener("click", () => {
+    const backup = backupEntries[document.getElementById("backup-select").selectedIndex];
+    if (backup?.isZip) {
+      requestBackupRestore(backup.name);
+    }
+  });
+
+  let nextBackupAt = null;
+
+  function renderNextBackup() {
+    const label = document.getElementById("backup-next-label");
+    if (!label) {
+      return;
+    }
+    label.textContent = nextBackupAt
+      ? fillTemplate("backup.next", {
+        time: new Date(nextBackupAt).toLocaleString(currentUiLanguage(), {
+          weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+        })
+      })
+      : "";
+  }
+
+  let restoreStartAfter = false;
+
+  async function requestBackupRestore(name) {
     const dirty = isConfigDirty("config-categories-container")
       || isConfigDirty("sandbox-categories-container");
     if (dirty && !confirm(tr("config.discardEditsConfirm"))) {
       return;
     }
-    if (!confirm(fillTemplate("backup.restoreConfirm", { name }))) {
-      return;
+    const options = await showOptionsDialog({
+      title: tr("backup.restoreTitle"),
+      message: fillTemplate("backup.restoreConfirm", { name }),
+      confirmText: tr("backup.restore"),
+      options: [{ id: "startAfter", label: tr("options.startAfter"), checked: restoreStartAfter }]
+    });
+    if (options) {
+      sendToCSharp("restore_backup", { name, startAfter: options.startAfter });
     }
-    sendToCSharp("restore_backup", { name });
   }
 
   function renderModList(payload) {
@@ -4235,7 +4428,7 @@
     }
 
     if (!payload || payload.success === false) {
-      container.innerHTML = `<p class="muted">${payload?.message || tr("mod.none")}</p>`;
+      container.innerHTML = `<p class="muted">${escapeHtml(payload?.message || tr("mod.none"))}</p>`;
       if (stats) {
         stats.textContent = "";
       }
@@ -4736,7 +4929,14 @@
 
     pendingZomboidDataPath = null;
     applySelectedHours(payload.selectedHours || []);
+    renderRestartTimes(payload.restartTimes);
     applySchedulerButton(Boolean(payload.schedulerActive));
+    lastSchedulerStatus = { active: Boolean(payload.schedulerActive), nextRestart: payload.nextRestart };
+    renderNextRestart();
+    const crashRestart = document.getElementById("crash-restart-enabled");
+    if (crashRestart) {
+      crashRestart.checked = Boolean(payload.restartAfterCrash);
+    }
     applyRestartWarnings(payload);
     applyModUpdateAutoRestart(payload);
 
@@ -4801,13 +5001,37 @@
     return;
   }
 
-  function handleCSharpConfirmUpdate(message) {
-    const msg = (message.payload && message.payload.message) || tr("common.continuePrompt");
-    if (confirm(msg)) {
-      switchTab("server");
-      sendToCSharp("update_server_confirmed");
+  function handleCSharpConfirmRestoreStop(message) {
+    if (confirm(message.payload?.message || tr("common.continuePrompt"))) {
+      sendToCSharp("restore_backup", {
+        name: message.payload?.name || "",
+        stopServer: true,
+        startAfter: Boolean(message.payload?.startAfter)
+      });
     }
-    return;
+  }
+
+  async function handleCSharpConfirmUpdate(message) {
+    const payload = message.payload || {};
+    const options = await showOptionsDialog({
+      title: tr("steamcmd.updateTitle"),
+      message: payload.message || tr("common.continuePrompt"),
+      confirmText: tr("steamcmd.updateStart"),
+      options: [
+        {
+          id: "backupFirst",
+          label: tr("options.backupFirst"),
+          hint: tr("options.backupFirstHint"),
+          checked: payload.backupFirst
+        },
+        { id: "warnPlayers", label: tr("options.warnPlayers"), checked: payload.warnPlayers },
+        { id: "startAfter", label: tr("options.startAfter"), checked: payload.startAfter }
+      ]
+    });
+    if (options) {
+      switchTab("server");
+      sendToCSharp("update_server_confirmed", options);
+    }
   }
 
   function handleCSharpConfirmSteamCmdDownload(message) {
@@ -4876,7 +5100,13 @@
       ? message.payload
       : Boolean(message.payload && message.payload.active);
     applySchedulerButton(active);
+    lastSchedulerStatus = { active, nextRestart: message.payload?.nextRestart };
+    renderNextRestart();
     return;
+  }
+
+  function handleCSharpRestartTimesSaved(message) {
+    renderRestartTimes(message.payload?.times);
   }
 
   function handleCSharpRconResponse(message) {
@@ -5070,9 +5300,29 @@
     return;
   }
 
+  document.querySelectorAll("a[data-external-link]").forEach((link) => {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      sendToCSharp("open_url", { url: link.href });
+    });
+  });
+
   function handleCSharpModListData(message) {
     renderModList(message.payload);
     return;
+  }
+
+  let modLoadingTimer = null;
+
+  function handleCSharpModListLoading(message) {
+    const modal = document.getElementById("mod-loading-modal");
+    clearTimeout(modLoadingTimer);
+    if (!message.payload?.active) {
+      modal?.classList.add("hidden");
+      return;
+    }
+    // Short lists load at once; only show the card when there is something to wait for.
+    modLoadingTimer = setTimeout(() => modal?.classList.remove("hidden"), 200);
   }
 
   function handleCSharpModListScanStatus(message) {
@@ -5501,6 +5751,7 @@
     ["server_status", handleCSharpServerStatus],
     ["settings_data", handleCSharpSettingsData],
     ["confirm_update", handleCSharpConfirmUpdate],
+    ["confirm_restore_stop", handleCSharpConfirmRestoreStop],
     ["confirm_steamcmd_download", handleCSharpConfirmSteamCmdDownload],
     ["steamcmd_update_status", handleCSharpSteamcmdUpdateStatus],
     ["steamcmd_download_status", handleCSharpSteamcmdDownloadStatus],
@@ -5512,6 +5763,7 @@
     ["mod_update_auto_restart_saved", handleCSharpModUpdateAutoRestartSaved],
     ["restart_warnings_saved", handleCSharpRestartWarningsSaved],
     ["scheduler_status", handleCSharpSchedulerStatus],
+    ["restart_times_saved", handleCSharpRestartTimesSaved],
     ["rcon_response", handleCSharpRconResponse],
     ["app_info", handleCSharpAppInfo],
     ["update_result", handleCSharpUpdateResult],
@@ -5526,6 +5778,7 @@
     ["rcon_test_result", handleCSharpRconTestResult],
     ["first_start", handleCSharpFirstStart],
     ["mod_list_data", handleCSharpModListData],
+    ["mod_list_loading", handleCSharpModListLoading],
     ["mod_list_scan_status", handleCSharpModListScanStatus],
     ["mod_add_status", handleCSharpModAddStatus],
     ["mod_add_result", handleCSharpModAddResult],

@@ -250,9 +250,10 @@ public partial class MainForm
 
         try
         {
-            if (!IsJavaServerOnline())
+            if (!await Task.Run(IsJavaServerOnline))
             {
-                SendToWeb("log", Ui("broadcast.logSkippedOffline", index + 1));
+                if (_broadcastManager.MarkFailed(index))
+                    SendToWeb("log", Ui("broadcast.logSkippedOffline", index + 1));
                 return;
             }
 
@@ -273,7 +274,8 @@ public partial class MainForm
 
             if (!success)
             {
-                SendToWeb("log", Ui("broadcast.logFailedRcon", index + 1, response));
+                if (_broadcastManager.MarkFailed(index))
+                    SendToWeb("log", Ui("broadcast.logFailedRcon", index + 1, response));
                 return;
             }
 
@@ -285,7 +287,8 @@ public partial class MainForm
         }
         catch (Exception ex)
         {
-            SendToWeb("log", Ui("broadcast.logFailed", index + 1, ex.Message));
+            if (_broadcastManager.MarkFailed(index))
+                SendToWeb("log", Ui("broadcast.logFailed", index + 1, ex.Message));
         }
         finally
         {

@@ -10,6 +10,8 @@ public sealed class BroadcastManager
     public const int MaxSlots = 5;
 
     private List<BroadcastMessageSlot> _slots = Normalize(null);
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(1);
+    private readonly Dictionary<int, DateTime> _retryAt = new();
     private bool _tickInProgress;
 
     /// <summary>slotIndex, slot — raised when a send should be attempted.</summary>
@@ -20,6 +22,7 @@ public sealed class BroadcastManager
     public void UpdateSlots(IEnumerable<BroadcastMessageSlot>? slots)
     {
         _slots = Normalize(slots);
+        _retryAt.Clear();
         RecalculateNextSendTimes(forcePastReschedule: true);
     }
 
@@ -78,9 +81,21 @@ public sealed class BroadcastManager
         }
     }
 
+    /// <summary>
+    /// Call when a due message could not be sent; it is tried again after a minute.
+    /// Returns true for the first failure of this message, so it is logged only once.
+    /// </summary>
+    public bool MarkFailed(int index, DateTime? now = null)
+    {
+        bool first = !_retryAt.ContainsKey(index);
+        _retryAt[index] = (now ?? DateTime.Now) + RetryDelay;
+        return first;
+    }
+
     /// <summary>Call after a successful send to advance or disable the slot.</summary>
     public void MarkSent(int index)
     {
+        _retryAt.Remove(index);
         if (index < 0 || index >= _slots.Count)
             return;
 
@@ -117,7 +132,9 @@ public sealed class BroadcastManager
     }
 
     /// <summary>Invoked by <see cref="SchedulerHeartbeat"/>.</summary>
-    public void Tick()
+    public void Tick() => Tick(DateTime.Now);
+
+    internal void Tick(DateTime now)
     {
         if (_tickInProgress)
             return;
@@ -125,7 +142,6 @@ public sealed class BroadcastManager
         _tickInProgress = true;
         try
         {
-            DateTime now = DateTime.Now;
             for (int i = 0; i < _slots.Count; i++)
             {
                 BroadcastMessageSlot slot = _slots[i];
@@ -143,6 +159,8 @@ public sealed class BroadcastManager
                 }
 
                 if (slot.NextSendAt > now)
+                    continue;
+                if (_retryAt.TryGetValue(i, out DateTime retryAt) && now < retryAt)
                     continue;
 
                 BroadcastDue?.Invoke(i, slot);
