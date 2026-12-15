@@ -1,0 +1,136 @@
+#zm-playground-panel {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483000;
+  width: 290px;
+  padding: 10px 12px 12px;
+  border: 1px solid #3b4250;
+  border-radius: 10px;
+  background: rgba(20, 23, 28, 0.96);
+  color: #d7dee8;
+  font: 12px/1.45 "Segoe UI", system-ui, sans-serif;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+#zm-playground-panel.zmp-hidden,
+#zm-playground-reopen.zmp-hidden {
+  display: none !important;
+}
+
+#zm-playground-panel .zmp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+#zm-playground-panel .zmp-title {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #f0f4fa;
+}
+
+#zmp-hide {
+  border: 0;
+  background: transparent;
+  color: #9aa6b5;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+#zmp-hide:hover {
+  color: #f0f4fa;
+}
+
+#zm-playground-panel .zmp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+#zm-playground-panel .zmp-row > span {
+  color: #9aa6b5;
+}
+
+#zmp-scenario {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid #3b4250;
+  border-radius: 6px;
+  background: #101317;
+  color: #d7dee8;
+  font: inherit;
+}
+
+#zm-playground-panel .zmp-meta {
+  color: #9aa6b5;
+  margin-bottom: 4px;
+}
+
+#zm-playground-panel #zmp-unmocked-count {
+  color: #ffb86b;
+  font-weight: 600;
+}
+
+#zmp-actions {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid #2c323c;
+  max-height: 130px;
+  overflow-y: auto;
+}
+
+#zmp-actions li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 1px 0;
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 11px;
+}
+
+#zmp-actions li span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#zmp-actions .zmp-badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px;
+}
+
+#zmp-actions li.zmp-ok .zmp-badge {
+  background: rgba(89, 201, 126, 0.16);
+  color: #6fd697;
+}
+
+#zmp-actions li.zmp-miss .zmp-badge {
+  background: rgba(255, 158, 92, 0.16);
+  color: #ffb377;
+}
+
+#zm-playground-reopen {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2147483000;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #3b4250;
+  border-radius: 999px;
+  background: rgba(20, 23, 28, 0.96);
+  color: #d7dee8;
+  font: 600 12px/1 "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}

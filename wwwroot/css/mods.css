@@ -1,0 +1,271 @@
+/* Zomboid Manager - Mod manager list, add flow and mappings.
+   Part of the split UI stylesheet. */
+
+.mod-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.mod-tiles.list-mode.compact {
+  display: block;
+  gap: 0;
+}
+
+.mod-tiles.tiles-mode .mod-card {
+  padding: 10px 12px;
+}
+
+.mod-list-scroll {
+  max-height: min(70vh, 720px);
+  overflow-y: auto;
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.mod-list-stats {
+  margin: 12px 0 4px;
+  font-size: 12px;
+}
+
+.mod-list-warnings {
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+
+.mod-add-section {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mod-add-hint {
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.mod-add-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.mod-add-controls input {
+  flex: 1 1 360px;
+  min-width: 220px;
+}
+
+.mod-add-status {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.mod-add-preview {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.mod-add-preview-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.mod-add-preview-head a {
+  color: var(--accent);
+  font-size: 11px;
+}
+
+.mod-add-warnings {
+  margin: 0 0 8px 18px;
+  padding: 0;
+  color: var(--warning);
+  font-size: 11px;
+}
+
+.mod-add-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 3px 0;
+  font-size: 12px;
+}
+
+.mod-add-row code {
+  margin-left: 6px;
+  font-size: 11px;
+}
+
+.mod-add-manual {
+  margin-top: 8px;
+}
+
+.mod-add-manual input {
+  width: 100%;
+}
+
+.mod-workshop-only,
+.mod-scan-roots {
+  margin: 14px 10px 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.mod-workshop-only summary,
+.mod-scan-roots summary {
+  cursor: pointer;
+  user-select: none;
+}
+
+.mod-workshop-only .mod-row {
+  margin-top: 4px;
+}
+
+.mod-scan-roots ul {
+  margin: 6px 0 0 16px;
+  padding: 0;
+  font-family: var(--font-mono);
+  word-break: break-all;
+}
+
+.mod-row-workshop-only {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.mod-tiles.list-mode {
+  grid-template-columns: 1fr;
+}
+
+.mod-row {
+  padding: 5px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.mod-row:last-child {
+  border-bottom: none;
+}
+
+.mod-row-bundle {
+  background: rgba(88, 166, 255, 0.06);
+  border-left: 3px solid var(--accent);
+  padding-left: 8px;
+}
+
+.mod-row-main {
+  display: grid;
+  grid-template-columns: 36px minmax(120px, 1.4fr) minmax(90px, 0.8fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.mod-row-index {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mod-row-title {
+  font-weight: 600;
+  font-size: 13px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mod-row-workshop code {
+  font-size: 11px;
+}
+
+.mod-row-steam {
+  font-size: 11px;
+  white-space: nowrap;
+  justify-self: end;
+}
+
+.mod-row-ids {
+  font-size: 11px;
+  padding: 2px 0 4px 36px;
+  line-height: 1.3;
+}
+
+.mod-row-ids code {
+  font-size: 10px;
+}
+
+@media (max-width: 760px) {
+.mod-row-main {
+    grid-template-columns: 32px 1fr;
+    gap: 4px 8px;
+  }
+
+.mod-row-workshop,
+  .mod-row-steam {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+.mod-row-ids {
+    padding-left: 32px;
+  }
+}
+
+.mod-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+}
+
+.mod-card h4 {
+  margin: 0 0 6px 0;
+  font-size: 13px;
+}
+
+.mod-card-meta {
+  font-size: 11px;
+  line-height: 1.35;
+  margin-bottom: 2px;
+}
+
+.mod-card-actions {
+  margin-top: 6px;
+  font-size: 11px;
+}
+
+.mod-card a {
+  color: var(--accent);
+  word-break: break-all;
+}
+
+.mod-card.mod-card-pack {
+  grid-column: span 1;
+}
+
+.mod-pack-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(88, 166, 255, 0.18);
+  color: var(--accent);
+  vertical-align: middle;
+}
+
+.mod-list-scan-status {
+  font-size: 11px;
+  min-height: 14px;
+}

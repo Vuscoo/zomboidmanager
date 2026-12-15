@@ -1,0 +1,354 @@
+/* Zomboid Manager - Config and Sandbox tab, profiles and config editor.
+   Part of the split UI stylesheet. */
+
+#tab-config {
+  padding: 20px 28px 28px;
+}
+
+.config-board {
+  --config-gap: 14px;
+  container: config / inline-size;
+}
+
+.config-hero {
+  padding: 16px 20px;
+  background:
+    radial-gradient(560px 220px at 0% 0%, rgba(var(--accent-rgb), 0.14), transparent 70%),
+    var(--bg-card);
+}
+
+.config-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+}
+
+.config-mode-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.config-mode-field select {
+  min-width: 190px;
+}
+
+.config-data-pill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 7px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.config-data-label {
+  color: var(--text-secondary);
+}
+
+.config-data-label .icon {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+
+.config-data-value {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.config-settings-link {
+  color: #b9a2ff;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.config-settings-link:hover {
+  color: #dcd0ff;
+  text-decoration: underline;
+}
+
+.config-mode-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--config-gap);
+  min-width: 0;
+}
+
+.config-card {
+  padding: 16px 20px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 40%),
+    var(--bg-card);
+}
+
+.config-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.config-card-title-wrap {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.config-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.config-card-hint {
+  margin: 5px 0 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.config-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.config-source-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.config-source-field {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.config-source-field input {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.config-sandbox-path {
+  margin-top: 10px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.config-sandbox-path:empty {
+  display: none;
+}
+
+.config-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 12px;
+}
+
+.config-editor-meta,
+.config-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.config-file-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: #cdb8ff;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.config-file-pill:empty {
+  display: none;
+}
+
+.config-search-input {
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.config-field {
+  background: rgba(255, 255, 255, 0.025);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.config-field:hover {
+  border-color: var(--border-hover);
+}
+
+.config-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: block;
+  margin-bottom: 8px;
+  line-height: 1.3;
+}
+
+.config-field input[type="text"],
+.config-field input[type="number"],
+.config-field input[type="password"] {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.config-field input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.config-field.modified {
+  border-color: var(--warning);
+  background: rgba(var(--warning-rgb), 0.06);
+}
+
+.config-category {
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.config-category-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px 14px;
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.config-category-header:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.config-category-body {
+  padding: 0 14px 14px 14px;
+}
+
+.config-category.collapsed .config-category-body {
+  display: none;
+}
+
+.config-field .field-key {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  opacity: 0.75;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+}
+
+.config-field textarea {
+  width: 100%;
+  min-height: 70px;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.config-field.config-field-lua-table {
+  grid-column: 1 / -1;
+}
+
+.config-field.config-field-lua-table textarea.lua-table-editor {
+  min-height: 140px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+}
+
+.config-profiles-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.config-profiles-list > p.muted {
+  margin: 0;
+  font-size: 13px;
+}
+
+.config-profile-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-md);
+}
+
+.config-profile-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.config-profile-meta strong {
+  font-size: 14px;
+}
+
+.config-profile-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}

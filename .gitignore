@@ -1,5 +1,6 @@
 ## Build results
 [Bb]in/
+node_modules/
 [Oo]bj/
 [Ll]og/
 [Ll]ogs/
@@ -97,12 +98,13 @@ selftest-*.txt
 **/servertest_SandboxVars.lua.*
 **/*_SandboxVars.lua.pre-repair.bak
 
-## Raw screenshot originals (not for GitHub)
-docs/screenshots/_raw/
+## Marketing assets kept locally (not for GitHub)
+docs/marketing/
 
-## Local test / scratch (personal machine paths, throwaway servers)
-test/
-tests/
+## Local test / scratch at the repo root (personal machine paths, throwaway servers)
+# Root-anchored so nested test folders are not silently ignored.
+/test/
+/tests/
 **/test2/
 fsdfsdf/
 

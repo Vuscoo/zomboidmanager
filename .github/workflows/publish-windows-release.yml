@@ -1,0 +1,176 @@
+name: Publish Windows release
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: zomboidmanager-windows-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Build and publish ZomboidManager.exe
+    runs-on: windows-2022
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout the dispatched commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Determine version and release notes
+        id: meta
+        shell: pwsh
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          [xml]$project = Get-Content -LiteralPath 'ZomboidManager.csproj' -Raw
+          $version = $project.SelectSingleNode('/Project/PropertyGroup/Version').InnerText.Trim()
+          $fileVersion = $project.SelectSingleNode('/Project/PropertyGroup/FileVersion').InnerText.Trim()
+          $informationalVersion = $project.SelectSingleNode('/Project/PropertyGroup/InformationalVersion').InnerText.Trim()
+
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Invalid Version '$version' in ZomboidManager.csproj (expected stable major.minor.patch)"
+          }
+          if ($fileVersion -ne "$version.0") {
+            throw "FileVersion '$fileVersion' must be '$version.0' to match Version '$version'"
+          }
+          if ($informationalVersion -ne $version) {
+            throw "InformationalVersion '$informationalVersion' must match Version '$version'"
+          }
+
+          $tag = "v$version"
+
+          $lines = @(Get-Content -LiteralPath 'CHANGELOG.md')
+          $heading = '^##\s+v?' + [regex]::Escape($version) + '(\s|$)'
+          $start = -1
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match $heading) { $start = $i; break }
+          }
+          if ($start -lt 0) {
+            throw "CHANGELOG.md has no '## v$version' section"
+          }
+
+          $end = $lines.Count
+          for ($i = $start + 1; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match '^##\s') { $end = $i; break }
+          }
+          if ($end -le $start + 1) {
+            throw "CHANGELOG.md section '## v$version' is empty"
+          }
+
+          $section = (($lines[($start + 1)..($end - 1)]) -join "`n").Trim()
+          if ([string]::IsNullOrWhiteSpace($section)) {
+            throw "CHANGELOG.md section '## v$version' is empty"
+          }
+
+          $notes = @(
+            "Built from commit $($env:RELEASE_SHA) on branch $($env:GITHUB_REF_NAME).",
+            '',
+            $section,
+            '',
+            "Full changelog: https://github.com/$($env:GITHUB_REPOSITORY)/blob/$($env:RELEASE_SHA)/CHANGELOG.md"
+          )
+          $notesPath = Join-Path $env:RUNNER_TEMP 'zomboidmanager-release-notes.md'
+          [System.IO.File]::WriteAllText(
+            $notesPath,
+            (($notes -join [Environment]::NewLine) + [Environment]::NewLine),
+            [System.Text.UTF8Encoding]::new($false)
+          )
+
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "notes_file=$notesPath" >> $env:GITHUB_OUTPUT
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install JavaScript test dependencies
+        run: npm ci
+
+      - name: Run JavaScript tests
+        run: npm run test:js
+
+      - name: Run C# tests
+        run: dotnet test ZomboidManager.Tests/ZomboidManager.Tests.csproj -c Release --nologo
+
+      - name: Publish self-contained EXE
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          dotnet publish ZomboidManager.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o dist/ZomboidManager
+          if ($LASTEXITCODE -ne 0) {
+            throw 'dotnet publish failed'
+          }
+
+          $exe = 'dist/ZomboidManager/ZomboidManager.exe'
+          if (-not (Test-Path -LiteralPath $exe)) {
+            throw "Publish did not produce $exe"
+          }
+          $size = (Get-Item -LiteralPath $exe).Length
+          if ($size -lt 1MB) {
+            throw "Published EXE is only $size bytes; refusing to release"
+          }
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          RELEASE_SHA: ${{ github.sha }}
+          NOTES_FILE: ${{ steps.meta.outputs.notes_file }}
+          EXE_PATH: dist/ZomboidManager/ZomboidManager.exe
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          # Re-running the workflow for the same version replaces the release instead of failing.
+          $viewOutput = gh release view "$env:TAG" --repo "$env:GITHUB_REPOSITORY" 2>&1 | Out-String
+          if ($LASTEXITCODE -eq 0) {
+            gh release delete "$env:TAG" --yes --cleanup-tag --repo "$env:GITHUB_REPOSITORY"
+            if ($LASTEXITCODE -ne 0) {
+              throw "Could not delete existing release '$env:TAG'"
+            }
+          } elseif ($viewOutput -notmatch 'release not found') {
+            throw "Could not check whether release '$env:TAG' exists: $viewOutput"
+          }
+
+          git ls-remote --exit-code --refs origin "refs/tags/$($env:TAG)" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            git push origin ":refs/tags/$($env:TAG)"
+            if ($LASTEXITCODE -ne 0) {
+              throw "Could not delete existing remote tag '$env:TAG'"
+            }
+          } elseif ($LASTEXITCODE -ne 2) {
+            throw "Could not inspect the remote for tag '$env:TAG' (git ls-remote exit $LASTEXITCODE)"
+          }
+
+          git tag --force "$env:TAG" "$env:RELEASE_SHA"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not create local tag '$env:TAG'"
+          }
+
+          git push origin "refs/tags/$($env:TAG)" --force
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not push tag '$env:TAG'"
+          }
+
+          gh release create "$env:TAG" "$env:EXE_PATH" --verify-tag --latest --target "$env:RELEASE_SHA" --title "Zomboid Manager $($env:TAG)" --notes-file "$env:NOTES_FILE" --repo "$env:GITHUB_REPOSITORY"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not create release '$env:TAG'"
+          }

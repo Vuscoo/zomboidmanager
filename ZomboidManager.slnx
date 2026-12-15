@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ZomboidManager.csproj" />
+  <Project Path="ZomboidManager.Tests/ZomboidManager.Tests.csproj" />
+</Solution>

@@ -1,0 +1,137 @@
+/* Zomboid Manager - Player management and access controls.
+   Part of the split UI stylesheet. */
+
+.players-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.player-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.player-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.player-action-menu {
+  max-width: 200px;
+}
+
+/* Row menus sit at the right edge: grow the list leftward from it. */
+
+.player-action-menu::picker(select) {
+  position-area: block-end span-inline-start;
+}
+
+/* The "Actions..." row stays in the list (it keeps Enter on open harmless),
+   but reads as a muted header rather than a chosen value. */
+
+.player-action-menu option[value=""] {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.player-action-menu option[value=""]::checkmark {
+  display: none;
+}
+
+.player-row-main {
+  min-width: 0;
+}
+
+.player-row-side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.player-row.is-static {
+  cursor: default;
+}
+
+.player-row.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.access-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.access-badge.is-elevated {
+  border-color: var(--accent);
+  color: var(--accent-hover);
+}
+
+.pm-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.pm-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.pm-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.pm-group h5 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pm-group .button-row {
+  margin-top: 0;
+  gap: 8px;
+}
+
+.pm-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pm-inline > input,
+.pm-inline > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pm-inline > .pm-num {
+  flex: 0 0 84px;
+}
+
+.pm-inline > .btn {
+  flex-shrink: 0;
+}

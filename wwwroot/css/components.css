@@ -1,0 +1,310 @@
+/* Zomboid Manager - Shared components: cards, buttons, modals, toasts, banners, progress bars.
+   Part of the split UI stylesheet. */
+
+.card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 20px;
+  border: 1px solid var(--border);
+  margin-bottom: 20px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.card h3 {
+  margin: 0 0 16px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.settings-section {
+  margin-bottom: 24px;
+}
+
+.settings-section h4 {
+  margin: 0 0 14px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.card h3 .icon,
+.settings-section h4 .icon,
+.modal-card h2 .icon {
+  margin-right: 8px;
+  color: var(--accent);
+  vertical-align: -0.18em;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--accent);
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  transition: all 0.2s ease;
+}
+
+.btn:hover {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+.btn:disabled,
+.btn.disabled {
+  opacity: 0.4;
+  filter: grayscale(1);
+  cursor: not-allowed;
+  transform: none;
+  pointer-events: none;
+  box-shadow: none;
+  transition: none;
+}
+
+.btn.danger {
+  background: var(--error);
+}
+
+.btn.danger:hover {
+  background: #f06a72;
+}
+
+.btn.success {
+  background: var(--success);
+}
+
+.btn.success:hover {
+  background: #5ad996;
+}
+
+.btn.secondary {
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+
+.btn.secondary:hover {
+  background: #342c4d;
+}
+
+.btn.dash-soft {
+  --btn-rgb: var(--accent-rgb);
+  background: rgba(var(--btn-rgb), 0.1);
+  color: rgb(var(--btn-rgb));
+  border: 1px solid rgba(var(--btn-rgb), 0.34);
+}
+
+.btn.dash-soft:hover {
+  background: rgba(var(--btn-rgb), 0.2);
+  border-color: rgba(var(--btn-rgb), 0.6);
+}
+
+.btn.danger.dash-soft {
+  --btn-rgb: 242, 112, 120;
+}
+
+.btn.warn.dash-soft {
+  --btn-rgb: 242, 186, 76;
+}
+
+/* Rhythm shared by the secondary tab boards. */
+.restarts-board,
+.rcon-board,
+.config-board,
+.settings-board,
+.stats-board,
+.help-board {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* Hero shell shared by tab headers. */
+.restarts-hero,
+.rcon-hero,
+.config-hero,
+.settings-hero,
+.stats-hero,
+.help-hero,
+.dash-hero {
+  border-radius: var(--radius-hero);
+  border: 1px solid rgba(var(--accent-rgb), 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 14px 34px -16px rgba(0, 0, 0, 0.6);
+}
+
+/* Card shell shared by tab cards and tiles. */
+.restarts-card,
+.config-card,
+.settings-card,
+.stats-card,
+.tool-card,
+.dash-tile {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.restarts-card,
+.config-card,
+.settings-card,
+.stats-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.path-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.path-hint-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: -6px;
+  margin-bottom: 12px;
+}
+
+.path-hint-row.hidden,
+.btn.hidden {
+  display: none;
+}
+
+.path-hint {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.path-hint.warning {
+  color: var(--warning);
+}
+
+#toast {
+  position: fixed;
+  bottom: 30px;
+  right: 30px;
+  padding: 14px 24px;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  z-index: 9999;
+  transition: opacity 0.3s;
+  min-width: 250px;
+  text-align: center;
+  color: #fff;
+  opacity: 0;
+}
+
+#toast.toast-success {
+  background: var(--success);
+}
+
+#toast.toast-error {
+  background: var(--error);
+}
+
+.info-banner {
+  background: var(--bg-input);
+  border-radius: var(--radius-sm);
+  padding: 10px 15px;
+  margin-bottom: 15px;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+
+.info-banner a {
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.info-banner a:hover {
+  text-decoration: underline;
+}
+
+.btn-sm {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  margin: 16px 0 8px;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 40%;
+  background: var(--accent, #5b9fd4);
+  border-radius: var(--radius-pill);
+}
+
+.progress-bar.indeterminate {
+  animation: progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes progress-slide {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(320%); }
+}
+
+.modal-card-wide {
+  max-width: 640px;
+  width: 92%;
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+}
+
+.modal.hidden {
+  display: none;
+}
+
+.modal-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  width: min(420px, 92vw);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.modal-card h2 {
+  margin: 0 0 8px 0;
+  font-size: 18px;
+}
+
+.btn .icon {
+  width: 16px;
+  height: 16px;
+}

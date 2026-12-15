@@ -1,0 +1,327 @@
+/* Zomboid Manager - Restarts tab, including mod-update restart flow.
+   Part of the split UI stylesheet. */
+
+/* —— Restarts tab —— */
+
+#tab-restarts {
+  padding: 20px 28px 28px;
+}
+
+.restarts-board {
+  container: restarts / inline-size;
+}
+
+.restarts-hero {
+  padding: 18px 22px;
+  background:
+    radial-gradient(560px 240px at 0% 0%, rgba(var(--accent-rgb), 0.14), transparent 70%),
+    radial-gradient(480px 220px at 100% 0%, rgba(var(--success-rgb), 0.08), transparent 70%),
+    var(--bg-card);
+}
+
+.restarts-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+}
+
+.restarts-hero-title {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.restarts-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.restarts-hint {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.restarts-scheduler-btn {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+}
+
+.restarts-scheduler-btn.success {
+  box-shadow: 0 8px 20px -8px rgba(var(--success-rgb), 0.65);
+}
+
+.hours-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 6px;
+  margin: 16px 0 12px;
+}
+
+.hour-tile {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 4px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.hour-tile:hover:not(.selected) {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.hour-tile.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 4px 14px -4px rgba(var(--accent-rgb), 0.7);
+}
+
+.restarts-schedule-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.restarts-quick-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.restarts-schedule-bar #hours-save {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.restarts-warnings-strip {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.restarts-warnings-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+}
+
+.restarts-card {
+  padding: 18px 20px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 40%),
+    var(--bg-card);
+}
+
+.restarts-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-bottom: 14px;
+}
+
+.restarts-log-card {
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg-console);
+}
+
+.restarts-log-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--bg-card);
+}
+
+#restart-log {
+  min-height: 96px;
+  max-height: 220px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  padding: 10px 16px;
+}
+
+#restart-log .log-line {
+  padding: 2px 0;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@container restarts (max-width: 740px) {
+.hours-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@container restarts (max-width: 460px) {
+.hours-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.mod-restart-status-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mod-restart-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.mod-restart-check-result {
+  margin: 0;
+  font-size: 12px;
+}
+
+.mod-restart-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.mod-check-tile {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.mod-check-tile:hover {
+  border-color: var(--border-hover);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.mod-restart-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 14px 18px;
+  align-items: start;
+}
+
+.mod-restart-msg-field {
+  margin: 0;
+}
+
+.mod-restart-msg-field textarea {
+  resize: vertical;
+  min-height: 92px;
+}
+
+.mod-restart-placeholder {
+  margin: 0;
+  font-size: 12px;
+}
+
+.mod-restart-numbers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mod-restart-numbers .form-field {
+  margin: 0;
+}
+
+.mod-restart-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.mod-restart-actions-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mod-restart-actions .btn {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+@container restarts (max-width: 740px) {
+.mod-restart-checks,
+  .mod-restart-body,
+  .restart-warning-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+.mod-restart-status-wrap {
+    align-items: flex-start;
+  }
+}
+
+.restart-warning-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+}
+
+.restart-warning-option {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.02);
+  cursor: pointer;
+}
+
+.restart-warning-option:hover {
+  border-color: var(--border-hover);
+}
+
+.restart-warning-preview {
+  margin-left: 26px;
+  font-size: 12px;
+  font-style: italic;
+}

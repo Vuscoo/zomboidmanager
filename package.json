@@ -1,0 +1,19 @@
+{
+  "name": "zomboidmanager-tests",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Browser and characterization tests for the Zomboid Manager Web UI",
+  "scripts": {
+    "test:js": "node --test \"ZomboidManager.Tests/js/**/*.test.js\"",
+    "test:js:unit": "node --test \"ZomboidManager.Tests/js/unit/*.test.js\"",
+    "test:js:browser": "node --test \"ZomboidManager.Tests/js/browser/*.test.js\"",
+    "test": "npm run test:js",
+    "ui:playground": "node dev/playground/serve.js"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.56.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

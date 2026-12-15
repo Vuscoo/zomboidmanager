@@ -93,21 +93,5 @@ static class Program
         Application.Run(new MainForm());
     }
 
-    private static void DebugLog(string message)
-    {
-        try
-        {
-            System.Diagnostics.Debug.WriteLine(message);
-            string dir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "ZomboidManager");
-            Directory.CreateDirectory(dir);
-            string path = Path.Combine(dir, "error.log");
-            File.AppendAllText(path, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}");
-        }
-        catch
-        {
-            // ignore logging failures
-        }
-    }
+    private static void DebugLog(string message) => AppLog.Write(message);
 }

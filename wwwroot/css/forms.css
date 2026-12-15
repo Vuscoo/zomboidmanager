@@ -1,0 +1,223 @@
+/* Zomboid Manager - Text fields, selects and form layout primitives.
+   Part of the split UI stylesheet. */
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+  margin-bottom: 16px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.form-field input {
+  width: 100%;
+}
+
+input,
+textarea,
+select {
+  /* Field tokens: shared by every text field and dropdown. */
+  --field-pad-y: 10px;
+  --field-pad-x: 12px;
+  --field-font-size: 14px;
+  --field-line-height: 20px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  padding: var(--field-pad-y) var(--field-pad-x);
+  border-radius: var(--radius-sm);
+  font-size: var(--field-font-size);
+  outline: none;
+  transition: border-color 0.2s;
+  font-family: inherit;
+}
+
+/* Keep single-line inputs (including mono/13px fields) and base-select identical in height. */
+input:not([type="checkbox"], [type="radio"]),
+select {
+  line-height: var(--field-line-height);
+  min-block-size: 0;
+  height: calc(var(--field-pad-y) * 2 + var(--field-line-height) + 2px);
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--accent);
+}
+
+/* ---------- Select component ----------
+   One definition for every <select>; it stays a native element, so keyboard,
+   change events and tests are untouched. Variants only override tokens
+   (see .select-sm). Chromium 135+ (WebView2) draws the styled list; older
+   engines skip the picker rules and fall back to a dark native list. */
+
+select {
+  --select-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a94ac' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --select-icon-size: 16px;
+  --select-menu-max-height: min(380px, 42vh);
+  appearance: none;
+  appearance: base-select;
+  color-scheme: dark;
+  cursor: pointer;
+  padding-right: calc(var(--field-pad-x) * 2 + var(--select-icon-size));
+  white-space: nowrap;
+  /* Long values are clipped before the chevron instead of pushing it out. */
+  overflow: clip;
+  overflow-clip-margin: content-box;
+  background-image: var(--select-icon);
+  background-repeat: no-repeat;
+  background-position: right var(--field-pad-x) center;
+  background-size: var(--select-icon-size);
+}
+
+.select-sm {
+  --field-pad-y: 6px;
+  --field-pad-x: 10px;
+  --field-font-size: 13px;
+  --select-icon-size: 14px;
+}
+
+select:hover:not(:focus, :disabled) {
+  border-color: var(--border-hover);
+}
+
+select:open {
+  border-color: var(--accent);
+}
+
+select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+select::picker-icon {
+  display: none;
+}
+
+::picker(select) {
+  appearance: base-select;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 4px;
+  margin-block: 6px;
+  /* Open downward like a native list; flip up only when it does not fit. */
+  position-try-order: normal;
+  position-try-fallbacks: flip-block;
+  max-block-size: var(--select-menu-max-height);
+  overflow-y: auto;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  opacity: 0;
+  translate: 0 -4px;
+  transition:
+    opacity 0.15s ease,
+    translate 0.15s ease,
+    display 0.15s allow-discrete,
+    overlay 0.15s allow-discrete;
+}
+
+select:open::picker(select) {
+  opacity: 1;
+  translate: 0 0;
+}
+
+@starting-style {
+  select:open::picker(select) {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+/* Explicit typography so options never inherit the optgroup label style. */
+
+select option {
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--field-font-size);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  padding: 8px 10px;
+  border-radius: var(--radius-xs);
+  gap: 10px;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+select option:hover,
+select option:focus-visible {
+  background: var(--accent-soft);
+}
+
+select option:checked {
+  color: var(--accent-hover);
+  font-weight: 600;
+}
+
+select option::checkmark {
+  order: 1;
+  margin-left: auto;
+  color: var(--accent-hover);
+  font-weight: 700;
+}
+
+select option:disabled {
+  background: transparent;
+  color: var(--text-secondary);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+select optgroup {
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+select optgroup + optgroup {
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+::picker(select) {
+    transition: none;
+  }
+}
+
+.form-field-full {
+  grid-column: 1 / -1;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.checkbox-row input[type="checkbox"] {
+  width: auto;
+}
+
+.search-icon-input {
+  padding-left: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%239a94ac'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='11'%20cy='11'%20r='8'/%3E%3Cpath%20d='m21%2021-4.3-4.3'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 12px center;
+  background-size: 16px;
+}

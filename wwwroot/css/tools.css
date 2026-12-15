@@ -1,0 +1,334 @@
+/* Zomboid Manager - Tools tab: tool cards, backup, broadcast, admin commands.
+   Part of the split UI stylesheet. */
+
+/* —— Tools tab —— */
+
+#tab-tools {
+  container: tools / inline-size;
+  padding: 20px 28px 28px;
+}
+
+.tools-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.tool-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 55%),
+    var(--bg-card);
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.tool-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.tool-card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  display: grid;
+  place-items: center;
+  background: rgba(var(--accent-rgb), 0.15);
+  color: #b794f6;
+}
+
+.tool-card-icon .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.tool-card-arrow {
+  color: var(--text-secondary);
+  opacity: 0.45;
+  transition: transform 0.18s ease, opacity 0.18s ease, color 0.18s ease;
+}
+
+.tool-card-arrow .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.tool-card h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tool-card p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tool-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(var(--accent-rgb), 0.55);
+  box-shadow: 0 10px 24px -12px rgba(var(--accent-rgb), 0.4);
+}
+
+.tool-card:hover .tool-card-arrow {
+  opacity: 1;
+  color: #cdb8ff;
+  transform: translateX(3px);
+}
+
+#tab-tools > .card {
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 35%),
+    var(--bg-card);
+}
+
+@container tools (min-width: 1060px) {
+.tools-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container tools (max-width: 540px) {
+.tools-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.admin-cmd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.admin-cmd-card {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.admin-cmd-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-cmd-tag {
+  font-size: 11px;
+  color: var(--accent);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+}
+
+.admin-cmd-syntax {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-cmd-syntax code {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 12px;
+}
+
+/* Tool panel headers: keep the action buttons on the right instead of wrapping them under a long hint. */
+
+#tab-tools > .card > .button-row:first-child {
+  flex-wrap: nowrap;
+  align-items: flex-start !important;
+  margin-top: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+#tab-tools > .card > .button-row:first-child > :first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+#tab-tools > .card > .button-row:first-child > .button-row:last-child {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+}
+
+.backup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.broadcast-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.broadcast-slot {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+.broadcast-slot-summary {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.broadcast-slot-summary:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.broadcast-chevron {
+  width: 1.1em;
+  opacity: 0.75;
+}
+
+.broadcast-summary-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.broadcast-summary-preview,
+.broadcast-summary-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.broadcast-summary-meta {
+  text-align: right;
+  max-width: 220px;
+}
+
+.broadcast-slot-body {
+  display: none;
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.broadcast-slot.is-expanded .broadcast-slot-body {
+  display: block;
+  padding-top: 12px;
+}
+
+.broadcast-slot-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  gap: 12px;
+}
+
+.broadcast-slot textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 56px;
+}
+
+.discord-preview-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.discord-live-preview {
+  margin-top: 6px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.discord-placeholder-help {
+  margin: 8px 0 0;
+}
+
+.discord-event-slot textarea.discord-event-template {
+  width: 100%;
+  resize: vertical;
+  min-height: 72px;
+}
+
+.backup-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.backup-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-sm);
+}
+
+.backup-item code {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.tool-card.tool-card-busy {
+  opacity: 0.55;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+
+/* Non-blocking backup progress — does not cover the whole UI */
+
+.backup-progress-float {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 10000;
+  pointer-events: none;
+}
+
+.backup-progress-float.hidden {
+  display: none;
+}
+
+.backup-progress-card {
+  pointer-events: auto;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  width: min(360px, calc(100vw - 40px));
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.backup-progress-card h2 {
+  margin: 0 0 8px 0;
+  font-size: 16px;
+}

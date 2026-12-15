@@ -1,5 +1,74 @@
 # Changelog
 
+## v1.2.1 (unreleased)
+
+### Fixed
+- **Multiple servers on one machine** — Stop, Restart, and close now only terminate the server configured in the manager: a second Project Zomboid server in another folder keeps running and no longer counts as this server's online status. Switching to a new server folder without a recognizable launcher also drops the previous StartServer.bat from the ownership check. A server installed directly in a drive root is recognized by its bundled Java, without claiming other programs on that drive.
+- **Mod update auto-restart reliability** — `mod_update_state.json` is now written atomically and retains committed timestamps in memory if saving to disk fails (e.g., read-only folder or full disk), preventing a 15-minute restart loop; scheduled checks started while the server is still booting wait for the new launch before committing, and Discord `Mods updated` notices are no longer sent on manual non-mod restarts or repeated on failed auto-restart retries. Scheduled checks without updates no longer show a toast, and a repeated pending auto-restart no longer repeats the update toast or log entry.
+- **Windows 11 without WMIC** — Microsoft has removed the `wmic` tool from supported Windows 11 versions, so the manager now queries Windows (WMI) directly. Without the tool it could not read process command lines: leftover server consoles stayed open, and an unrelated Java program could block Start. Command lines with non-Latin folder names are now read correctly too.
+
+## v1.2.0 — 2026-12-06
+
+### New
+- **Ukrainian UI** — the app can now be switched to Ukrainian in Settings and the first-run language modal. The web UI, backend messages, labels in the server INI editor, and SandboxVars categories are translated; restart nouns use «рестарт» while actions keep «перезапустити».
+- **SteamCMD setup** — SteamCMD no longer has to be installed by hand: the app searches the configured path, the server folder (including portable copies), the app-managed folder, common locations, and `PATH`, and offers Download SteamCMD in Settings → Paths, Server update, and Mod Manager with progress and Cancel.
+- **SteamCMD install safety** — the downloaded `steamcmd.exe` must carry a valid Valve signature; a failed download or extraction leaves an existing copy in place, and installs are blocked while a server update, Workshop download, or other server operation is running.
+
+### Improved
+- **Secondary tabs** — Statistics, Restarts, Config, RCON, Tools, Settings, and Help now follow the Server dashboard's hero-and-card layout, with a KPI strip and restart log in Statistics, a responsive tool grid, unified Settings/RCON cards, and corrected success-button contrast.
+- **Aligned fields, compact settings** — text inputs and dropdowns share one height across the app, dashboard cards switch to two columns sooner, and Settings keeps the language switcher in the header with full-width folder and SteamCMD fields under **Files & folders**
+- **Dark title bar** — the native window frame now matches the dark theme, including the caption, border, and title text on Windows 11.
+- **Help tab** — the app version now comes from the running build instead of a hardcoded `1.1.0`, the upstream Discord/Donate buttons and community footer are gone, and the Discord Events description mentions mod updates.
+
+### Fixed
+- **App icon** — the window, taskbar, and shortcut icon now show the full artwork instead of a small logo surrounded by large transparent margins, with proper 16–256 px images for every size
+
+## v1.1.1 — 2026-12-05
+
+### New
+- **Mod Manager truth & add flow** — Workshop IDs are now resolved from installed `mod.info`/`workshop.txt` metadata instead of pairing the two `server.ini` lists by position. Paste a Workshop URL or ID to detect its Mod IDs, preview the result, and append only missing entries to `WorkshopItems=` and `Mods=`; SteamCMD downloads the item when it is not installed yet, and the INI gets a `.bak` backup. The server must be stopped for downloads and INI writes
+
+### Improved
+- **Consistent icons** — navigation, buttons, headings, and tool cards use crisp SVG icons instead of platform emoji, so the UI looks the same on every Windows build
+- **Styled dropdowns** — every dropdown now matches the app's dark theme instead of the white system list: rounded menu, hover highlight, accent checkmark on the current value, group headers, and dimmed unavailable entries. Dropdowns are as tall as text fields, open downward unless there is no room, and long values no longer run under the arrow
+- **Restart warning feedback** — toggling the 10- and 5-minute restart warnings now writes immediately and confirms the save, or shows why it failed and restores the previous toggles
+
+### Fixed
+- **Player access level** — the Actions menu on a player row lists every access level with the current one marked, so choosing `none` removes admin rights; it no longer silently re-grants the `admin` default from the Actions card. Online and whitelist rows show each account's level
+- **Player Management layout** — actions are grouped by purpose with their own inputs; clicking a player in the online list or the whitelist selects them and fills the SteamID, so Unban SteamID works for offline accounts. Row-menu actions that need details (teleport, item, XP) focus the field instead of failing, and the duplicate whitelist buttons are gone from the Actions card
+- **Give XP** — sends Project Zomboid's `addxp "Player" Perk=amount` format with the game's perk IDs (Carpentry is `Woodwork`, First Aid is `Doctor`) instead of a command the server rejects; the skill list now includes the Build 42 skills such as Blacksmithing, Butchering, and Animal Care
+- **Ban commands** — Ban and Ban SteamID no longer append a `true` argument that the game's `banuser` and `banid` commands do not define
+- **Player command safety** — quotes in player names, reasons, and server messages no longer break RCON commands, access levels are checked against the known list, a whitelist password containing double quotes is refused instead of silently changed, and the password is no longer echoed to the console
+- **Tool panel layout** — the Discord master switch sits beside its label, and tool panel headers keep their buttons on the right instead of wrapping them under the description
+- **SteamCMD update lock** — Start, Stop, Restart, and mod-update restarts are blocked while a SteamCMD update is writing server files, with the affected buttons disabled; an update also refuses to start while a stop, restart, or mod-update restart is running
+- **Close during maintenance** — the manager cannot close while a SteamCMD update, stop, restart, or mod-update restart is in progress, so a pending restart cannot start the server after the window closes and SteamCMD does not keep writing files in the background
+- **Deferred mod restarts** — a mod update found while another server operation is running is no longer lost; the restart waits until the server is started or restarted, auto-restart waits while the server is offline or RCON is not configured, and identical failures are reported once. Cancelling the pending auto-restart skips the update it was scheduled for until a later update arrives
+- **INI save over outside changes** — the server INI editor no longer overwrites `server.ini` changes made outside it, for example by the Mod Manager or the server itself; Save refuses and asks to reload the file first, and a clean editor reloads automatically after the Mod Manager adds a mod
+- **Config save feedback** — two quick saves now track their own responses, so a late reply cannot clear newer unsaved edits; file-dialog errors no longer appear as a failed configuration save, SandboxVars Save waits until a pending load finishes like the INI editor, and app settings are replaced atomically so a failed settings save leaves the previous file intact
+- **RCON hostnames** — the RCON host setting now accepts `localhost` and DNS names in addition to literal IP addresses, and host lookup respects the RCON timeout
+- **Config reload safety** — Reload, Load, and Browse for the server INI and SandboxVars ask before discarding unsaved edits, and loading a profile warns when the editor has unsaved edits; a load response no longer overwrites edits made while it was loading, including edits made after confirming a discard, and a field edited back to its loaded value no longer counts as unsaved. A SandboxVars Browse error is now reported as a dialog error and no longer cancels a load that is still running
+- **Collapsed config categories** — a collapsed category stays collapsed when another INI or SandboxVars file is loaded, instead of the state moving to whichever category takes its position
+- **Server start detection** — the manager follows the running server’s actual `-cachedir` and confirms readiness by RCON or the current launch’s log marker; a portable server is no longer stuck on “Server is starting”
+- **Process inspection resilience** — an access-denied or WMI process lookup no longer marks a running server offline, and a stale launcher no longer blocks a restart after Java has stopped
+- **Reconnect to a running server** — reopening the manager with RCON disabled reads the current server session log, so the server no longer stays “unverified” until the next restart
+- **Fast start failures** — if the launcher exits before Java starts, the dashboard goes offline immediately and the crash is recorded instead of waiting a minute in “starting”
+- **Launcher diagnostics** — a non-zero start script exit is written to `error.log` with the exit code, launch id, PID, and BAT path; the server console also shows the exit code
+- **RCON settings** — changed host, port, or password now apply to an active launch without restarting the manager
+- **Safe stop without RCON** — without RCON, Stop, Restart, Stop & Close, and Steam updates are blocked with save/quit instructions; the manager never force-kills a running server without a clean save
+- **Save confirmation** — Stop, Stop & Close, and Steam updates now save before quitting; stop/restart/close/update abort when RCON does not explicitly confirm the save. For these actions, automatic taskkill is only a last resort after save and quit
+- **Post-kill verification** — after a forced kill the manager verifies that Java is gone and aborts instead of starting a second server, closing the manager, or continuing an update
+- **Restart status** — “Restart routine finished” is logged only after RCON or the log confirms the new server is ready, not when its process starts
+- **Rotated logs** — start detection reads dated log folders and handles log lines that are still being written
+- **UI refresh** — a rebuilt EXE with the same version reloads the embedded UI instead of serving stale files
+- **RCON-optional setups** — status falls back to the server log when RCON is disabled or unavailable instead of waiting for a marker in the wrong folder
+- **Unverified status** — if the process is running but readiness cannot be confirmed, the dashboard and sidebar say so instead of staying orange forever
+- **Data folder auto-detection** — when the Zomboid data folder is empty, Log Viewer, backups, and Settings use the selected/BAT `-cachedir`, `<ServerPath>\Zomboid`, or a neighboring `Zomboid` folder for a nested `server` install; Settings shows the detected path directly in the field and names its source
+- **Explicit data path** — a configured Zomboid data folder is still kept when temporarily unavailable; if it points to the server install folder, Settings shows the detected data folder and a **Use auto** action instead of forcing manual typing, and the action is hidden when the manual folder already matches auto-detection
+- **Server address** — the dashboard shows the game address from `server_browser_announced_ip` or `PublicIP` using `DefaultPort` (no `UDPPort` fallback) and brackets IPv6 hosts; otherwise it labels the RCON endpoint explicitly
+- **Start button** — disabled and visibly greyed out (`aria-disabled`) while the server is online, starting, or its readiness is unverified; enabled again in `offline`
+- **Stale updates** — late status and process-exit events from a previous launch no longer trigger false Discord notices or crash records
+- **Discord restart notice** — sent only once per confirmed launch, never on a stale or unverified signal
+
 ## v1.1.0
 
 ### New

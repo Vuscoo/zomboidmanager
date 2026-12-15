@@ -4,9 +4,68 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Zomboid Manager</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/forms.css" />
+  <link rel="stylesheet" href="css/server.css" />
+  <link rel="stylesheet" href="css/stats.css" />
+  <link rel="stylesheet" href="css/restarts.css" />
+  <link rel="stylesheet" href="css/config.css" />
+  <link rel="stylesheet" href="css/settings.css" />
+  <link rel="stylesheet" href="css/rcon.css" />
+  <link rel="stylesheet" href="css/tools.css" />
+  <link rel="stylesheet" href="css/players.css" />
+  <link rel="stylesheet" href="css/logs.css" />
+  <link rel="stylesheet" href="css/mods.css" />
+  <link rel="stylesheet" href="css/help.css" />
 </head>
 <body>
+  <!-- Icons: Lucide (lucide.dev), ISC License. See icons/LICENSE-lucide.txt. -->
+  <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+    <symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="i-car" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></symbol>
+    <symbol id="i-chart-line" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-circle-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+    <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+    <symbol id="i-flask-conical" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+    <symbol id="i-hard-drive" viewBox="0 0 24 24"><path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/></symbol>
+    <symbol id="i-languages" viewBox="0 0 24 24"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></symbol>
+    <symbol id="i-list-restart" viewBox="0 0 24 24"><path d="M21 5H3"/><path d="M7 12H3"/><path d="M7 19H3"/><path d="M12 18a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5c-1.33 0-2.54.54-3.41 1.41L11 14"/><path d="M11 10v4h4"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></symbol>
+    <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+    <symbol id="i-memory-stick" viewBox="0 0 24 24"><path d="M12 12v-2"/><path d="M12 18v-2"/><path d="M16 12v-2"/><path d="M16 18v-2"/><path d="M2 11h1.5"/><path d="M20 18v-2"/><path d="M20.5 11H22"/><path d="M4 18v-2"/><path d="M8 12v-2"/><path d="M8 18v-2"/><rect x="2" y="6" width="20" height="10" rx="2"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
+    <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/></symbol>
+    <symbol id="i-radio" viewBox="0 0 24 24"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></symbol>
+    <symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></symbol>
+    <symbol id="i-scroll-text" viewBox="0 0 24 24"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></symbol>
+    <symbol id="i-server-crash" viewBox="0 0 24 24"><path d="M6 10H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><path d="M6 14H4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2h-2"/><path d="M6 6h.01"/><path d="M6 18h.01"/><path d="m13 6-4 6h6l-4 6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-square" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M12 19h8"/><path d="m4 17 6-6-6-6"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  </svg>
   <div class="app-shell">
     <aside class="sidebar">
       <div class="logo">
@@ -16,14 +75,38 @@
 
       <nav class="sidebar-nav">
         <ul>
-          <li class="active" data-tab="server" data-i18n="nav.server">🖥️ Server</li>
-          <li data-tab="stats" data-i18n="nav.stats">📈 Statistics</li>
-          <li data-tab="restarts" data-i18n="nav.restarts">🔄 Restarts</li>
-          <li data-tab="config" data-i18n="nav.config">⚙️ Config</li>
-          <li data-tab="rcon" data-i18n="nav.rcon">📡 RCON</li>
-          <li data-tab="tools" data-i18n="nav.tools">🛠️ Tools</li>
-          <li data-tab="settings" data-i18n="nav.settings">⚙️ Settings</li>
-          <li data-tab="help" data-i18n="nav.help">❓ Help</li>
+          <li class="active" data-tab="server">
+            <svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg>
+            <span data-i18n="nav.server">Server</span>
+          </li>
+          <li data-tab="stats">
+            <svg class="icon" aria-hidden="true"><use href="#i-chart-line"></use></svg>
+            <span data-i18n="nav.stats">Statistics</span>
+          </li>
+          <li data-tab="restarts">
+            <svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg>
+            <span data-i18n="nav.restarts">Restarts</span>
+          </li>
+          <li data-tab="config">
+            <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
+            <span data-i18n="nav.config">Config</span>
+          </li>
+          <li data-tab="rcon">
+            <svg class="icon" aria-hidden="true"><use href="#i-radio"></use></svg>
+            <span data-i18n="nav.rcon">RCON</span>
+          </li>
+          <li data-tab="tools">
+            <svg class="icon" aria-hidden="true"><use href="#i-wrench"></use></svg>
+            <span data-i18n="nav.tools">Tools</span>
+          </li>
+          <li data-tab="settings">
+            <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
+            <span data-i18n="nav.settings">Settings</span>
+          </li>
+          <li data-tab="help">
+            <svg class="icon" aria-hidden="true"><use href="#i-circle-help"></use></svg>
+            <span data-i18n="nav.help">Help</span>
+          </li>
         </ul>
       </nav>
 
@@ -44,449 +127,745 @@
       <section class="content">
         <div id="tab-server" class="tab-content">
           <div class="server-dashboard">
-            <div class="dash-row dash-row-top">
-              <div class="dash-card dash-status-card">
-                <div class="dash-card-label" data-i18n="server.statusTitle">Server Status</div>
-                <div class="dash-status-main">
-                  <span id="dash-status-dot" class="dash-status-dot offline"></span>
-                  <span id="server-status-text" class="dash-status-title">–</span>
+            <section id="server-hero" class="dash-hero" data-status="offline">
+              <div class="dash-hero-top">
+                <div class="dash-hero-status">
+                  <span class="dash-status-orb" aria-hidden="true">
+                    <span id="dash-status-dot" class="dash-status-dot offline"></span>
+                  </span>
+                  <div class="dash-hero-text">
+                    <div class="dash-eyebrow" data-i18n="server.statusTitle">Server Status</div>
+                    <div id="server-status-text" class="dash-status-title">–</div>
+                    <div id="server-status-sub" class="dash-status-sub">–</div>
+                  </div>
                 </div>
-                <div id="server-status-sub" class="dash-status-sub">–</div>
-                <div class="dash-status-meta">
-                  <span id="server-address-text">–</span>
-                  <span class="dash-meta-sep">·</span>
-                  <span data-i18n="server.lastRestart">Last Restart</span>:
-                  <span id="server-lastrestart-text">–</span>
+
+                <div class="dash-hero-actions">
+                  <button class="btn success" type="button" id="btn-server-start" onclick="requestStartServer()">
+                    <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+                    <span data-i18n="server.start">Start</span>
+                  </button>
+                  <button class="btn danger dash-soft" type="button" id="btn-server-stop" onclick="requestStopServer()">
+                    <svg class="icon" aria-hidden="true"><use href="#i-square"></use></svg>
+                    <span data-i18n="server.stop">Stop</span>
+                  </button>
+                  <button class="btn warn dash-soft" type="button" id="btn-server-restart" onclick="confirmManualRestart()">
+                    <svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg>
+                    <span data-i18n="server.restart">Restart</span>
+                  </button>
+                  <button class="btn secondary dash-icon-btn" type="button" id="btn-server-refresh" onclick="sendToCSharp('get_server_status')" aria-label="Refresh" title="Refresh" data-i18n-aria-label="server.refresh">
+                    <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+                  </button>
                 </div>
               </div>
 
-              <div class="dash-card dash-players-card">
-                <div class="dash-card-label" data-i18n="server.playersLabel">Players</div>
-                <div class="dash-players-main">
-                  <span class="dash-players-icon" aria-hidden="true">👥</span>
-                  <span id="server-players-count" class="dash-players-count">0 / –</span>
+              <div id="server-control-warning" class="server-control-warning hidden" data-i18n="server.rconRequired">RCON is off. Stop and Restart are blocked to avoid data loss — type save, then quit in the server console.</div>
+
+              <dl class="dash-facts">
+                <div class="dash-fact">
+                  <dt>
+                    <svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg>
+                    <span data-i18n="server.address">Server Address</span>
+                  </dt>
+                  <dd id="server-address-text" class="dash-fact-mono">–</dd>
                 </div>
-                <div class="dash-progress">
-                  <div id="server-players-bar" class="dash-progress-fill"></div>
+                <div class="dash-fact">
+                  <dt>
+                    <svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg>
+                    <span data-i18n="server.lastRestart">Last Restart</span>
+                  </dt>
+                  <dd id="server-lastrestart-text">–</dd>
                 </div>
-                <button class="btn secondary btn-sm" type="button" id="btn-show-players" data-i18n="server.showPlayers">Show Players</button>
+                <div class="dash-fact dash-fact-ports">
+                  <dt>
+                    <svg class="icon" aria-hidden="true"><use href="#i-network"></use></svg>
+                    <span data-i18n="server.ports">Ports</span>
+                  </dt>
+                  <dd id="hw-ports" class="dash-ports">–</dd>
+                </div>
+              </dl>
+            </section>
+
+            <div class="dash-tiles">
+              <section class="dash-tile" id="tile-players">
+                <div class="dash-tile-head">
+                  <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg></span>
+                  <span class="dash-tile-label" data-i18n="server.playersLabel">Players</span>
+                </div>
+                <div id="server-players-count" class="dash-tile-value">0 / –</div>
+                <div class="dash-tile-foot">
+                  <div class="dash-progress">
+                    <div id="server-players-bar" class="dash-progress-fill"></div>
+                  </div>
+                  <button class="dash-link-btn" type="button" id="btn-show-players">
+                    <span data-i18n="server.showPlayers">Show Players</span>
+                    <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+                  </button>
+                </div>
                 <div id="server-players-text" class="hidden" aria-hidden="true">–</div>
-              </div>
-            </div>
+              </section>
 
-            <div class="dash-row dash-row-metrics">
-              <div class="dash-card dash-metric-card">
-                <div class="dash-card-label" data-i18n="server.cpuUsage">CPU Usage</div>
-                <div id="hw-cpu-pct" class="dash-metric-value">–</div>
-                <canvas id="hw-cpu-spark" class="dash-sparkline" width="280" height="48"></canvas>
-                <div id="hw-cpu-name" class="dash-metric-hint">–</div>
-              </div>
-              <div class="dash-card dash-metric-card">
-                <div class="dash-card-label" data-i18n="server.ramUsage">Memory Usage</div>
-                <div id="hw-ram-pct" class="dash-metric-value dash-metric-value-sm">–</div>
-                <div class="dash-progress dash-progress-lg">
-                  <div id="hw-ram-bar" class="dash-progress-fill"></div>
+              <section class="dash-tile" id="tile-cpu">
+                <div class="dash-tile-head">
+                  <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg></span>
+                  <span class="dash-tile-label" data-i18n="server.cpuUsage">CPU Usage</span>
                 </div>
-                <div id="hw-ram-total" class="dash-metric-hint">–</div>
-              </div>
-              <div class="dash-card dash-metric-card">
-                <div class="dash-card-label" data-i18n="server.diskUsage">Disk Usage</div>
-                <div id="hw-disk-pct" class="dash-metric-value">–</div>
-                <div class="dash-progress dash-progress-lg">
-                  <div id="hw-disk-bar" class="dash-progress-fill"></div>
+                <div id="hw-cpu-pct" class="dash-tile-value">–</div>
+                <div class="dash-tile-foot">
+                  <canvas id="hw-cpu-spark" class="dash-sparkline" width="280" height="34"></canvas>
+                  <div id="hw-cpu-name" class="dash-tile-hint">–</div>
                 </div>
-                <div id="hw-disk-total" class="dash-metric-hint">–</div>
-              </div>
+              </section>
+
+              <section class="dash-tile" id="tile-ram">
+                <div class="dash-tile-head">
+                  <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-memory-stick"></use></svg></span>
+                  <span class="dash-tile-label" data-i18n="server.ramUsage">Memory Usage</span>
+                </div>
+                <div id="hw-ram-pct" class="dash-tile-value">–</div>
+                <div class="dash-tile-foot">
+                  <div class="dash-progress">
+                    <div id="hw-ram-bar" class="dash-progress-fill"></div>
+                  </div>
+                  <div id="hw-ram-total" class="dash-tile-hint">–</div>
+                </div>
+              </section>
+
+              <section class="dash-tile" id="tile-disk">
+                <div class="dash-tile-head">
+                  <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-hard-drive"></use></svg></span>
+                  <span class="dash-tile-label" data-i18n="server.diskUsage">Disk Usage</span>
+                </div>
+                <div id="hw-disk-pct" class="dash-tile-value">–</div>
+                <div class="dash-tile-foot">
+                  <div class="dash-progress">
+                    <div id="hw-disk-bar" class="dash-progress-fill"></div>
+                  </div>
+                  <div id="hw-disk-total" class="dash-tile-hint">–</div>
+                </div>
+              </section>
             </div>
 
-            <div class="dash-card dash-control-card">
-              <div class="dash-card-label" data-i18n="server.controlTitle">Server Control</div>
-              <div class="button-row server-control-row">
-                <button class="btn success" type="button" id="btn-server-start" onclick="requestStartServer()" data-i18n="server.start">▶️ Start</button>
-                <button class="btn danger" type="button" onclick="sendToCSharp('stop_server')" data-i18n="server.stop">🛑 Stop</button>
-                <button class="btn danger" type="button" onclick="confirmManualRestart()" data-i18n="server.restart">⚠️ Restart</button>
-                <button class="btn secondary btn-push-right" type="button" onclick="sendToCSharp('get_server_status')" data-i18n="server.refresh">🔄 Refresh</button>
+            <section class="dash-console">
+              <div class="dash-console-head">
+                <div class="dash-tile-head">
+                  <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg></span>
+                  <span class="dash-tile-label" data-i18n="server.recentConsole">Recent Console</span>
+                </div>
+                <button class="btn secondary btn-sm dash-ghost-btn" type="button" id="btn-clear-console" data-i18n="server.clearLog">Clear</button>
               </div>
-            </div>
-
-            <div class="dash-card dash-console-card">
-              <div class="console-toolbar">
-                <div class="dash-card-label" data-i18n="server.recentConsole">Recent Console</div>
-                <button class="btn secondary btn-sm" type="button" id="btn-clear-console" data-i18n="server.clearLog">Clear</button>
+              <div class="dash-console-body">
+                <div id="server-console-output" class="server-console-live"></div>
+                <p class="dash-console-empty" data-i18n="server.liveLogHint">Start opens a separate server console window. This panel shows manager messages.</p>
               </div>
-              <div id="server-console-output" class="server-console-live"></div>
-            </div>
-
-            <div class="dash-card dash-network-card">
-              <div class="dash-card-label" data-i18n="server.networkTitle">Network &amp; Access</div>
-              <div class="form-field" style="margin:0">
-                <span class="muted" data-i18n="server.ports">Ports</span>
-                <div id="hw-ports" class="info-value">–</div>
-              </div>
-            </div>
+            </section>
           </div>
         </div>
 
         <div id="tab-stats" class="tab-content hidden">
-          <div class="card">
-            <div class="stats-toolbar">
-              <h3 style="margin:0" data-i18n="stats.title">Statistics</h3>
-              <div class="stats-range" id="stats-range">
-                <button type="button" class="log-filter-btn active" data-range="24h" data-i18n="stats.range24h">Last 24h</button>
-                <button type="button" class="log-filter-btn" data-range="7d" data-i18n="stats.range7d">Last 7 days</button>
-                <button type="button" class="log-filter-btn" data-range="30d" data-i18n="stats.range30d">Last 30 days</button>
+          <div class="stats-board">
+            <section class="stats-hero">
+              <div class="stats-hero-top">
+                <div class="stats-toolbar-controls">
+                  <div class="stats-seg" id="stats-range">
+                    <button type="button" class="stats-seg-btn active" data-range="24h" data-i18n="stats.range24h">Last 24h</button>
+                    <button type="button" class="stats-seg-btn" data-range="7d" data-i18n="stats.range7d">Last 7 days</button>
+                    <button type="button" class="stats-seg-btn" data-range="30d" data-i18n="stats.range30d">Last 30 days</button>
+                  </div>
+                  <button class="btn secondary stats-icon-btn" type="button" id="stats-refresh" aria-label="Refresh" title="Refresh" data-i18n-aria-label="stats.refresh">
+                    <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+                  </button>
+                </div>
+                <div class="stats-hero-meta">
+                  <span class="dash-port">
+                    <span class="dash-port-name" data-i18n="stats.samples">Samples</span>
+                    <span id="stats-sample-count" class="dash-port-value">–</span>
+                  </span>
+                  <span class="dash-port">
+                    <span class="dash-port-name" data-i18n="stats.diskFree">Disk free</span>
+                    <span id="stats-disk-latest" class="dash-port-value">–</span>
+                  </span>
+                </div>
               </div>
-            </div>
-            <p class="muted" data-i18n="stats.hint">Historical trends while the dedicated server is running. Live CPU/RAM/disk stay on the Server tab.</p>
-          </div>
 
-          <div class="info-grid stats-kpi-grid">
-            <div class="card info-box">
-              <div class="info-label" data-i18n="stats.uptime">Uptime</div>
-              <div id="stats-uptime-pct" class="info-value stats-kpi">–</div>
-              <div id="stats-uptime-detail" class="muted" style="margin:8px 0 0"></div>
-            </div>
-            <div class="card info-box">
-              <div class="info-label" data-i18n="stats.unexpected">Unexpected downtime</div>
-              <div id="stats-unexpected" class="info-value stats-kpi">–</div>
-              <div id="stats-planned" class="muted" style="margin:8px 0 0"></div>
-            </div>
-            <div class="card info-box">
-              <div class="info-label" data-i18n="stats.samples">Samples</div>
-              <div id="stats-sample-count" class="info-value stats-kpi">–</div>
-              <div id="stats-disk-latest" class="muted" style="margin:8px 0 0"></div>
-            </div>
-          </div>
+              <div class="stats-kpis">
+                <div class="stats-kpi">
+                  <div class="stats-kpi-head">
+                    <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg></span>
+                    <span class="dash-tile-label" data-i18n="stats.uptime">Uptime</span>
+                  </div>
+                  <div id="stats-uptime-pct" class="stats-kpi-value">–</div>
+                  <div class="stats-kpi-foot">
+                    <div class="dash-progress">
+                      <div id="stats-uptime-bar" class="dash-progress-fill"></div>
+                    </div>
+                    <div id="stats-uptime-detail" class="stats-kpi-sub" data-i18n="stats.noData">No data in this range yet</div>
+                  </div>
+                </div>
 
-          <div class="card">
-            <h3 data-i18n="stats.playersChart">Players over time</h3>
-            <div class="stats-chart-wrap">
-              <canvas id="stats-players-chart" class="stats-chart" width="900" height="260"></canvas>
-              <div id="stats-players-empty" class="stats-empty hidden" data-i18n="stats.empty">No history yet. Data is recorded automatically while the server is running.</div>
-            </div>
-          </div>
+                <div class="stats-kpi" id="stats-unexpected-tile">
+                  <div class="stats-kpi-head">
+                    <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-server-crash"></use></svg></span>
+                    <span class="dash-tile-label" data-i18n="stats.unexpected">Unexpected downtime</span>
+                  </div>
+                  <div id="stats-unexpected" class="stats-kpi-value">–</div>
+                  <div class="stats-kpi-foot">
+                    <div id="stats-planned" class="stats-kpi-sub" data-i18n="stats.plannedEmpty">Planned downtime: –</div>
+                  </div>
+                </div>
 
-          <div class="card">
-            <h3 data-i18n="stats.hwChart">CPU &amp; RAM over time</h3>
-            <div class="stats-chart-wrap">
-              <canvas id="stats-hw-chart" class="stats-chart" width="900" height="260"></canvas>
-              <div id="stats-hw-empty" class="stats-empty hidden" data-i18n="stats.empty">No history yet. Data is recorded automatically while the server is running.</div>
-            </div>
-            <div class="stats-legend">
-              <span><i class="stats-swatch" style="background:#46c882"></i> <span data-i18n="stats.cpu">CPU %</span></span>
-              <span><i class="stats-swatch" style="background:#f0b43c"></i> <span data-i18n="stats.ram">RAM %</span></span>
-            </div>
-          </div>
+                <div class="stats-kpi">
+                  <div class="stats-kpi-head">
+                    <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg></span>
+                    <span class="dash-tile-label" data-i18n="stats.avgPlayers">Average players</span>
+                  </div>
+                  <div id="stats-players-avg" class="stats-kpi-value">–</div>
+                  <div class="stats-kpi-foot">
+                    <div id="stats-players-peak" class="stats-kpi-sub" data-i18n="stats.peakEmpty">Peak: –</div>
+                  </div>
+                </div>
 
-          <div class="card">
-            <h3 data-i18n="stats.restartsTitle">Restart history</h3>
-            <div class="log-table-wrap">
-              <table class="log-table stats-restart-table">
-                <thead>
-                  <tr>
-                    <th data-i18n="stats.colTime">Time</th>
-                    <th data-i18n="stats.colReason">Reason</th>
-                  </tr>
-                </thead>
-                <tbody id="stats-restart-body">
-                  <tr><td colspan="2" class="muted" data-i18n="stats.noRestarts">No restarts recorded in this range.</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+                <div class="stats-kpi">
+                  <div class="stats-kpi-head">
+                    <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg></span>
+                    <span class="dash-tile-label" data-i18n="stats.restartsCount">Restarts</span>
+                  </div>
+                  <div id="stats-restart-count" class="stats-kpi-value">0</div>
+                  <div class="stats-kpi-foot">
+                    <div id="stats-restart-breakdown" class="stats-breakdown">
+                      <span class="stats-kpi-sub" data-i18n="stats.noRestartsShort">None in this range</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
 
-          <div class="card">
-            <h3 data-i18n="stats.collectionTitle">Data collection</h3>
-            <p class="muted" data-i18n="stats.collectionHint">Samples are taken only while the server is online. Older rows are pruned automatically.</p>
-            <div class="form-grid">
-              <label class="form-field">
-                <span data-i18n="stats.interval">Sample interval</span>
-                <select id="stats-interval">
-                  <option value="1">1 min</option>
-                  <option value="2" selected>2 min</option>
-                  <option value="3">3 min</option>
-                  <option value="4">4 min</option>
-                  <option value="5">5 min</option>
-                </select>
-              </label>
-              <label class="form-field">
-                <span data-i18n="stats.retention">Keep history</span>
-                <select id="stats-retention">
-                  <option value="7">7 days</option>
-                  <option value="14">14 days</option>
-                  <option value="30" selected>30 days</option>
-                  <option value="90">90 days</option>
-                </select>
-              </label>
+            <div id="stats-charts" class="stats-charts is-empty">
+              <section id="stats-charts-empty" class="stats-card stats-empty-banner">
+                <div class="stats-empty-banner-icon">
+                  <svg class="icon" aria-hidden="true"><use href="#i-chart-line"></use></svg>
+                </div>
+                <div class="stats-empty-banner-text">
+                  <strong data-i18n="stats.empty">No history yet. Data is recorded automatically while the server is running.</strong>
+                  <span class="muted" data-i18n="stats.hint">Historical trends while the dedicated server is running. Live CPU/RAM/disk stay on the Server tab.</span>
+                </div>
+              </section>
+
+              <section class="stats-card stats-chart-card">
+                <header class="stats-card-head">
+                  <div class="dash-tile-head">
+                    <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg></span>
+                    <h3 id="stats-players-title" class="stats-card-title" data-i18n="stats.playersChart">Players over time</h3>
+                  </div>
+                </header>
+                <div class="stats-chart-wrap">
+                  <canvas id="stats-players-chart" class="stats-chart" width="900" height="200" role="img" aria-labelledby="stats-players-title" tabindex="0"></canvas>
+                  <div id="stats-players-empty" class="stats-empty hidden" data-i18n="stats.empty">No history yet. Data is recorded automatically while the server is running.</div>
+                </div>
+              </section>
+
+              <section class="stats-card stats-chart-card">
+                <header class="stats-card-head">
+                  <div class="dash-tile-head">
+                    <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg></span>
+                    <h3 id="stats-hw-title" class="stats-card-title" data-i18n="stats.hwChart">CPU &amp; RAM over time</h3>
+                  </div>
+                  <div class="stats-legend">
+                    <span class="stats-legend-item"><i class="stats-line-key stats-key-cpu"></i><span data-i18n="stats.cpu">CPU %</span></span>
+                    <span class="stats-legend-item"><i class="stats-line-key stats-key-ram"></i><span data-i18n="stats.ram">RAM %</span></span>
+                  </div>
+                </header>
+                <div class="stats-chart-wrap">
+                  <canvas id="stats-hw-chart" class="stats-chart" width="900" height="200" role="img" aria-labelledby="stats-hw-title" tabindex="0"></canvas>
+                  <div id="stats-hw-empty" class="stats-empty hidden" data-i18n="stats.empty">No history yet. Data is recorded automatically while the server is running.</div>
+                </div>
+              </section>
             </div>
-            <div class="button-row">
-              <button class="btn" type="button" id="stats-save-settings" data-i18n="stats.save">💾 Save collection settings</button>
-              <button class="btn secondary" type="button" id="stats-refresh" data-i18n="stats.refresh">🔄 Refresh</button>
-            </div>
+
+            <section class="stats-card stats-restarts">
+              <header class="stats-card-head">
+                <div class="dash-tile-head">
+                  <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-list-restart"></use></svg></span>
+                  <h3 class="stats-card-title" data-i18n="stats.restartsTitle">Restart history</h3>
+                </div>
+              </header>
+              <ul id="stats-restart-body" class="stats-restart-list">
+                <li class="stats-restart-empty" data-i18n="stats.noRestarts">No restarts recorded in this range.</li>
+              </ul>
+            </section>
+
+            <section class="stats-card stats-collection-bar">
+              <div class="stats-collection-info">
+                <div class="dash-tile-head">
+                  <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-database"></use></svg></span>
+                  <h3 class="stats-card-title" data-i18n="stats.collectionTitle">Data collection</h3>
+                </div>
+                <p class="stats-collection-hint" data-i18n="stats.collectionHint">Samples are taken only while the server is online. Older rows are pruned automatically.</p>
+              </div>
+              <div class="stats-collection-controls">
+                <label class="stats-inline-field">
+                  <span data-i18n="stats.interval">Sample interval</span>
+                  <select id="stats-interval" class="select-sm">
+                    <option value="1">1 min</option>
+                    <option value="2" selected>2 min</option>
+                    <option value="3">3 min</option>
+                    <option value="4">4 min</option>
+                    <option value="5">5 min</option>
+                  </select>
+                </label>
+                <label class="stats-inline-field">
+                  <span data-i18n="stats.retention">Keep history</span>
+                  <select id="stats-retention" class="select-sm">
+                    <option value="7" data-i18n="stats.days7">7 days</option>
+                    <option value="14" data-i18n="stats.days14">14 days</option>
+                    <option value="30" selected data-i18n="stats.days30">30 days</option>
+                    <option value="90" data-i18n="stats.days90">90 days</option>
+                  </select>
+                </label>
+                <button class="btn secondary stats-save-btn" type="button" id="stats-save-settings">
+                  <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+                  <span data-i18n="stats.save">Save collection settings</span>
+                </button>
+              </div>
+            </section>
           </div>
         </div>
 
         <div id="tab-restarts" class="tab-content hidden">
-          <div class="card">
-            <h3 data-i18n="restarts.title">Automatic Restarts</h3>
-            <p class="muted" data-i18n="restarts.hint">
-              Select the hours (on the hour) when the server should restart automatically.
-            </p>
-            <div class="hours-grid" id="hours-grid">
-              <div class="hour-tile" data-hour="0">00:00</div>
-              <div class="hour-tile" data-hour="1">01:00</div>
-              <div class="hour-tile" data-hour="2">02:00</div>
-              <div class="hour-tile" data-hour="3">03:00</div>
-              <div class="hour-tile" data-hour="4">04:00</div>
-              <div class="hour-tile" data-hour="5">05:00</div>
-              <div class="hour-tile" data-hour="6">06:00</div>
-              <div class="hour-tile" data-hour="7">07:00</div>
-              <div class="hour-tile" data-hour="8">08:00</div>
-              <div class="hour-tile" data-hour="9">09:00</div>
-              <div class="hour-tile" data-hour="10">10:00</div>
-              <div class="hour-tile" data-hour="11">11:00</div>
-              <div class="hour-tile" data-hour="12">12:00</div>
-              <div class="hour-tile" data-hour="13">13:00</div>
-              <div class="hour-tile" data-hour="14">14:00</div>
-              <div class="hour-tile" data-hour="15">15:00</div>
-              <div class="hour-tile" data-hour="16">16:00</div>
-              <div class="hour-tile" data-hour="17">17:00</div>
-              <div class="hour-tile" data-hour="18">18:00</div>
-              <div class="hour-tile" data-hour="19">19:00</div>
-              <div class="hour-tile" data-hour="20">20:00</div>
-              <div class="hour-tile" data-hour="21">21:00</div>
-              <div class="hour-tile" data-hour="22">22:00</div>
-              <div class="hour-tile" data-hour="23">23:00</div>
-            </div>
-            <div class="button-row">
-              <button class="btn secondary" type="button" id="hours-select-all" data-i18n="restarts.selectAll">Select all</button>
-              <button class="btn secondary" type="button" id="hours-select-none" data-i18n="restarts.selectNone">None</button>
-              <button class="btn" type="button" id="hours-save" data-i18n="restarts.save">💾 Save</button>
-              <button class="btn success" type="button" id="scheduler-toggle-btn" data-i18n="restarts.startScheduler">▶️ Start scheduler</button>
-            </div>
-          </div>
-          <div class="card">
-            <h3 data-i18n="restarts.warningsTitle">Restart Warnings</h3>
-            <div class="restart-warning-options">
-              <label class="restart-warning-option">
-                <span class="checkbox-row">
-                  <input id="announce-10-min" type="checkbox" />
-                  <span data-i18n="restarts.announce10">Announce 10 minutes before restart</span>
-                </span>
-                <span class="muted restart-warning-preview" data-i18n="restarts.announce10Preview">
-                  “Server is restarting in 10 Minutes, please find a safe place!”
-                </span>
-              </label>
-              <label class="restart-warning-option">
-                <span class="checkbox-row">
-                  <input id="announce-5-min" type="checkbox" />
-                  <span data-i18n="restarts.announce5">Announce 5 minutes before restart</span>
-                </span>
-                <span class="muted restart-warning-preview" data-i18n="restarts.announce5Preview">
-                  “Server is restarting in 5 Minutes, better stop fighting!”
-                </span>
-              </label>
-            </div>
-          </div>
-          <div class="card mod-restart-card">
-            <h3 data-i18n="modRestart.title">Mod Update Auto-Restart</h3>
-            <p class="muted mod-restart-hint" data-i18n="modRestart.hint">
-              Automatically restart the dedicated server when a Steam Workshop mod update is detected.
-            </p>
-            <div class="mod-restart-checks">
-              <label class="form-field checkbox-row">
-                <input id="mod-restart-enabled" type="checkbox" />
-                <span data-i18n="modRestart.enabled">Automatically restart server when a mod update is detected</span>
-              </label>
-              <label class="form-field checkbox-row">
-                <input id="mod-restart-wait-empty" type="checkbox" />
-                <span data-i18n="modRestart.waitEmpty">Wait until server is empty before restarting</span>
-              </label>
-            </div>
-            <label class="form-field form-field-full">
-              <span data-i18n="modRestart.warningMessage">Warning message</span>
-              <textarea id="mod-restart-warning" rows="3"></textarea>
-              <span class="muted" data-i18n="modRestart.warningPlaceholderHint">Use {minutes} for the countdown value.</span>
-            </label>
-            <label class="form-field">
-              <span data-i18n="modRestart.warnMinutes">Warn players X minutes before restart</span>
-              <input id="mod-restart-warn-minutes" type="number" min="0" max="240" value="5" />
-            </label>
-            <label class="form-field" id="mod-restart-max-wait-wrap">
-              <span data-i18n="modRestart.maxWait">Maximum wait time in minutes before restarting anyway</span>
-              <input id="mod-restart-max-wait" type="number" min="1" max="1440" value="60" />
-            </label>
-            <div id="mod-restart-status" class="muted mod-restart-status" data-i18n="modRestart.statusIdle">Idle — no mod-update restart pending.</div>
-            <div id="mod-restart-check-result" class="muted mod-restart-check-result"></div>
-            <div class="button-row mod-restart-actions">
-              <button class="btn" type="button" id="mod-restart-save" data-i18n="modRestart.save">💾 Save</button>
-              <button class="btn secondary" type="button" id="mod-restart-check" data-i18n="modRestart.checkNow">Check for Mod Updates Now</button>
-              <button class="btn danger" type="button" id="mod-restart-now" data-i18n="modRestart.restartNow">Restart Now</button>
-              <button class="btn secondary" type="button" id="mod-restart-schedule" data-i18n="modRestart.schedule">Schedule Restart In…</button>
-              <button class="btn secondary" type="button" id="mod-restart-cancel" data-i18n="modRestart.cancel">Cancel Pending Mod Update</button>
-            </div>
-          </div>
-          <div class="card">
-            <h3 data-i18n="restarts.logTitle">Activity Log</h3>
-            <div id="restart-log"></div>
+          <div class="restarts-board">
+            <section class="restarts-hero">
+              <div class="restarts-hero-top">
+                <div class="restarts-hero-title">
+                  <div class="dash-tile-head">
+                    <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg></span>
+                    <h3 class="restarts-card-title" data-i18n="restarts.title">Automatic Restarts</h3>
+                  </div>
+                  <p class="restarts-hint" data-i18n="restarts.hint">
+                    Select the hours (on the hour) when the server should restart automatically.
+                  </p>
+                </div>
+                <button class="btn success restarts-scheduler-btn" type="button" id="scheduler-toggle-btn">
+                  <svg class="icon" aria-hidden="true"><use id="scheduler-toggle-icon" href="#i-play"></use></svg>
+                  <span id="scheduler-toggle-label" data-i18n="restarts.startScheduler">Start scheduler</span>
+                </button>
+              </div>
+
+              <div class="hours-grid" id="hours-grid">
+                <div class="hour-tile" data-hour="0">00:00</div>
+                <div class="hour-tile" data-hour="1">01:00</div>
+                <div class="hour-tile" data-hour="2">02:00</div>
+                <div class="hour-tile" data-hour="3">03:00</div>
+                <div class="hour-tile" data-hour="4">04:00</div>
+                <div class="hour-tile" data-hour="5">05:00</div>
+                <div class="hour-tile" data-hour="6">06:00</div>
+                <div class="hour-tile" data-hour="7">07:00</div>
+                <div class="hour-tile" data-hour="8">08:00</div>
+                <div class="hour-tile" data-hour="9">09:00</div>
+                <div class="hour-tile" data-hour="10">10:00</div>
+                <div class="hour-tile" data-hour="11">11:00</div>
+                <div class="hour-tile" data-hour="12">12:00</div>
+                <div class="hour-tile" data-hour="13">13:00</div>
+                <div class="hour-tile" data-hour="14">14:00</div>
+                <div class="hour-tile" data-hour="15">15:00</div>
+                <div class="hour-tile" data-hour="16">16:00</div>
+                <div class="hour-tile" data-hour="17">17:00</div>
+                <div class="hour-tile" data-hour="18">18:00</div>
+                <div class="hour-tile" data-hour="19">19:00</div>
+                <div class="hour-tile" data-hour="20">20:00</div>
+                <div class="hour-tile" data-hour="21">21:00</div>
+                <div class="hour-tile" data-hour="22">22:00</div>
+                <div class="hour-tile" data-hour="23">23:00</div>
+              </div>
+
+              <div class="restarts-schedule-bar">
+                <div class="restarts-quick-pick">
+                  <button class="btn secondary btn-sm" type="button" id="hours-select-all" data-i18n="restarts.selectAll">Select all</button>
+                  <button class="btn secondary btn-sm" type="button" id="hours-select-none" data-i18n="restarts.selectNone">None</button>
+                </div>
+                <button class="btn" type="button" id="hours-save">
+                  <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+                  <span data-i18n="restarts.save">Save</span>
+                </button>
+              </div>
+
+              <div class="restarts-warnings-strip">
+                <div class="restarts-warnings-title" data-i18n="restarts.warningsTitle">Restart Warnings</div>
+                <div class="restart-warning-options">
+                  <label class="restart-warning-option">
+                    <span class="checkbox-row">
+                      <input id="announce-10-min" type="checkbox" />
+                      <span data-i18n="restarts.announce10">Announce 10 minutes before restart</span>
+                    </span>
+                    <span class="muted restart-warning-preview" data-i18n="restarts.announce10Preview">
+                      “Server is restarting in 10 Minutes, please find a safe place!”
+                    </span>
+                  </label>
+                  <label class="restart-warning-option">
+                    <span class="checkbox-row">
+                      <input id="announce-5-min" type="checkbox" />
+                      <span data-i18n="restarts.announce5">Announce 5 minutes before restart</span>
+                    </span>
+                    <span class="muted restart-warning-preview" data-i18n="restarts.announce5Preview">
+                      “Server is restarting in 5 Minutes, better stop fighting!”
+                    </span>
+                  </label>
+                </div>
+              </div>
+            </section>
+
+            <section class="restarts-card mod-restart-card">
+              <div class="restarts-card-head">
+                <div>
+                  <div class="dash-tile-head">
+                    <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg></span>
+                    <h3 class="restarts-card-title" data-i18n="modRestart.title">Mod Update Auto-Restart</h3>
+                  </div>
+                  <p class="restarts-hint" data-i18n="modRestart.hint">
+                    Automatically restart the dedicated server when a Steam Workshop mod update is detected.
+                  </p>
+                </div>
+                <div class="mod-restart-status-wrap">
+                  <span id="mod-restart-status" class="mod-restart-status" data-i18n="modRestart.statusIdle">Idle — no mod-update restart pending.</span>
+                  <span id="mod-restart-check-result" class="muted mod-restart-check-result"></span>
+                </div>
+              </div>
+
+              <div class="mod-restart-checks">
+                <label class="mod-check-tile checkbox-row">
+                  <input id="mod-restart-enabled" type="checkbox" />
+                  <span data-i18n="modRestart.enabled">Automatically restart server when a mod update is detected</span>
+                </label>
+                <label class="mod-check-tile checkbox-row">
+                  <input id="mod-restart-wait-empty" type="checkbox" />
+                  <span data-i18n="modRestart.waitEmpty">Wait until server is empty before restarting</span>
+                </label>
+              </div>
+
+              <div class="mod-restart-body">
+                <label class="form-field mod-restart-msg-field">
+                  <span data-i18n="modRestart.warningMessage">Warning message</span>
+                  <textarea id="mod-restart-warning" rows="3"></textarea>
+                  <span class="muted mod-restart-placeholder" data-i18n="modRestart.warningPlaceholderHint">Use {minutes} for the countdown value.</span>
+                </label>
+                <div class="mod-restart-numbers">
+                  <label class="form-field">
+                    <span data-i18n="modRestart.warnMinutes">Warn players X minutes before restart</span>
+                    <input id="mod-restart-warn-minutes" type="number" min="0" max="240" value="5" />
+                  </label>
+                  <label class="form-field" id="mod-restart-max-wait-wrap">
+                    <span data-i18n="modRestart.maxWait">Maximum wait time in minutes before restarting anyway</span>
+                    <input id="mod-restart-max-wait" type="number" min="1" max="1440" value="60" />
+                  </label>
+                </div>
+              </div>
+
+              <div class="mod-restart-actions">
+                <div class="mod-restart-actions-main">
+                  <button class="btn" type="button" id="mod-restart-save">
+                    <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+                    <span data-i18n="modRestart.save">Save</span>
+                  </button>
+                  <button class="btn secondary" type="button" id="mod-restart-check" data-i18n="modRestart.checkNow">Check for Mod Updates Now</button>
+                  <button class="btn secondary" type="button" id="mod-restart-schedule" data-i18n="modRestart.schedule">Schedule Restart In…</button>
+                  <button class="btn secondary" type="button" id="mod-restart-cancel" data-i18n="modRestart.cancel">Cancel Pending Mod Update</button>
+                </div>
+                <button class="btn danger dash-soft" type="button" id="mod-restart-now" data-i18n="modRestart.restartNow">Restart Now</button>
+              </div>
+            </section>
+
+            <section class="restarts-card restarts-log-card">
+              <div class="restarts-log-head">
+                <div class="dash-tile-head">
+                  <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg></span>
+                  <h3 class="restarts-card-title" data-i18n="restarts.logTitle">Activity Log</h3>
+                </div>
+              </div>
+              <div id="restart-log"></div>
+            </section>
           </div>
         </div>
 
         <div id="tab-config" class="tab-content hidden">
-          <div class="info-banner">
-            <span data-i18n="config.bannerPath">📁 Zomboid data folder:</span>
-            <span id="config-server-path-info">Not configured</span>
-            —
-            <a href="#" onclick="event.preventDefault(); switchTab('settings')" style="color:var(--accent)" data-i18n="config.changeSettings">Change settings</a>
-          </div>
+          <div class="config-board">
+            <section class="config-hero">
+              <div class="config-hero-top">
+                <label class="config-mode-field">
+                  <span data-i18n="config.editorSelect">Edit configuration</span>
+                  <select id="config-editor-mode" class="select-sm">
+                    <option value="ini" data-i18n="config.modeIni">Server settings (.ini)</option>
+                    <option value="sandbox" data-i18n="config.modeSandbox">SandboxVars.lua</option>
+                  </select>
+                </label>
 
-          <div class="card">
-            <label class="form-field">
-              <span data-i18n="config.editorSelect">Edit configuration</span>
-              <select id="config-editor-mode">
-                <option value="ini" data-i18n="config.modeIni">Server settings (.ini)</option>
-                <option value="sandbox" data-i18n="config.modeSandbox">SandboxVars.lua</option>
-              </select>
-            </label>
-          </div>
-
-          <div class="card" id="config-profiles-card">
-            <div class="button-row" style="justify-content: space-between; align-items: center;">
-              <div>
-                <h3 style="margin:0" data-i18n="profiles.title">📂 Config Profiles</h3>
-                <p class="muted" style="margin:4px 0 0" data-i18n="profiles.hint">Save named snapshots of your current server.ini + SandboxVars.lua and switch between them.</p>
+                <div class="config-data-pill">
+                  <span class="icon-label config-data-label">
+                    <svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg>
+                    <span data-i18n="config.bannerPath">Zomboid data folder:</span>
+                  </span>
+                  <span id="config-server-path-info" class="config-data-value">Not configured</span>
+                  <a href="#" onclick="event.preventDefault(); switchTab('settings')" class="config-settings-link" data-i18n="config.changeSettings">Change settings</a>
+                </div>
               </div>
-              <div class="button-row" style="margin:0">
-                <button class="btn" type="button" id="profile-save-btn" data-i18n="profiles.saveCurrent">💾 Save Current as Profile</button>
-                <button class="btn secondary" type="button" id="profile-refresh-btn" data-i18n="profiles.refresh">🔄 Refresh</button>
-              </div>
-            </div>
-            <div id="config-profiles-list" class="config-profiles-list" style="margin-top:14px"></div>
-          </div>
+            </section>
 
-          <div id="config-ini-section">
-            <div class="card">
-              <h3 data-i18n="config.title">Server Configuration</h3>
-              <label class="form-field">
-                <span data-i18n="config.iniLabel">📄 Server configuration (.ini)</span>
-                <div class="path-row">
-                  <input id="ini-file-path" type="text" readonly data-i18n-placeholder="config.iniPlaceholder" placeholder="e.g. ...\Zomboid\Server\servertest.ini" autocomplete="off" />
+            <section class="config-card" id="config-profiles-card">
+              <div class="config-card-head">
+                <div class="config-card-title-wrap">
+                  <div class="dash-tile-head">
+                    <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg></span>
+                    <h3 class="config-card-title" data-i18n="profiles.title">Config Profiles</h3>
+                  </div>
+                  <p class="config-card-hint" data-i18n="profiles.hint">Save named snapshots of your current server.ini + SandboxVars.lua and switch between them.</p>
+                </div>
+                <div class="config-card-actions">
+                  <button class="btn btn-sm" type="button" id="profile-save-btn">
+                    <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+                    <span data-i18n="profiles.saveCurrent">Save Current as Profile</span>
+                  </button>
+                  <button class="btn secondary btn-sm" type="button" id="profile-refresh-btn">
+                    <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+                    <span data-i18n="profiles.refresh">Refresh</span>
+                  </button>
+                </div>
+              </div>
+              <div id="config-profiles-list" class="config-profiles-list"></div>
+            </section>
+
+            <div id="config-ini-section" class="config-mode-section">
+              <section class="config-card config-source-card">
+                <div class="config-card-head">
+                  <div class="dash-tile-head">
+                    <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-file-text"></use></svg></span>
+                    <h3 class="config-card-title" data-i18n="config.title">Server Configuration</h3>
+                  </div>
+                </div>
+                <div class="config-source-row">
+                  <label class="config-source-field">
+                    <span class="sr-only" data-i18n="config.iniLabel">Server configuration (.ini)</span>
+                    <input id="ini-file-path" type="text" readonly data-i18n-placeholder="config.iniPlaceholder" placeholder="e.g. ...\Zomboid\Server\servertest.ini" autocomplete="off" />
+                  </label>
                   <button class="btn secondary" type="button" onclick="sendToCSharp('browse_ini_file')" data-i18n="config.browse">Browse</button>
+                  <button class="btn" type="button" id="load-ini-btn" onclick="requestIniLoad(document.getElementById('ini-file-path').value)">
+                    <svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg>
+                    <span data-i18n="config.load">Load configuration</span>
+                  </button>
                 </div>
-              </label>
-              <div class="button-row">
-                <button class="btn" type="button" id="load-ini-btn" onclick="sendToCSharp('load_ini_file', { path: document.getElementById('ini-file-path').value })" data-i18n="config.load">📂 Load configuration</button>
-              </div>
+              </section>
+
+              <section id="config-editor-card" class="config-card config-editor-card" style="display:none">
+                <div class="config-editor-toolbar">
+                  <div class="config-editor-meta">
+                    <span id="config-file-label" class="config-file-pill"></span>
+                  </div>
+                  <div class="config-editor-actions">
+                    <button class="btn secondary btn-sm" type="button" id="config-show-all" data-i18n="config.showAll">Show all</button>
+                    <button class="btn secondary btn-sm" type="button" id="config-hide-all" data-i18n="config.hideAll">Hide all</button>
+                    <button class="btn secondary btn-sm" type="button" id="reload-ini-btn">
+                      <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+                      <span data-i18n="config.reload">Reload</span>
+                    </button>
+                    <button class="btn btn-sm" type="button" id="save-ini-btn">
+                      <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+                      <span data-i18n="config.save">Save configuration</span>
+                    </button>
+                  </div>
+                </div>
+                <input id="config-search" class="search-icon-input config-search-input" type="text" data-i18n-placeholder="config.searchPlaceholder" placeholder="Search setting..." autocomplete="off" />
+                <div id="config-categories-container"></div>
+              </section>
             </div>
 
-            <div id="config-editor-card" class="card" style="display:none">
-              <div class="button-row" style="justify-content: space-between; align-items: center;">
-                <span id="config-file-label"></span>
-                <div class="button-row" style="margin: 0;">
-                  <button class="btn secondary" type="button" id="config-show-all" data-i18n="config.showAll">Show all</button>
-                  <button class="btn secondary" type="button" id="config-hide-all" data-i18n="config.hideAll">Hide all</button>
-                  <button class="btn" type="button" id="save-ini-btn" data-i18n="config.save">💾 Save configuration</button>
-                  <button class="btn secondary" type="button" id="reload-ini-btn" data-i18n="config.reload">🔄 Reload</button>
+            <div id="config-sandbox-section" class="config-mode-section hidden">
+              <section class="config-card config-source-card">
+                <div class="config-card-head">
+                  <div class="config-card-title-wrap">
+                    <div class="dash-tile-head">
+                      <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-flask-conical"></use></svg></span>
+                      <h3 class="config-card-title" data-i18n="sandbox.title">Sandbox Editor</h3>
+                    </div>
+                    <p class="config-card-hint" data-i18n="sandbox.hint">Loads the SandboxVars.lua matching your current server.ini.</p>
+                  </div>
+                  <div class="config-card-actions">
+                    <button class="btn btn-sm" type="button" id="load-sandbox-btn" onclick="requestSandboxLoad()">
+                      <svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg>
+                      <span data-i18n="sandbox.load">Load SandboxVars</span>
+                    </button>
+                    <button class="btn secondary btn-sm" type="button" onclick="sendToCSharp('browse_sandbox_file')" data-i18n="sandbox.browse">Browse…</button>
+                  </div>
                 </div>
-              </div>
-              <input id="config-search" type="text" data-i18n-placeholder="config.searchPlaceholder" placeholder="🔍 Search setting..." autocomplete="off" style="width: 100%; box-sizing: border-box; margin-bottom: 16px;" />
-              <div id="config-categories-container"></div>
-            </div>
-          </div>
+                <div id="sandbox-file-label" class="config-sandbox-path"></div>
+              </section>
 
-          <div id="config-sandbox-section" class="hidden">
-            <div class="card">
-              <h3 data-i18n="sandbox.title">🧪 Sandbox Editor</h3>
-              <p class="muted" data-i18n="sandbox.hint">Loads the SandboxVars.lua matching your current server.ini.</p>
-              <div class="muted" id="sandbox-file-label"></div>
-              <div class="button-row">
-                <button class="btn" type="button" onclick="sendToCSharp('load_sandbox')" data-i18n="sandbox.load">📂 Load SandboxVars</button>
-                <button class="btn secondary" type="button" onclick="sendToCSharp('browse_sandbox_file')" data-i18n="sandbox.browse">Browse…</button>
-                <button class="btn" type="button" id="save-sandbox-btn" data-i18n="sandbox.save">💾 Save</button>
-                <button class="btn secondary" type="button" id="reload-sandbox-btn" data-i18n="sandbox.reload">🔄 Reload</button>
-              </div>
-            </div>
-            <div class="card" id="sandbox-editor-card">
-              <div class="button-row" style="margin-bottom:12px">
-                <button class="btn secondary" type="button" id="sandbox-show-all" data-i18n="config.showAll">Show all</button>
-                <button class="btn secondary" type="button" id="sandbox-hide-all" data-i18n="config.hideAll">Hide all</button>
-              </div>
-              <input id="sandbox-search" type="text" data-i18n-placeholder="sandbox.searchPlaceholder" placeholder="🔍 Search sandbox setting..." autocomplete="off" style="width: 100%; box-sizing: border-box; margin-bottom: 16px;" />
-              <div id="sandbox-categories-container"></div>
+              <section class="config-card config-editor-card" id="sandbox-editor-card">
+                <div class="config-editor-toolbar">
+                  <div class="config-editor-meta">
+                    <button class="btn secondary btn-sm" type="button" id="sandbox-show-all" data-i18n="config.showAll">Show all</button>
+                    <button class="btn secondary btn-sm" type="button" id="sandbox-hide-all" data-i18n="config.hideAll">Hide all</button>
+                  </div>
+                  <div class="config-editor-actions">
+                    <button class="btn secondary btn-sm" type="button" id="reload-sandbox-btn">
+                      <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+                      <span data-i18n="sandbox.reload">Reload</span>
+                    </button>
+                    <button class="btn btn-sm" type="button" id="save-sandbox-btn">
+                      <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+                      <span data-i18n="sandbox.save">Save</span>
+                    </button>
+                  </div>
+                </div>
+                <input id="sandbox-search" class="search-icon-input config-search-input" type="text" data-i18n-placeholder="sandbox.searchPlaceholder" placeholder="Search sandbox setting..." autocomplete="off" />
+                <div id="sandbox-categories-container"></div>
+              </section>
             </div>
           </div>
         </div>
 
         <div id="tab-rcon" class="tab-content hidden">
-          <div class="info-banner">
-            <span data-i18n="rcon.banner">🔌 Connection:</span>
-            <span id="rcon-connection-info">Not configured</span>
-            —
-            <a href="#" onclick="event.preventDefault(); switchTab('settings')" style="color:var(--accent)" data-i18n="config.changeSettings">Change settings</a>
-          </div>
-          <div class="card">
-            <h3 data-i18n="rcon.title">RCON Console</h3>
-            <div class="rcon-send-row">
-              <input id="rcon-command-input" type="text" data-i18n-placeholder="rcon.placeholder" placeholder="Enter command, e.g. players" autocomplete="off" />
-              <button class="btn" type="button" id="rcon-send-btn" data-i18n="rcon.send">Send</button>
-            </div>
-            <div id="rcon-console-output"></div>
-          </div>
-          <div class="card">
-            <h3 data-i18n="rcon.quickTitle">Quick Commands</h3>
-            <div class="quick-commands">
-              <button class="btn secondary" type="button" id="rcon-quick-players" data-i18n="rcon.players">👥 List players</button>
-              <button class="btn secondary" type="button" id="rcon-quick-save" data-i18n="rcon.saveWorld">💾 Save world</button>
-              <button class="btn secondary" type="button" id="rcon-quick-msg" data-i18n="rcon.message">📢 Server message</button>
-              <button class="btn secondary" type="button" id="rcon-quick-quit" data-i18n="rcon.quit">🛑 Stop server</button>
-            </div>
+          <div class="rcon-board">
+            <section class="rcon-hero">
+              <div class="rcon-hero-top">
+                <div class="dash-tile-head">
+                  <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-radio"></use></svg></span>
+                  <h3 class="rcon-card-title" data-i18n="rcon.title">RCON Console</h3>
+                </div>
+                <div class="config-data-pill">
+                  <span class="icon-label config-data-label">
+                    <svg class="icon" aria-hidden="true"><use href="#i-plug"></use></svg>
+                    <span data-i18n="rcon.banner">Connection:</span>
+                  </span>
+                  <span id="rcon-connection-info" class="config-data-value">Not configured</span>
+                  <a href="#" onclick="event.preventDefault(); switchTab('settings')" class="config-settings-link" data-i18n="config.changeSettings">Change settings</a>
+                </div>
+              </div>
+
+              <div class="rcon-send-row">
+                <input id="rcon-command-input" type="text" data-i18n-placeholder="rcon.placeholder" placeholder="Enter command, e.g. players" autocomplete="off" />
+                <button class="btn" type="button" id="rcon-send-btn" data-i18n="rcon.send">Send</button>
+              </div>
+
+              <div class="rcon-quick-strip">
+                <span class="rcon-quick-label" data-i18n="rcon.quickTitle">Quick Commands</span>
+                <div class="quick-commands">
+                  <button class="btn secondary btn-sm" type="button" id="rcon-quick-players">
+                    <svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>
+                    <span data-i18n="rcon.players">List players</span>
+                  </button>
+                  <button class="btn secondary btn-sm" type="button" id="rcon-quick-save">
+                    <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+                    <span data-i18n="rcon.saveWorld">Save world</span>
+                  </button>
+                  <button class="btn secondary btn-sm" type="button" id="rcon-quick-msg">
+                    <svg class="icon" aria-hidden="true"><use href="#i-megaphone"></use></svg>
+                    <span data-i18n="rcon.message">Server message</span>
+                  </button>
+                  <button class="btn danger dash-soft btn-sm" type="button" id="rcon-quick-quit">
+                    <svg class="icon" aria-hidden="true"><use href="#i-square"></use></svg>
+                    <span data-i18n="rcon.quit">Stop server</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section class="rcon-console-card">
+              <div class="dash-console-head">
+                <div class="dash-tile-head">
+                  <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg></span>
+                  <span class="dash-tile-label" data-i18n="server.liveLog">Live console</span>
+                </div>
+              </div>
+              <div id="rcon-console-output"></div>
+            </section>
           </div>
         </div>
 
         <div id="tab-tools" class="tab-content hidden">
           <div class="tools-grid" id="tools-grid">
-            <div class="card tool-card tool-card-reserved hidden" aria-hidden="true" data-tool="live-map" onclick="alert(t('tools.comingSoon'))">
-              <h3>🗺️ <span data-i18n="tools.liveMap">Live Map</span></h3>
+            <div class="tool-card tool-card-reserved hidden" aria-hidden="true" data-tool="live-map" onclick="alert(t('tools.comingSoon'))">
+              <div class="tool-card-top">
+                <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-map"></use></svg></span>
+                <span class="tool-card-arrow" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+              </div>
+              <h3 data-i18n="tools.liveMap">Live Map</h3>
               <p data-i18n="tools.liveMapDesc">Opens the server live map in your browser</p>
             </div>
-            <div class="card tool-card tool-card-reserved hidden" aria-hidden="true" data-tool="items" onclick="alert(t('tools.comingSoon'))">
-              <h3>📦 <span data-i18n="tools.items">Item List</span></h3>
+            <div class="tool-card tool-card-reserved hidden" aria-hidden="true" data-tool="items" onclick="alert(t('tools.comingSoon'))">
+              <div class="tool-card-top">
+                <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg></span>
+                <span class="tool-card-arrow" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+              </div>
+              <h3 data-i18n="tools.items">Item List</h3>
               <p data-i18n="tools.itemsDesc">Searchable list of all spawnable items</p>
             </div>
-            <div class="card tool-card tool-card-reserved hidden" aria-hidden="true" data-tool="vehicles" onclick="alert(t('tools.comingSoon'))">
-              <h3>🚗 <span data-i18n="tools.vehicles">Vehicle List</span></h3>
+            <div class="tool-card tool-card-reserved hidden" aria-hidden="true" data-tool="vehicles" onclick="alert(t('tools.comingSoon'))">
+              <div class="tool-card-top">
+                <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-car"></use></svg></span>
+                <span class="tool-card-arrow" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+              </div>
+              <h3 data-i18n="tools.vehicles">Vehicle List</h3>
               <p data-i18n="tools.vehiclesDesc">Overview of all vehicles and spawn rates</p>
             </div>
-            <div class="card tool-card" id="tool-mod-list" onclick="openModListTool()">
-              <h3>🧩 <span data-i18n="tools.modList">Mod Manager</span></h3>
-              <p data-i18n="tools.modListDesc">Workshop & Mod IDs from server.ini with Steam links</p>
+            <div class="tool-card" id="tool-mod-list" onclick="openModListTool()">
+              <div class="tool-card-top">
+                <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-puzzle"></use></svg></span>
+                <span class="tool-card-arrow" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+              </div>
+              <h3 data-i18n="tools.modList">Mod Manager</h3>
+              <p data-i18n="tools.modListDesc">Workshop &amp; Mod IDs from server.ini with Steam links</p>
             </div>
-            <div class="card tool-card" onclick="openBackupTool()">
-              <h3>💾 <span data-i18n="tools.backup">Backup Manager</span></h3>
+            <div class="tool-card" onclick="openBackupTool()">
+              <div class="tool-card-top">
+                <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-archive"></use></svg></span>
+                <span class="tool-card-arrow" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+              </div>
+              <h3 data-i18n="tools.backup">Backup Manager</h3>
               <p data-i18n="tools.backupDesc">Date-sorted backups of important server files</p>
             </div>
-            <div class="card tool-card" onclick="openBroadcastTool()">
-              <h3>📢 <span data-i18n="tools.broadcaster">Server Broadcaster</span></h3>
+            <div class="tool-card" onclick="openBroadcastTool()">
+              <div class="tool-card-top">
+                <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-megaphone"></use></svg></span>
+                <span class="tool-card-arrow" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+              </div>
+              <h3 data-i18n="tools.broadcaster">Server Broadcaster</h3>
               <p data-i18n="tools.broadcasterDesc">Schedule up to 5 automatic chat messages via RCON</p>
             </div>
-            <div class="card tool-card" onclick="openPlayersTool()">
-              <h3>👥 <span data-i18n="tools.players">Player Management</span></h3>
+            <div class="tool-card" onclick="openPlayersTool()">
+              <div class="tool-card-top">
+                <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg></span>
+                <span class="tool-card-arrow" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+              </div>
+              <h3 data-i18n="tools.players">Player Management</h3>
               <p data-i18n="tools.playersDesc">Kick, ban, whitelist, admin rights</p>
             </div>
-            <div class="card tool-card" id="tool-server-update" onclick="requestServerUpdate()">
-              <h3>🔄 <span data-i18n="tools.steamcmd">SteamCMD Update</span></h3>
+            <div class="tool-card" id="tool-server-update" onclick="requestServerUpdate()">
+              <div class="tool-card-top">
+                <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg></span>
+                <span class="tool-card-arrow" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+              </div>
+              <h3 data-i18n="tools.steamcmd">SteamCMD Update</h3>
               <p data-i18n="tools.steamcmdDesc">Update the dedicated server via SteamCMD</p>
             </div>
-            <div class="card tool-card" onclick="openDiscordTool()">
-              <h3>📣 <span data-i18n="tools.discordEvents">Discord Events</span></h3>
-              <p data-i18n="tools.discordEventsDesc">Notify Discord on restarts and player joins</p>
+            <div class="tool-card" onclick="openDiscordTool()">
+              <div class="tool-card-top">
+                <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg></span>
+                <span class="tool-card-arrow" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+              </div>
+              <h3 data-i18n="tools.discordEvents">Discord Events</h3>
+              <p data-i18n="tools.discordEventsDesc">Notify Discord about restarts and mod updates</p>
             </div>
-            <div class="card tool-card" onclick="openAdminCommandsTool()">
-              <h3>📘 <span data-i18n="tools.adminCommands">Admin Command Reference</span></h3>
+            <div class="tool-card" onclick="openAdminCommandsTool()">
+              <div class="tool-card-top">
+                <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-book-open"></use></svg></span>
+                <span class="tool-card-arrow" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+              </div>
+              <h3 data-i18n="tools.adminCommands">Admin Command Reference</h3>
               <p data-i18n="tools.adminCommandsDesc">Build 42 admin commands with English/German search</p>
             </div>
-            <div class="card tool-card" onclick="openLogViewerTool()">
-              <h3>📜 <span data-i18n="tools.logViewer">Log Analyzer</span></h3>
+            <div class="tool-card" onclick="openLogViewerTool()">
+              <div class="tool-card-top">
+                <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-scroll-text"></use></svg></span>
+                <span class="tool-card-arrow" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+              </div>
+              <h3 data-i18n="tools.logViewer">Log Analyzer</h3>
               <p data-i18n="tools.logViewerDesc">Parse, filter and inspect server and Zomboid log files</p>
             </div>
           </div>
@@ -494,29 +873,46 @@
           <div id="mod-list-panel" class="card hidden">
             <div class="button-row" style="justify-content: space-between; align-items: center;">
               <div>
-                <h3 style="margin:0" data-i18n="mod.title">🧩 Mod Manager</h3>
+                <h3 style="margin:0">
+                  <svg class="icon" aria-hidden="true"><use href="#i-puzzle"></use></svg>
+                  <span data-i18n="mod.title">Mod Manager</span>
+                </h3>
                 <div class="muted" id="mod-list-source"></div>
               </div>
               <div class="button-row" style="margin:0">
                 <button class="btn secondary" type="button" id="mod-view-tiles" data-i18n="mod.tiles">Tiles</button>
                 <button class="btn secondary" type="button" id="mod-view-list" data-i18n="mod.list">List</button>
-                <button class="btn secondary" type="button" onclick="sendToCSharp('get_mod_list')" data-i18n="mod.refresh">🔄 Refresh</button>
-                <button class="btn secondary" type="button" onclick="closeModListTool()" data-i18n="mod.close">✕ Close</button>
+                <button class="btn secondary" type="button" id="mod-locate-workshop" data-i18n="mod.locateWorkshop">Locate Workshop folder</button>
+                <button class="btn secondary" type="button" onclick="sendToCSharp('get_mod_list')">
+                  <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+                  <span data-i18n="mod.refresh">Refresh</span>
+                </button>
+                <button class="btn secondary" type="button" onclick="closeModListTool()">
+                  <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                  <span data-i18n="mod.close">Close</span>
+                </button>
               </div>
             </div>
-            <div class="settings-section mod-bundle-section" style="margin-top:16px">
-              <h4 data-i18n="modMapping.title">Bundle Mods</h4>
-              <p class="muted mod-bundle-hint" data-i18n="modMapping.hint">
-                Group several Mod IDs under one Workshop ID with a friendly display name. Unmapped mods stay one-to-one.
+            <div class="settings-section mod-add-section" style="margin-top:16px">
+              <h4 data-i18n="modAdd.title">Add Workshop mod</h4>
+              <p class="muted mod-add-hint" data-i18n="modAdd.hint">
+                Paste a Workshop URL or numeric ID. The manager finds the Mod IDs, downloads the item with SteamCMD
+                when needed, and writes both server.ini lists.
               </p>
-              <div id="mod-list-mapping-rows"></div>
-              <div id="mod-list-mapping-warnings" class="muted" style="margin-top:8px"></div>
-              <div class="button-row" style="margin-top:12px;flex-wrap:wrap">
-                <button class="btn secondary" type="button" id="mod-list-mapping-add" data-i18n="modMapping.add">+ Add bundle</button>
-                <button class="btn" type="button" id="mod-list-mapping-save" data-i18n="modMapping.save">💾 Save bundles</button>
+              <div class="mod-add-controls">
+                <input id="mod-add-input" type="text"
+                       placeholder="https://steamcommunity.com/sharedfiles/filedetails/?id=3811483602"
+                       autocomplete="off" />
+                <button class="btn" type="button" id="mod-add-check" data-i18n="modAdd.check">Check mod</button>
+                <button class="btn secondary hidden" type="button" id="mod-add-cancel-download"
+                        data-i18n="modAdd.cancelDownload">Cancel download</button>
               </div>
+              <div id="mod-add-status" class="muted mod-add-status"></div>
+              <div id="mod-add-preview" class="mod-add-preview hidden"></div>
             </div>
             <div id="mod-list-stats" class="muted mod-list-stats"></div>
+            <div id="mod-list-warnings" class="mod-list-warnings"></div>
+            <div id="mod-list-scan-status" class="muted mod-list-scan-status"></div>
             <div id="mod-list-scroll" class="mod-list-scroll">
               <div id="mod-list-container" class="mod-tiles list-mode compact"></div>
             </div>
@@ -525,13 +921,25 @@
           <div id="backup-panel" class="card hidden">
             <div class="button-row" style="justify-content: space-between; align-items: center;">
               <div>
-                <h3 style="margin:0" data-i18n="backup.title">💾 Backup Manager</h3>
+                <h3 style="margin:0">
+                  <svg class="icon" aria-hidden="true"><use href="#i-archive"></use></svg>
+                  <span data-i18n="backup.title">Backup Manager</span>
+                </h3>
                 <p class="muted" style="margin:4px 0 0" data-i18n="backup.hint">Creates a dated folder under Backups/ with important files only.</p>
               </div>
               <div class="button-row" style="margin:0">
-                <button class="btn" type="button" onclick="sendToCSharp('create_backup')" data-i18n="backup.create">💾 Create backup now</button>
-                <button class="btn secondary" type="button" onclick="sendToCSharp('list_backups')" data-i18n="backup.refresh">🔄 Refresh list</button>
-                <button class="btn secondary" type="button" onclick="closeBackupTool()" data-i18n="backup.close">✕ Close</button>
+                <button class="btn" type="button" onclick="sendToCSharp('create_backup')">
+                  <svg class="icon" aria-hidden="true"><use href="#i-archive"></use></svg>
+                  <span data-i18n="backup.create">Create backup now</span>
+                </button>
+                <button class="btn secondary" type="button" onclick="sendToCSharp('list_backups')">
+                  <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+                  <span data-i18n="backup.refresh">Refresh list</span>
+                </button>
+                <button class="btn secondary" type="button" onclick="closeBackupTool()">
+                  <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                  <span data-i18n="backup.close">Close</span>
+                </button>
               </div>
             </div>
             <div id="backup-list" class="backup-list" style="margin-top:16px"></div>
@@ -572,7 +980,10 @@
               </div>
               <div id="backup-next-label" class="muted" style="margin-top:12px"></div>
               <div class="button-row" style="margin-top:12px">
-                <button class="btn" type="button" id="backup-schedule-save" data-i18n="backup.scheduleSave">💾 Save schedule</button>
+                <button class="btn" type="button" id="backup-schedule-save">
+                  <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+                  <span data-i18n="backup.scheduleSave">Save schedule</span>
+                </button>
               </div>
             </div>
           </div>
@@ -580,12 +991,21 @@
           <div id="broadcast-panel" class="card hidden">
             <div class="button-row" style="justify-content: space-between; align-items: center;">
               <div>
-                <h3 style="margin:0" data-i18n="broadcast.title">📢 Server Broadcaster</h3>
+                <h3 style="margin:0">
+                  <svg class="icon" aria-hidden="true"><use href="#i-megaphone"></use></svg>
+                  <span data-i18n="broadcast.title">Server Broadcaster</span>
+                </h3>
                 <p class="muted" style="margin:4px 0 0" data-i18n="broadcast.hint">Schedule up to 5 messages via RCON (vanilla uses servermsg banner). Skips when the server or RCON is offline.</p>
               </div>
               <div class="button-row" style="margin:0">
-                <button class="btn" type="button" id="broadcast-save-btn" data-i18n="broadcast.save">💾 Save</button>
-                <button class="btn secondary" type="button" onclick="closeBroadcastTool()" data-i18n="broadcast.close">✕ Close</button>
+                <button class="btn" type="button" id="broadcast-save-btn">
+                  <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+                  <span data-i18n="broadcast.save">Save</span>
+                </button>
+                <button class="btn secondary" type="button" onclick="closeBroadcastTool()">
+                  <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                  <span data-i18n="broadcast.close">Close</span>
+                </button>
               </div>
             </div>
             <div id="broadcast-slots" class="broadcast-slots" style="margin-top:16px"></div>
@@ -594,12 +1014,21 @@
           <div id="players-panel" class="card hidden">
             <div class="button-row" style="justify-content: space-between; align-items: center;">
               <div>
-                <h3 style="margin:0" data-i18n="players.title">👥 Player Management</h3>
+                <h3 style="margin:0">
+                  <svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>
+                  <span data-i18n="players.title">Player Management</span>
+                </h3>
                 <p class="muted" style="margin:4px 0 0" data-i18n="players.hint">Actions use local RCON only.</p>
               </div>
               <div class="button-row" style="margin:0">
-                <button class="btn secondary" type="button" onclick="sendToCSharp('get_player_list')" data-i18n="players.refresh">🔄 Refresh</button>
-                <button class="btn secondary" type="button" onclick="closePlayersTool()" data-i18n="players.close">✕ Close</button>
+                <button class="btn secondary" type="button" onclick="sendToCSharp('get_player_list'); sendToCSharp('get_whitelist')">
+                  <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+                  <span data-i18n="players.refresh">Refresh</span>
+                </button>
+                <button class="btn secondary" type="button" onclick="closePlayersTool()">
+                  <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                  <span data-i18n="players.close">Close</span>
+                </button>
               </div>
             </div>
             <label class="form-field" style="margin-top:12px;max-width:360px">
@@ -608,13 +1037,135 @@
             </label>
             <div id="players-list" class="players-list" style="margin-top:12px"></div>
 
+            <div class="card pm-actions-card" id="pm-actions-card" style="margin-top:16px">
+              <h4 style="margin:0" data-i18n="players.actions">Actions</h4>
+              <p class="muted" style="margin:4px 0 12px" data-i18n="players.actionsHint">Click a player in the list or in the whitelist to select them.</p>
+              <div class="form-grid">
+                <label class="form-field"><span data-i18n="players.name">Player name</span><input id="pm-player" type="text" autocomplete="off" /></label>
+                <label class="form-field"><span data-i18n="players.steamId">SteamID</span><input id="pm-steamid" type="text" inputmode="numeric" autocomplete="off" placeholder="7656119XXXXXXXXXX" /></label>
+              </div>
+              <div class="pm-groups">
+                <section class="pm-group">
+                  <h5 data-i18n="players.groupModeration">Moderation</h5>
+                  <label class="form-field"><span data-i18n="players.reason">Reason (optional)</span><input id="pm-reason" type="text" autocomplete="off" /></label>
+                  <div class="button-row">
+                    <button class="btn danger btn-sm" type="button" id="pm-kick" data-i18n="players.kick">Kick</button>
+                    <button class="btn danger btn-sm" type="button" id="pm-ban" data-i18n="players.ban">Ban</button>
+                    <button class="btn secondary btn-sm" type="button" id="pm-unban" data-i18n="players.unban">Unban</button>
+                  </div>
+                  <div class="button-row">
+                    <button class="btn danger btn-sm" type="button" id="pm-banid" data-i18n="players.banId">Ban SteamID</button>
+                    <button class="btn secondary btn-sm" type="button" id="pm-unbanid" data-i18n="players.unbanId">Unban SteamID</button>
+                  </div>
+                </section>
+                <section class="pm-group">
+                  <h5 data-i18n="players.level">Access level</h5>
+                  <div class="pm-inline">
+                    <select id="pm-level" aria-label="Access level" data-i18n-aria-label="players.level">
+                      <option value="" data-i18n="players.chooseLevel">Choose level…</option>
+                      <option value="admin">admin</option>
+                      <option value="moderator">moderator</option>
+                      <option value="overseer">overseer</option>
+                      <option value="gm">gm</option>
+                      <option value="observer">observer</option>
+                      <option value="none" data-i18n="players.levelNone">none (remove access)</option>
+                    </select>
+                    <button class="btn btn-sm" type="button" id="pm-access" data-i18n="players.setAccess">Set access</button>
+                  </div>
+                  <div id="pm-current-level" class="muted"></div>
+                </section>
+                <section class="pm-group">
+                  <h5 data-i18n="players.groupCheats">Godmode &amp; invisibility</h5>
+                  <div class="button-row">
+                    <button class="btn secondary btn-sm" type="button" id="pm-god-on" data-i18n="players.godOn">Godmode On</button>
+                    <button class="btn secondary btn-sm" type="button" id="pm-god-off" data-i18n="players.godOff">Godmode Off</button>
+                  </div>
+                  <div class="button-row">
+                    <button class="btn secondary btn-sm" type="button" id="pm-inv-on" data-i18n="players.invOn">Invisible On</button>
+                    <button class="btn secondary btn-sm" type="button" id="pm-inv-off" data-i18n="players.invOff">Invisible Off</button>
+                  </div>
+                </section>
+                <section class="pm-group">
+                  <h5 data-i18n="players.groupTeleport">Teleport</h5>
+                  <div class="pm-inline">
+                    <input id="pm-target" type="text" autocomplete="off" placeholder="Target player" data-i18n-placeholder="players.targetPlayer" />
+                    <button class="btn secondary btn-sm" type="button" id="pm-teleport" data-i18n="players.teleport">Teleport → target</button>
+                  </div>
+                </section>
+                <section class="pm-group">
+                  <h5 data-i18n="players.addItem">Give item</h5>
+                  <div class="pm-inline">
+                    <input id="pm-item" type="text" placeholder="Base.Axe" autocomplete="off" aria-label="Item ID" data-i18n-aria-label="players.itemId" />
+                    <input id="pm-qty" class="pm-num" type="number" min="1" step="1" value="1" aria-label="Quantity" data-i18n-aria-label="players.quantity" />
+                    <button class="btn secondary btn-sm" type="button" id="pm-additem" data-i18n="players.give">Give</button>
+                  </div>
+                </section>
+                <section class="pm-group">
+                  <h5 data-i18n="players.addXp">Give XP</h5>
+                  <div class="pm-inline">
+                    <select id="pm-skill" aria-label="Skill" data-i18n-aria-label="players.skill">
+                      <option value="Farming">Agriculture</option>
+                      <option value="Aiming">Aiming</option>
+                      <option value="Husbandry">Animal Care</option>
+                      <option value="Axe">Axe</option>
+                      <option value="Blacksmith">Blacksmithing</option>
+                      <option value="Butchering">Butchering</option>
+                      <option value="Woodwork">Carpentry</option>
+                      <option value="Carving">Carving</option>
+                      <option value="Cooking">Cooking</option>
+                      <option value="Electricity">Electrical</option>
+                      <option value="Doctor">First Aid</option>
+                      <option value="Fishing">Fishing</option>
+                      <option value="Fitness">Fitness</option>
+                      <option value="PlantScavenging">Foraging</option>
+                      <option value="Glassmaking">Glassmaking</option>
+                      <option value="FlintKnapping">Knapping</option>
+                      <option value="Lightfoot">Lightfooted</option>
+                      <option value="LongBlade">Long Blade</option>
+                      <option value="Blunt">Long Blunt</option>
+                      <option value="Maintenance">Maintenance</option>
+                      <option value="Masonry">Masonry</option>
+                      <option value="Mechanics">Mechanics</option>
+                      <option value="Nimble">Nimble</option>
+                      <option value="Pottery">Pottery</option>
+                      <option value="Reloading">Reloading</option>
+                      <option value="Sprinting">Running</option>
+                      <option value="SmallBlade">Short Blade</option>
+                      <option value="SmallBlunt">Short Blunt</option>
+                      <option value="Sneak">Sneaking</option>
+                      <option value="Spear">Spear</option>
+                      <option value="Strength">Strength</option>
+                      <option value="Tailoring">Tailoring</option>
+                      <option value="Tracking">Tracking</option>
+                      <option value="Trapping">Trapping</option>
+                      <option value="MetalWelding">Welding</option>
+                    </select>
+                    <input id="pm-xp" class="pm-num" type="number" min="1" step="1" value="50" aria-label="XP amount" data-i18n-aria-label="players.xpAmount" />
+                    <button class="btn secondary btn-sm" type="button" id="pm-addxp" data-i18n="players.give">Give</button>
+                  </div>
+                </section>
+              </div>
+              <div id="pm-result" class="muted" style="margin-top:12px"></div>
+            </div>
+
+            <div class="card" style="margin-top:16px">
+              <h4 style="margin:0 0 10px" data-i18n="players.serverMsg">Server message</h4>
+              <div class="path-row" style="margin-bottom:0">
+                <input id="pm-servermsg" type="text" autocomplete="off" />
+                <button class="btn" type="button" id="pm-send-msg" data-i18n="players.sendMsg">Send</button>
+              </div>
+            </div>
+
             <div class="card" id="whitelist-card" style="margin-top:16px">
-              <div class="button-row" style="justify-content:space-between;align-items:center">
+              <div class="pm-card-head">
                 <div>
                   <h4 style="margin:0" data-i18n="whitelist.title">Whitelist</h4>
                   <p class="muted" style="margin:4px 0 0" data-i18n="whitelist.hint">Accounts in db/{world}.db. Add/remove uses RCON (adduser / removeuserfromwhitelist). Requires the server to be running.</p>
                 </div>
-                <button class="btn secondary btn-sm" type="button" onclick="sendToCSharp('get_whitelist')" data-i18n="whitelist.refresh">🔄 Refresh</button>
+                <button class="btn secondary btn-sm" type="button" onclick="sendToCSharp('get_whitelist')">
+                  <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+                  <span data-i18n="whitelist.refresh">Refresh</span>
+                </button>
               </div>
               <div id="whitelist-open-note" class="info-banner hidden" style="margin-top:12px" data-i18n="whitelist.openNote">Whitelist is configured but the server currently allows open join (Open=true in server settings). Change this in Config if you want to enforce the whitelist.</div>
               <div id="whitelist-meta" class="muted" style="margin-top:8px"></div>
@@ -633,95 +1184,27 @@
                 <button class="btn" type="button" id="wl-add-btn" data-i18n="whitelist.add">Add User to Whitelist</button>
               </div>
             </div>
-
-            <div class="card" style="margin-top:16px">
-              <h4 data-i18n="players.actions">Actions</h4>
-              <div class="form-grid">
-                <label class="form-field"><span data-i18n="players.name">Player name</span><input id="pm-player" type="text" autocomplete="off" /></label>
-                <label class="form-field"><span data-i18n="players.reason">Reason (optional)</span><input id="pm-reason" type="text" autocomplete="off" /></label>
-                <label class="form-field"><span data-i18n="players.level">Access level</span>
-                  <select id="pm-level">
-                    <option value="admin">admin</option>
-                    <option value="moderator">moderator</option>
-                    <option value="overseer">overseer</option>
-                    <option value="gm">gm</option>
-                    <option value="observer">observer</option>
-                    <option value="none">none</option>
-                  </select>
-                </label>
-                <label class="form-field"><span data-i18n="players.password">Whitelist password</span><input id="pm-password" type="text" autocomplete="off" /></label>
-                <label class="form-field"><span data-i18n="players.targetPlayer">Teleport target player</span><input id="pm-target" type="text" autocomplete="off" /></label>
-                <label class="form-field"><span data-i18n="players.itemId">Item ID</span><input id="pm-item" type="text" placeholder="Base.Axe" autocomplete="off" /></label>
-                <label class="form-field"><span data-i18n="players.quantity">Quantity</span><input id="pm-qty" type="number" min="1" value="1" /></label>
-                <label class="form-field"><span data-i18n="players.skill">Skill (XP)</span>
-                  <select id="pm-skill">
-                    <option value="Perks.Strength">Strength</option>
-                    <option value="Perks.Fitness">Fitness</option>
-                    <option value="Perks.Sprinting">Sprinting</option>
-                    <option value="Perks.Lightfoot">Lightfoot</option>
-                    <option value="Perks.Nimble">Nimble</option>
-                    <option value="Perks.Sneak">Sneak</option>
-                    <option value="Perks.Axe">Axe</option>
-                    <option value="Perks.Blunt">Blunt</option>
-                    <option value="Perks.SmallBlade">SmallBlade</option>
-                    <option value="Perks.LongBlade">LongBlade</option>
-                    <option value="Perks.Spear">Spear</option>
-                    <option value="Perks.Maintenance">Maintenance</option>
-                    <option value="Perks.Aiming">Aiming</option>
-                    <option value="Perks.Reloading">Reloading</option>
-                    <option value="Perks.Farming">Farming</option>
-                    <option value="Perks.Carpentry">Carpentry</option>
-                    <option value="Perks.Cooking">Cooking</option>
-                    <option value="Perks.FirstAid">FirstAid</option>
-                    <option value="Perks.Electrical">Electrical</option>
-                    <option value="Perks.MetalWelding">MetalWelding</option>
-                    <option value="Perks.Mechanics">Mechanics</option>
-                    <option value="Perks.Tailoring">Tailoring</option>
-                  </select>
-                </label>
-                <label class="form-field"><span data-i18n="players.xpAmount">XP amount</span><input id="pm-xp" type="number" min="1" value="50" /></label>
-              </div>
-              <div class="button-row" style="margin-top:12px; flex-wrap:wrap">
-                <button class="btn danger" type="button" id="pm-kick" data-i18n="players.kick">Kick</button>
-                <button class="btn danger" type="button" id="pm-ban" data-i18n="players.ban">Ban</button>
-                <button class="btn danger" type="button" id="pm-banid" data-i18n="players.banId">Ban SteamID</button>
-                <button class="btn secondary" type="button" id="pm-unban" data-i18n="players.unban">Unban</button>
-                <button class="btn secondary" type="button" id="pm-unbanid" data-i18n="players.unbanId">Unban SteamID</button>
-                <button class="btn secondary" type="button" id="pm-access" data-i18n="players.setAccess">Set access</button>
-                <button class="btn secondary" type="button" id="pm-god-on" data-i18n="players.godOn">Godmode On</button>
-                <button class="btn secondary" type="button" id="pm-god-off" data-i18n="players.godOff">Godmode Off</button>
-                <button class="btn secondary" type="button" id="pm-inv-on" data-i18n="players.invOn">Invisible On</button>
-                <button class="btn secondary" type="button" id="pm-inv-off" data-i18n="players.invOff">Invisible Off</button>
-                <button class="btn secondary" type="button" id="pm-teleport" data-i18n="players.teleport">Teleport → target</button>
-                <button class="btn secondary" type="button" id="pm-additem" data-i18n="players.addItem">Give item</button>
-                <button class="btn secondary" type="button" id="pm-addxp" data-i18n="players.addXp">Give XP</button>
-                <button class="btn secondary" type="button" id="pm-wl-add" data-i18n="players.wlAdd">Whitelist add</button>
-                <button class="btn secondary" type="button" id="pm-wl-remove" data-i18n="players.wlRemove">Whitelist remove</button>
-              </div>
-              <label class="form-field" style="margin-top:12px">
-                <span data-i18n="players.serverMsg">Server message</span>
-                <div class="path-row">
-                  <input id="pm-servermsg" type="text" autocomplete="off" />
-                  <button class="btn" type="button" id="pm-send-msg" data-i18n="players.sendMsg">Send</button>
-                </div>
-              </label>
-              <div id="pm-result" class="muted" style="margin-top:8px"></div>
-            </div>
           </div>
 
           <div id="discord-panel" class="card hidden">
             <div class="button-row" style="justify-content: space-between; align-items: center;">
               <div>
-                <h3 style="margin:0" data-i18n="discord.title">📣 Discord Events</h3>
+                <h3 style="margin:0">
+                  <svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg>
+                  <span data-i18n="discord.title">Discord Events</span>
+                </h3>
                 <p class="muted" style="margin:4px 0 0" data-i18n="discord.hint">Posts to your Discord channel via webhook (local config only).</p>
               </div>
-              <button class="btn secondary" type="button" onclick="closeDiscordTool()" data-i18n="discord.close">✕ Close</button>
+              <button class="btn secondary" type="button" onclick="closeDiscordTool()">
+                <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                <span data-i18n="discord.close">Close</span>
+              </button>
             </div>
-            <label class="form-field">
+            <label class="form-field" style="margin-top:16px">
               <span data-i18n="discord.webhook">Webhook URL</span>
               <input id="discord-webhook-url" type="password" autocomplete="off" placeholder="https://discord.com/api/webhooks/..." />
             </label>
-            <label class="form-field checkbox-row">
+            <label class="checkbox-row" style="margin-top:12px">
               <input id="discord-notify-enabled" type="checkbox" />
               <span data-i18n="discord.notifyEnabled">Master switch: enable Discord webhook notifications</span>
             </label>
@@ -729,7 +1212,10 @@
             <p class="muted" style="margin:0 0 10px" data-i18n="discord.eventsHint">Each event can be enabled separately and uses its own message template. Placeholders are listed inside each slot.</p>
             <div id="discord-events" class="broadcast-slots"></div>
             <div class="button-row" style="margin-top:12px">
-              <button class="btn" type="button" id="discord-save-btn" data-i18n="discord.save">💾 Save Discord settings</button>
+              <button class="btn" type="button" id="discord-save-btn">
+                <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+                <span data-i18n="discord.save">Save Discord settings</span>
+              </button>
               <button class="btn secondary" type="button" id="discord-test-btn" data-i18n="discord.test">Send test message</button>
             </div>
             <div id="discord-result" class="muted" style="margin-top:8px"></div>
@@ -738,10 +1224,16 @@
           <div id="admin-commands-panel" class="card hidden">
             <div class="button-row" style="justify-content: space-between; align-items: center;">
               <div>
-                <h3 style="margin:0" data-i18n="adminCmd.title">📘 Admin Command Reference</h3>
+                <h3 style="margin:0">
+                  <svg class="icon" aria-hidden="true"><use href="#i-book-open"></use></svg>
+                  <span data-i18n="adminCmd.title">Admin Command Reference</span>
+                </h3>
                 <p class="muted" style="margin:4px 0 0" data-i18n="adminCmd.hint">Build 42 reference only — run commands via the RCON tab.</p>
               </div>
-              <button class="btn secondary" type="button" onclick="closeAdminCommandsTool()" data-i18n="adminCmd.close">✕ Close</button>
+              <button class="btn secondary" type="button" onclick="closeAdminCommandsTool()">
+                <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                <span data-i18n="adminCmd.close">Close</span>
+              </button>
             </div>
             <div class="form-grid" style="margin-top:12px">
               <label class="form-field form-field-full">
@@ -751,12 +1243,12 @@
               <label class="form-field">
                 <span data-i18n="adminCmd.category">Category</span>
                 <select id="admin-cmd-category">
-                  <option value="All">All</option>
-                  <option value="Player Management">Player Management</option>
-                  <option value="Items & Spawning">Items & Spawning</option>
-                  <option value="World & Weather">World & Weather</option>
-                  <option value="Server Management">Server Management</option>
-                  <option value="Help">Help</option>
+                  <option value="All" data-i18n="adminCmd.catAll">All</option>
+                  <option value="Player Management" data-i18n="adminCmd.catPlayers">Player Management</option>
+                  <option value="Items & Spawning" data-i18n="adminCmd.catItems">Items & Spawning</option>
+                  <option value="World & Weather" data-i18n="adminCmd.catWorld">World & Weather</option>
+                  <option value="Server Management" data-i18n="adminCmd.catServer">Server Management</option>
+                  <option value="Help" data-i18n="adminCmd.catHelp">Help</option>
                 </select>
               </label>
             </div>
@@ -767,13 +1259,25 @@
           <div id="log-viewer-panel" class="card hidden">
             <div class="button-row" style="justify-content: space-between; align-items: center;">
               <div>
-                <h3 style="margin:0" data-i18n="logViewer.title">📜 Log Analyzer</h3>
+                <h3 style="margin:0">
+                  <svg class="icon" aria-hidden="true"><use href="#i-scroll-text"></use></svg>
+                  <span data-i18n="logViewer.title">Log Analyzer</span>
+                </h3>
                 <p class="muted" style="margin:4px 0 0" data-i18n="logViewer.hint">Parse logs from the server logs folder and Zomboid\Logs.</p>
               </div>
               <div class="button-row" style="margin:0">
-                <button class="btn secondary" type="button" onclick="sendToCSharp('browse_log_file')" data-i18n="logViewer.openFile">📂 Open file</button>
-                <button class="btn secondary" type="button" onclick="sendToCSharp('list_logs')" data-i18n="logViewer.refresh">🔄 Refresh</button>
-                <button class="btn secondary" type="button" onclick="closeLogViewerTool()" data-i18n="logViewer.close">✕ Close</button>
+                <button class="btn secondary" type="button" onclick="sendToCSharp('browse_log_file')">
+                  <svg class="icon" aria-hidden="true"><use href="#i-folder-open"></use></svg>
+                  <span data-i18n="logViewer.openFile">Open file</span>
+                </button>
+                <button class="btn secondary" type="button" onclick="sendToCSharp('list_logs')">
+                  <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+                  <span data-i18n="logViewer.refresh">Refresh</span>
+                </button>
+                <button class="btn secondary" type="button" onclick="closeLogViewerTool()">
+                  <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                  <span data-i18n="logViewer.close">Close</span>
+                </button>
               </div>
             </div>
             <div id="log-viewer-paths" class="muted" style="margin-top:10px"></div>
@@ -790,7 +1294,7 @@
                   <label class="form-field log-category-field">
                     <span data-i18n="logViewer.category">Category</span>
                     <select id="log-category-filter">
-                      <option value="">All</option>
+                      <option value="" data-i18n="logViewer.filterAll">All</option>
                     </select>
                   </label>
                   <label class="form-field log-search-field">
@@ -835,88 +1339,133 @@
         </div>
 
         <div id="tab-settings" class="tab-content hidden">
-          <div class="card">
-            <h3 data-i18n="settings.title">Server connection & paths</h3>
-            <div class="settings-section">
-              <h4 data-i18n="settings.langTitle">🌐 Language</h4>
-              <label class="form-field">
-                <span data-i18n="settings.langLabel">App language</span>
-                <select id="settings-ui-language">
-                  <option value="de">Deutsch</option>
-                  <option value="en">English</option>
-                </select>
-              </label>
-            </div>
-            <div class="settings-section">
-              <h4 data-i18n="settings.pathsTitle">📁 Paths</h4>
-              <label class="form-field">
-                <span data-i18n="settings.serverFolder">Server folder</span>
-                <div class="path-row">
-                  <input id="settings-server-path" type="text" readonly data-i18n-placeholder="settings.serverPlaceholder" placeholder="Folder with StartServer64.bat" autocomplete="off" />
-                  <button class="btn secondary" type="button" onclick="sendToCSharp('browse_server_folder')" data-i18n="settings.browse">Browse</button>
+          <div class="settings-board">
+            <section class="settings-hero">
+              <div class="settings-hero-top">
+                <label class="settings-lang-field">
+                  <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-languages"></use></svg></span>
+                  <span class="settings-lang-label" data-i18n="settings.langLabel">App language</span>
+                  <select id="settings-ui-language" class="select-sm">
+                    <option value="de">Deutsch</option>
+                    <option value="en">English</option>
+                    <option value="uk">Українська</option>
+                  </select>
+                </label>
+                <div class="settings-hero-actions">
+                  <button class="btn" type="button" id="save-all-settings-btn">
+                    <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+                    <span data-i18n="settings.saveAll">Save all settings</span>
+                  </button>
                 </div>
-              </label>
-              <label class="form-field">
-                <span data-i18n="settings.zomboidFolder">Zomboid data folder</span>
-                <div class="path-row">
-                  <input id="settings-zomboid-path" type="text" readonly data-i18n-placeholder="settings.zomboidPlaceholder" placeholder="e.g. C:\Users\NAME\Zomboid" autocomplete="off" />
-                  <button class="btn secondary" type="button" onclick="sendToCSharp('browse_zomboid_data_folder')" data-i18n="settings.browse">Browse</button>
-                </div>
-              </label>
-              <label class="form-field">
-                <span data-i18n="settings.startBat">Start file (.bat)</span>
-                <div class="path-row">
-                  <input id="settings-start-bat" type="text" data-i18n-placeholder="settings.startBatPlaceholder" placeholder="e.g. StartServer64.bat" autocomplete="off" />
-                  <button class="btn secondary" type="button" onclick="sendToCSharp('browse_start_bat')" data-i18n="settings.browse">Browse</button>
-                </div>
-              </label>
-              <label class="form-field">
-                <span data-i18n="settings.steamCmdPath">SteamCMD path</span>
-                <input id="settings-steamcmd-path" type="text" data-i18n-placeholder="settings.steamCmdPlaceholder" placeholder="C:\steamcmd\steamcmd.exe" autocomplete="off" />
-              </label>
-              <label class="form-field">
-                <span data-i18n="settings.steamBranch">Server version (Steam)</span>
-                <select id="settings-steam-branch">
-                  <option value="" data-i18n="settings.steamBranchB42">B42 Stable (latest, 42.20.x) — recommended</option>
-                  <option value="legacy41" data-i18n="settings.steamBranchB41">Build 41 (legacy41)</option>
-                  <option value="42.19" data-i18n="settings.steamBranchUnstable">B42 Unstable (42.19) — legacy beta</option>
-                </select>
-              </label>
-            </div>
-            <div class="settings-section">
-              <h4 data-i18n="settings.rconTitle">🔌 RCON connection</h4>
-              <div class="form-grid">
-                <label class="form-field"><span data-i18n="settings.rconHost">Server IP / Host</span><input id="settings-rcon-host" type="text" value="127.0.0.1" autocomplete="off" /></label>
-                <label class="form-field"><span data-i18n="settings.rconPort">RCON Port</span><input id="settings-rcon-port" type="number" value="27015" autocomplete="off" /></label>
-                <label class="form-field form-field-full"><span data-i18n="settings.rconPassword">RCON Password</span><input id="settings-rcon-password" type="password" autocomplete="off" /></label>
               </div>
-            </div>
-            <div class="settings-section">
-              <h4 data-i18n="settings.testTitle">✅ Test connection</h4>
-              <div class="button-row" style="align-items: center;">
-                <button class="btn secondary" type="button" onclick="sendToCSharp('test_rcon_connection')" data-i18n="settings.testBtn">Test connection</button>
-                <span id="rcon-test-result"></span>
-              </div>
-            </div>
-            <div class="button-row">
-              <button class="btn" type="button" id="save-all-settings-btn" data-i18n="settings.saveAll">💾 Save all settings</button>
+            </section>
+
+            <div class="settings-grid">
+              <section class="settings-card settings-paths-card">
+                <div class="settings-card-head">
+                  <div class="dash-tile-head">
+                    <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg></span>
+                    <h4 class="settings-card-title" data-i18n="settings.pathsTitle">Files &amp; folders</h4>
+                  </div>
+                </div>
+                <div class="settings-paths-stack">
+                  <label class="form-field">
+                    <span data-i18n="settings.serverFolder">Server folder</span>
+                    <div class="path-row">
+                      <input id="settings-server-path" class="settings-mono-input" type="text" readonly data-i18n-placeholder="settings.serverPlaceholder" placeholder="Folder with StartServer64.bat" autocomplete="off" />
+                      <button class="btn secondary" type="button" onclick="sendToCSharp('browse_server_folder')" data-i18n="settings.browse">Browse</button>
+                    </div>
+                  </label>
+
+                  <label class="form-field">
+                    <span data-i18n="settings.zomboidFolder">Zomboid data folder</span>
+                    <div class="path-row">
+                      <input id="settings-zomboid-path" class="settings-mono-input" type="text" readonly data-i18n-placeholder="settings.zomboidPlaceholder" placeholder="e.g. C:\Users\NAME\Zomboid" autocomplete="off" />
+                      <button class="btn secondary" type="button" onclick="sendToCSharp('browse_zomboid_data_folder')" data-i18n="settings.browse">Browse</button>
+                    </div>
+                    <div id="settings-zomboid-path-hint-row" class="path-hint-row hidden">
+                      <span id="settings-zomboid-path-hint" class="path-hint hidden"></span>
+                      <button id="settings-zomboid-use-auto" class="btn secondary btn-sm hidden" type="button" onclick="useAutoZomboidPath()" data-i18n="settings.useAuto">Use auto</button>
+                    </div>
+                  </label>
+
+                  <label class="form-field">
+                    <span data-i18n="settings.startBat">Start file (.bat)</span>
+                    <div class="path-row">
+                      <input id="settings-start-bat" class="settings-mono-input" type="text" data-i18n-placeholder="settings.startBatPlaceholder" placeholder="e.g. StartServer64.bat" autocomplete="off" />
+                      <button class="btn secondary" type="button" onclick="sendToCSharp('browse_start_bat')" data-i18n="settings.browse">Browse</button>
+                    </div>
+                  </label>
+
+                  <label class="form-field">
+                    <span data-i18n="settings.steamCmdPath">SteamCMD path</span>
+                    <input id="settings-steamcmd-path" class="settings-mono-input" type="text" data-i18n-placeholder="settings.steamCmdPlaceholder" placeholder="C:\steamcmd\steamcmd.exe" autocomplete="off" />
+                    <div id="settings-steamcmd-hint-row" class="path-hint-row hidden">
+                      <span id="settings-steamcmd-status" class="path-hint"></span>
+                      <button id="settings-steamcmd-use-found" class="btn secondary btn-sm hidden" type="button" data-i18n="settings.steamCmdUseFound">Use this path</button>
+                      <button id="settings-steamcmd-download" class="btn secondary btn-sm hidden" type="button" data-i18n="settings.steamCmdDownload">Download SteamCMD</button>
+                      <button id="settings-steamcmd-cancel" class="btn secondary btn-sm hidden" type="button" data-i18n="settings.steamCmdCancel">Cancel</button>
+                    </div>
+                  </label>
+
+                  <label class="form-field">
+                    <span data-i18n="settings.steamBranch">Server version (Steam)</span>
+                    <select id="settings-steam-branch">
+                      <option value="" data-i18n="settings.steamBranchB42">B42 Stable (latest, 42.20.x) — recommended</option>
+                      <option value="legacy41" data-i18n="settings.steamBranchB41">Build 41 (legacy41)</option>
+                      <option value="42.19" data-i18n="settings.steamBranchUnstable">B42 Unstable (42.19) — legacy beta</option>
+                    </select>
+                  </label>
+                </div>
+              </section>
+
+              <section class="settings-card settings-rcon-card">
+                <div class="settings-card-head">
+                  <div class="dash-tile-head">
+                    <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-plug"></use></svg></span>
+                    <h4 class="settings-card-title" data-i18n="settings.rconTitle">RCON connection</h4>
+                  </div>
+                </div>
+                <div class="form-grid">
+                  <label class="form-field"><span data-i18n="settings.rconHost">Server IP / Host</span><input id="settings-rcon-host" class="settings-mono-input" type="text" value="127.0.0.1" autocomplete="off" /></label>
+                  <label class="form-field"><span data-i18n="settings.rconPort">RCON Port</span><input id="settings-rcon-port" class="settings-mono-input" type="number" value="27015" autocomplete="off" /></label>
+                  <label class="form-field form-field-full"><span data-i18n="settings.rconPassword">RCON Password</span><input id="settings-rcon-password" type="password" autocomplete="off" /></label>
+                </div>
+
+                <div class="settings-test-strip">
+                  <button class="btn secondary" type="button" onclick="sendToCSharp('test_rcon_connection')">
+                    <svg class="icon" aria-hidden="true"><use href="#i-circle-check"></use></svg>
+                    <span data-i18n="settings.testBtn">Test connection</span>
+                  </button>
+                  <span id="rcon-test-result"></span>
+                </div>
+              </section>
             </div>
           </div>
         </div>
 
         <div id="tab-help" class="tab-content hidden">
-          <div class="card">
-            <h2 class="help-title">Zomboid Manager</h2>
-            <div id="app-version" class="help-version">Version 1.1.0</div>
-            <p class="muted" data-i18n="help.desc">
-              Zomboid Manager manages your Project Zomboid Dedicated Server: automated restarts, RCON control, and server tools — all in one place.
-            </p>
-            <div class="button-row">
-              <button class="btn" type="button" onclick="sendToCSharp('check_updates')" data-i18n="help.updates">🔄 Update</button>
-              <button class="btn secondary" type="button" onclick="sendToCSharp('open_discord')" data-i18n="help.discord">💬 Discord</button>
-              <button class="btn secondary" type="button" onclick="sendToCSharp('open_donate')" data-i18n="help.donate">☕ Donate</button>
-            </div>
-            <p class="help-footer" data-i18n="help.footer">Built for the Project Zomboid community</p>
+          <div class="help-board">
+            <section class="help-hero">
+              <div class="help-hero-top">
+                <div class="help-brand">
+                  <span class="help-brand-icon"><svg class="icon" aria-hidden="true"><use href="#i-circle-help"></use></svg></span>
+                  <div class="help-brand-text">
+                    <div class="help-title-row">
+                      <h2 class="help-title">Zomboid Manager</h2>
+                      <span id="app-version" class="help-version"></span>
+                    </div>
+                  </div>
+                </div>
+                <button class="btn" type="button" onclick="sendToCSharp('check_updates')">
+                  <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                  <span data-i18n="help.updates">Update</span>
+                </button>
+              </div>
+              <p class="help-desc" data-i18n="help.desc">
+                Zomboid Manager manages your Project Zomboid Dedicated Server: automated restarts, RCON control, and server tools — all in one place.
+              </p>
+            </section>
           </div>
         </div>
       </section>
@@ -927,11 +1476,15 @@
 
   <div id="language-modal" class="modal hidden">
     <div class="modal-card">
-      <h2 data-i18n="lang.modalTitle">🌐 Choose language</h2>
+      <h2>
+        <svg class="icon" aria-hidden="true"><use href="#i-languages"></use></svg>
+        <span data-i18n="lang.modalTitle">Choose language</span>
+      </h2>
       <p class="muted" data-i18n="lang.modalHint">You can change this later in Settings.</p>
       <select id="language-modal-select" style="width:100%; margin: 12px 0;">
         <option value="de">Deutsch</option>
         <option value="en" selected>English</option>
+        <option value="uk">Українська</option>
       </select>
       <button class="btn" type="button" id="language-modal-continue" style="width:100%" data-i18n="lang.continue">Continue</button>
     </div>
@@ -961,7 +1514,10 @@
     <div class="modal-card modal-card-wide">
       <div class="button-row" style="justify-content:space-between;align-items:center">
         <h2 style="margin:0" data-i18n="logViewer.systemInfoTitle">System info</h2>
-        <button class="btn secondary" type="button" id="log-system-modal-close" data-i18n="logViewer.close">✕ Close</button>
+        <button class="btn secondary" type="button" id="log-system-modal-close">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+          <span data-i18n="logViewer.close">Close</span>
+        </button>
       </div>
       <div id="log-system-modal-body" class="log-info-list" style="margin-top:12px"></div>
     </div>
@@ -971,7 +1527,10 @@
     <div class="modal-card modal-card-wide">
       <div class="button-row" style="justify-content:space-between;align-items:center">
         <h2 style="margin:0" data-i18n="logViewer.modInfoTitle">Mods in this log</h2>
-        <button class="btn secondary" type="button" id="log-mod-modal-close" data-i18n="logViewer.close">✕ Close</button>
+        <button class="btn secondary" type="button" id="log-mod-modal-close">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+          <span data-i18n="logViewer.close">Close</span>
+        </button>
       </div>
       <div id="log-mod-modal-body" class="log-info-list" style="margin-top:12px"></div>
     </div>
@@ -981,14 +1540,22 @@
     <div class="modal-card modal-card-wide">
       <div class="button-row" style="justify-content:space-between;align-items:center">
         <h2 style="margin:0" data-i18n="server.playersModalTitle">Connected players</h2>
-        <button class="btn secondary" type="button" id="players-modal-close" data-i18n="mod.close">✕ Close</button>
+        <button class="btn secondary" type="button" id="players-modal-close">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+          <span data-i18n="mod.close">Close</span>
+        </button>
       </div>
       <div id="players-modal-list" class="players-list" style="margin-top:12px"></div>
       <pre id="players-modal-raw" class="muted" style="white-space:pre-wrap;margin-top:12px;font-size:12px"></pre>
     </div>
   </div>
 
+  <script src="js/locales/en.js"></script>
+  <script src="js/locales/de.js"></script>
+  <script src="js/locales/uk.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/config-load-policy.js"></script>
+  <script src="js/mod-manager.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

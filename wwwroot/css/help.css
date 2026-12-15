@@ -1,0 +1,88 @@
+/* Zomboid Manager - Help tab.
+   Part of the split UI stylesheet. */
+
+/* —— Help tab —— */
+
+#tab-help {
+  padding: 20px 28px 28px;
+}
+
+.help-hero {
+  padding: 20px 24px;
+  background:
+    radial-gradient(560px 220px at 0% 0%, rgba(var(--accent-rgb), 0.16), transparent 70%),
+    var(--bg-card);
+}
+
+.help-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.help-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.help-brand-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius);
+  display: grid;
+  place-items: center;
+  background: rgba(var(--accent-rgb), 0.16);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  color: #cdb8ff;
+}
+
+.help-brand-icon .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.help-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.help-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.help-version {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: #cdb8ff;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.help-version:empty {
+  display: none;
+}
+
+.help-desc {
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.55;
+}

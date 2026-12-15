@@ -1,14 +1,40 @@
 (() => {
+  const loadPolicy = window.ZMConfigLoadPolicy;
+  const loadPolicyMethods = ["needsReload", "shouldApplyLoad", "shouldClearSavedMarker", "categoryStateKey"];
+  if (!loadPolicy || loadPolicyMethods.some((name) => typeof loadPolicy[name] !== "function")) {
+    throw new Error("config-load-policy.js must be loaded before app.js");
+  }
+
   let statusIntervalId = null;
   let statsPollId = null;
   let statsRange = "24h";
   let currentTabName = "server";
   let currentIniPath = "";
+  let currentIniStamp = "";
   let currentIniEntries = [];
   let currentSandboxPath = "";
+  let iniRenderedLanguage = "";
+  let sandboxRenderedLanguage = "";
+  let nextConfigLoadId = 1;
+  let nextConfigSaveId = 1;
+  let nextRestartWarningSaveId = 1;
+  let iniPendingLoad = null;
+  let sandboxPendingLoad = null;
+  const iniSaveState = { pending: null };
+  const sandboxSaveState = { pending: null };
+  const restartWarningSaveState = { pending: null };
   let toastHideTimer = null;
   let toastFadeTimer = null;
   let hasAutoLoadedIni = false;
+  let lastServerStatus = null;
+  let lastZomboidPathInfo = null;
+  let pendingZomboidDataPath = null;
+  let steamCmdUpdateActive = false;
+  let steamCmdDownloadActive = false;
+  let steamCmdFound = false;
+  let lastSteamCmdInfo = null;
+  let lastSteamCmdFailure = "";
+  let pendingModAddRetryInput = null;
 
   function tr(key) {
     return typeof window.t === "function" ? window.t(key) : key;
@@ -29,6 +55,114 @@
   function applyUiLanguage(lang) {
     if (window.I18N && typeof window.I18N.setLanguage === "function") {
       window.I18N.setLanguage(lang || "en");
+    }
+  }
+
+  function currentUiLanguage() {
+    return window.I18N?.getLang?.() || "en";
+  }
+
+  function requestIniLoad(path, auto = false, protectDirty = false, snapshot = null) {
+    if (!path) {
+      if (!auto) {
+        showToast(tr("config.noIni"), false);
+      }
+      return;
+    }
+    const requestId = String(nextConfigLoadId++);
+    hasAutoLoadedIni = true;
+    iniPendingLoad = {
+      requestId,
+      auto,
+      protectDirty,
+      snapshot,
+      language: currentUiLanguage()
+    };
+    sendToCSharp("load_ini_file", { path, requestId });
+  }
+
+  function requestSandboxLoad(path = "", auto = false, protectDirty = false, snapshot = null) {
+    const requestId = String(nextConfigLoadId++);
+    sandboxPendingLoad = {
+      requestId,
+      auto,
+      protectDirty,
+      snapshot,
+      language: currentUiLanguage()
+    };
+    sendToCSharp("load_sandbox", path ? { path, requestId } : { requestId });
+  }
+
+  function confirmDiscardConfigEdits(containerId) {
+    return !isConfigDirty(containerId) || confirm(tr("config.discardEditsConfirm"));
+  }
+
+  // User-initiated load (Reload, Load, Browse). Unsaved edits are discarded only
+  // after confirmation; a load from a clean form still protects edits typed
+  // while the response is in flight.
+  function requestManualIniLoad(path) {
+    if (!path) {
+      showToast(tr("config.noIni"), false);
+      return false;
+    }
+    const dirty = isConfigDirty("config-categories-container");
+    if (dirty && !confirm(tr("config.discardEditsConfirm"))) {
+      return false;
+    }
+    requestIniLoad(
+      path,
+      false,
+      true,
+      collectIniValues("config-categories-container")
+    );
+    return true;
+  }
+
+  function requestManualSandboxLoad(path) {
+    const dirty = isConfigDirty("sandbox-categories-container");
+    if (dirty && !confirm(tr("config.discardEditsConfirm"))) {
+      return false;
+    }
+    requestSandboxLoad(
+      path,
+      false,
+      true,
+      collectIniValues("sandbox-categories-container")
+    );
+    return true;
+  }
+
+  window.requestIniLoad = (path = currentIniPath, auto = false) =>
+    auto ? requestIniLoad(path, true) : requestManualIniLoad(path);
+  window.requestSandboxLoad = (path = currentSandboxPath, auto = false) =>
+    auto ? requestSandboxLoad(path, true) : requestManualSandboxLoad(path);
+
+  function reloadLocalizedConfigEntries() {
+    const language = currentUiLanguage();
+    const iniContainer = document.getElementById("config-categories-container");
+    if (currentIniPath
+        && iniContainer
+        && loadPolicy.needsReload({
+          renderedLanguage: iniRenderedLanguage,
+          pendingLanguage: iniPendingLoad?.language || "",
+          hasFields: Boolean(iniContainer.querySelector(".config-field")),
+          language,
+          dirty: Boolean(iniContainer.querySelector(".config-field.modified"))
+        })) {
+      requestIniLoad(currentIniPath, true);
+    }
+
+    const sandboxContainer = document.getElementById("sandbox-categories-container");
+    if (currentSandboxPath
+        && sandboxContainer
+        && loadPolicy.needsReload({
+          renderedLanguage: sandboxRenderedLanguage,
+          pendingLanguage: sandboxPendingLoad?.language || "",
+          hasFields: Boolean(sandboxContainer.querySelector(".config-field")),
+          language,
+          dirty: Boolean(sandboxContainer.querySelector(".config-field.modified"))
+        })) {
+      requestSandboxLoad(currentSandboxPath, true);
     }
   }
 
@@ -170,9 +304,12 @@
     }
 
     const persistRestartWarnings = () => {
+      const requestId = String(nextRestartWarningSaveId++);
+      restartWarningSaveState.pending = requestId;
       sendToCSharp("save_restart_warnings", {
         announce10MinBeforeRestart: Boolean(document.getElementById("announce-10-min")?.checked),
-        announce5MinBeforeRestart: Boolean(document.getElementById("announce-5-min")?.checked)
+        announce5MinBeforeRestart: Boolean(document.getElementById("announce-5-min")?.checked),
+        requestId
       });
     };
 
@@ -223,108 +360,260 @@
       sendToCSharp("mod_update_cancel_restart");
     });
 
-    setupModMappingControls();
+    setupModAddControls();
   }
 
-  let manualModMappings = [];
+  let modAddPreview = null;
+  let modAddBusy = false;
+  let modAddRequestSeq = 0;
+  let modAddActiveRequestId = 0;
 
-  function splitModIdList(value) {
-    return String(value || "")
-      .split(/[;,\n]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-
-  function applyManualModMappings(list) {
-    manualModMappings = Array.isArray(list)
-      ? list.map((m) => ({
-          workshopId: m.workshopId || m.WorkshopId || "",
-          displayName: m.displayName || m.DisplayName || "",
-          modIds: Array.isArray(m.modIds || m.ModIds)
-            ? (m.modIds || m.ModIds).map((id) => String(id || "").trim()).filter(Boolean)
-            : splitModIdList(m.modIds || "")
-        }))
-      : [];
-    renderModMappingEditors();
-  }
-
-  function renderModMappingEditors() {
-    const container = document.getElementById("mod-list-mapping-rows");
-    if (!container) {
+  function setModAddStatus(text, isError = false) {
+    const status = document.getElementById("mod-add-status");
+    if (!status) {
       return;
     }
 
-    container.innerHTML = "";
-    if (!manualModMappings.length) {
-      const empty = document.createElement("p");
-      empty.className = "muted";
-      empty.textContent = tr("modMapping.hint");
-      container.appendChild(empty);
-    }
-
-    manualModMappings.forEach((mapping, index) => {
-        const row = document.createElement("div");
-        row.className = "mod-mapping-row";
-        row.innerHTML = `
-          <label class="form-field">
-            <span>${tr("modMapping.workshopId")}</span>
-            <input class="map-workshop" type="text" data-index="${index}" value="${escapeHtml(mapping.workshopId || "")}" placeholder="3487532256" autocomplete="off" />
-          </label>
-          <label class="form-field">
-            <span>${tr("modMapping.modIds")}</span>
-            <input class="map-mods" type="text" data-index="${index}" value="${escapeHtml((mapping.modIds || []).join("; "))}" placeholder="ModA; ModB; ModC" autocomplete="off" />
-          </label>
-          <label class="form-field">
-            <span>${tr("modMapping.displayName")}</span>
-            <input class="map-name" type="text" data-index="${index}" value="${escapeHtml(mapping.displayName || "")}" placeholder="Spongie's Character Customisation" autocomplete="off" />
-          </label>
-          <button class="btn secondary btn-sm map-remove" type="button" data-index="${index}">${tr("modMapping.remove")}</button>
-        `;
-        row.querySelector(".map-workshop")?.addEventListener("input", (ev) => {
-          const i = Number(ev.target.dataset.index);
-          if (manualModMappings[i]) manualModMappings[i].workshopId = ev.target.value.trim();
-        });
-        row.querySelector(".map-mods")?.addEventListener("input", (ev) => {
-          const i = Number(ev.target.dataset.index);
-          if (manualModMappings[i]) manualModMappings[i].modIds = splitModIdList(ev.target.value);
-        });
-        row.querySelector(".map-name")?.addEventListener("input", (ev) => {
-          const i = Number(ev.target.dataset.index);
-          if (manualModMappings[i]) manualModMappings[i].displayName = ev.target.value;
-        });
-        row.querySelector(".map-remove")?.addEventListener("click", () => {
-          const i = Number(row.querySelector(".map-remove")?.dataset.index);
-          if (Number.isInteger(i)) {
-            manualModMappings.splice(i, 1);
-            renderModMappingEditors();
-          }
-        });
-        container.appendChild(row);
-      });
+    status.textContent = text || "";
+    status.style.color = isError ? "var(--error)" : "";
   }
 
-  function saveManualModMappings() {
-    sendToCSharp("save_manual_mod_mappings", {
-      mappings: manualModMappings.map((m) => ({
-        workshopId: (m.workshopId || "").trim(),
-        displayName: (m.displayName || "").trim(),
-        modIds: m.modIds || []
-      }))
+  function setModAddBusy(busy, downloading = false) {
+    modAddBusy = busy;
+    const check = document.getElementById("mod-add-check");
+    const cancel = document.getElementById("mod-add-cancel-download");
+    const input = document.getElementById("mod-add-input");
+    if (check) {
+      check.disabled = busy;
+    }
+    if (input) {
+      input.disabled = busy;
+    }
+    if (cancel) {
+      cancel.classList.toggle("hidden", !downloading);
+      cancel.disabled = !downloading;
+    }
+  }
+
+  function requestModAddPreview() {
+    if (modAddBusy) {
+      return;
+    }
+
+    pendingModAddRetryInput = null;
+    const input = document.getElementById("mod-add-input")?.value.trim() || "";
+    if (!input) {
+      setModAddStatus(tr("modAdd.invalidId"), true);
+      return;
+    }
+
+    const requestId = ++modAddRequestSeq;
+    modAddActiveRequestId = requestId;
+    modAddPreview = null;
+    renderModAddPreview();
+    setModAddBusy(true);
+    setModAddStatus(tr("modAdd.checking"));
+    sendToCSharp("preview_add_mod", { input, requestId });
+  }
+
+  function renderModAddPreview() {
+    const box = document.getElementById("mod-add-preview");
+    if (!box) {
+      return;
+    }
+
+    if (!modAddPreview) {
+      box.innerHTML = "";
+      box.classList.add("hidden");
+      return;
+    }
+
+    const preview = modAddPreview;
+    const title = preview.title || preview.workshopId;
+    const steamUrl =
+      `https://steamcommunity.com/sharedfiles/filedetails/?id=${encodeURIComponent(preview.workshopId)}`;
+    const rows = preview.mods.map((mod, index) => `
+      <label class="mod-add-row">
+        <input type="checkbox" data-index="${index}" ${mod.selected ? "checked" : ""} />
+        <span>
+          <strong>${escapeHtml(mod.name || mod.modId)}</strong>
+          <code>${escapeHtml(mod.modId)}</code>
+          ${mod.alreadyConfigured ? `<span class="muted"> · ${tr("modAdd.inMods")}</span>` : ""}
+        </span>
+      </label>
+    `).join("");
+    const warnings = preview.warnings.length
+      ? `<ul class="mod-add-warnings">${preview.warnings
+          .map((warning) => `<li>${escapeHtml(warning)}</li>`)
+          .join("")}</ul>`
+      : "";
+    const steamCmdDownload = preview.steamCmdMissing
+      ? `<div class="button-row" style="margin-top:8px"><button class="btn secondary" type="button" id="mod-add-download-steamcmd">${tr("modAdd.downloadSteamCmd")}</button></div>`
+      : "";
+    const manual = `
+      <label class="form-field mod-add-manual">
+        <span>${tr(preview.needsManualModIds ? "modAdd.manualModIds" : "modAdd.additionalModIds")}</span>
+        <input id="mod-add-manual" type="text" placeholder="ModA; ModB" autocomplete="off" />
+      </label>`;
+
+    box.innerHTML = `
+      <div class="mod-add-preview-head">
+        <strong>${escapeHtml(title)}</strong>
+        <code>${escapeHtml(preview.workshopId)}</code>
+        <a href="#" class="mod-add-steam">${tr("mod.openSteam")}</a>
+      </div>
+      ${warnings}
+      ${steamCmdDownload}
+      ${rows || `<p class="muted">${tr("modAdd.noDetectedMods")}</p>`}
+      ${manual}
+      <div class="button-row" style="margin-top:10px;flex-wrap:wrap">
+        <button class="btn" type="button" id="mod-add-apply">${tr("modAdd.apply")}</button>
+        <button class="btn secondary" type="button" id="mod-add-clear">${tr("modAdd.clear")}</button>
+      </div>
+    `;
+    box.classList.remove("hidden");
+
+    box.querySelector(".mod-add-steam")?.addEventListener("click", (event) => {
+      event.preventDefault();
+      sendToCSharp("open_url", { url: steamUrl });
+    });
+    box.querySelectorAll("input[type=checkbox][data-index]").forEach((input) => {
+      input.addEventListener("change", () => {
+        const index = Number(input.dataset.index);
+        if (modAddPreview?.mods[index]) {
+          modAddPreview.mods[index].selected = input.checked;
+        }
+      });
+    });
+    box.querySelector("#mod-add-clear")?.addEventListener("click", () => {
+      modAddPreview = null;
+      pendingModAddRetryInput = null;
+      renderModAddPreview();
+      setModAddStatus("");
+    });
+    box.querySelector("#mod-add-download-steamcmd")?.addEventListener("click", (event) => {
+      event.currentTarget.disabled = true;
+      // Non-null marks a download started here, even when the input is empty.
+      pendingModAddRetryInput =
+        document.getElementById("mod-add-input")?.value.trim() || "";
+      setModAddStatus(tr("modAdd.downloadingSteamCmd"));
+      sendToCSharp("download_steamcmd");
+    });
+    box.querySelector("#mod-add-apply")?.addEventListener("click", (event) => {
+      const manualValue = document.getElementById("mod-add-manual")?.value || "";
+      const modIds = ZMModManager.collectSelectedModIds(modAddPreview, manualValue);
+      event.currentTarget.disabled = true;
+      setModAddBusy(true);
+      setModAddStatus(tr("modAdd.applying"));
+      sendToCSharp("apply_add_mod", {
+        requestId: modAddActiveRequestId,
+        previewId: modAddPreview.previewId,
+        workshopId: modAddPreview.workshopId,
+        modIds
+      });
     });
   }
 
-  let modMappingControlsReady = false;
-  function setupModMappingControls() {
-    if (modMappingControlsReady) {
+  function isCurrentModAddRequest(payload) {
+    const requestId = Number(payload?.requestId ?? 0);
+    return !requestId || requestId === modAddActiveRequestId;
+  }
+
+  function handleModAddStatus(payload) {
+    if (!isCurrentModAddRequest(payload)) {
       return;
     }
-    modMappingControlsReady = true;
-    const add = () => {
-      manualModMappings.push({ workshopId: "", displayName: "", modIds: [] });
-      renderModMappingEditors();
-    };
-    document.getElementById("mod-list-mapping-add")?.addEventListener("click", add);
-    document.getElementById("mod-list-mapping-save")?.addEventListener("click", saveManualModMappings);
+
+    const phase = payload?.phase || "";
+    if (phase === "downloading") {
+      setModAddBusy(true, true);
+      setModAddStatus(tr("modAdd.downloading"));
+      return;
+    }
+    if (phase === "checking") {
+      setModAddBusy(true, false);
+      setModAddStatus(tr("modAdd.checking"));
+    }
+  }
+
+  function handleModAddResult(payload) {
+    if (!isCurrentModAddRequest(payload)) {
+      return;
+    }
+
+    const phase = payload?.phase || "";
+    setModAddBusy(false);
+    if (phase === "busy") {
+      const message = payload?.message || tr("modAdd.busy");
+      setModAddBusy(true, Boolean(payload?.downloading));
+      setModAddStatus(message, true);
+      return;
+    }
+    if (phase === "error") {
+      const message = payload?.message || tr("modAdd.failed", "");
+      setModAddStatus(message, true);
+      showToast(message, false);
+      if (payload?.invalidatePreview) {
+        modAddPreview = null;
+        renderModAddPreview();
+        return;
+      }
+      const apply = document.getElementById("mod-add-apply");
+      if (apply) {
+        apply.disabled = false;
+      }
+      return;
+    }
+    if (phase === "applied") {
+      const message = payload?.message || tr("modAdd.saved");
+      modAddPreview = null;
+      renderModAddPreview();
+      setModAddStatus(message);
+      showToast(message, true);
+      // The Mod Manager rewrote server.ini; reload a clean editor so it shows the new Mods= line.
+      // A dirty editor keeps its edits and the stamp check refuses a stale save instead.
+      if (currentIniPath && !isConfigDirty("config-categories-container")) {
+        requestIniLoad(currentIniPath, true);
+      }
+      return;
+    }
+    if (phase === "preview") {
+      modAddPreview = ZMModManager.normalizeAddPreview(payload);
+      renderModAddPreview();
+      setModAddStatus(payload?.downloadMessage || tr("modAdd.previewReady"));
+    }
+  }
+
+  let modAddControlsReady = false;
+  function setupModAddControls() {
+    if (modAddControlsReady) {
+      return;
+    }
+    modAddControlsReady = true;
+    document.getElementById("mod-add-check")?.addEventListener("click", requestModAddPreview);
+    document.getElementById("mod-add-input")?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        requestModAddPreview();
+      }
+    });
+    document.getElementById("mod-add-input")?.addEventListener("input", () => {
+      if (modAddBusy) {
+        return;
+      }
+      if (modAddPreview) {
+        modAddPreview = null;
+        renderModAddPreview();
+      }
+      setModAddStatus("");
+    });
+    document.getElementById("mod-add-cancel-download")?.addEventListener("click", () => {
+      modAddActiveRequestId = ++modAddRequestSeq;
+      modAddPreview = null;
+      renderModAddPreview();
+      setModAddBusy(false);
+      setModAddStatus(tr("modAdd.downloadCancelled"));
+      sendToCSharp("cancel_add_mod");
+    });
   }
 
   function applyModUpdateAutoRestart(payload) {
@@ -336,8 +625,7 @@
     if (enabled) enabled.checked = Boolean(cfg.enabled);
     const warning = document.getElementById("mod-restart-warning");
     if (warning) {
-      warning.value = cfg.warningMessage
-        || "A mod has been updated. The server will restart in {minutes} minutes to apply the update.";
+      warning.value = cfg.warningMessage || tr("modRestart.defaultWarning");
     }
     const warnMin = document.getElementById("mod-restart-warn-minutes");
     if (warnMin) warnMin.value = String(parseMinutesField(cfg.warnMinutesBefore, 5, 0, 240));
@@ -351,10 +639,63 @@
     }
   }
 
+  function formatStatusRemaining(ms) {
+    const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes}:${String(seconds).padStart(2, "0")}`;
+  }
+
+  function buildModUpdateRestartLabel(payload) {
+    if (!payload) {
+      return tr("modRestart.statusIdle");
+    }
+
+    const phase = String(payload.phase || "");
+    if (!phase || phase === "Idle") {
+      return tr("modRestart.statusIdle");
+    }
+
+    if (phase === "Countdown") {
+      const endsAt = Date.parse(payload.countdownEndsAt || "");
+      if (Number.isFinite(endsAt)) {
+        const remaining = endsAt - Date.now();
+        return remaining > 0
+          ? tr("modRestart.statusCountdown").replace("{time}", formatStatusRemaining(remaining))
+          : tr("modRestart.statusStartingSoon");
+      }
+      return payload.label || tr("modRestart.statusStartingSoon");
+    }
+
+    if (phase === "WaitingForEmpty") {
+      const startedAt = Date.parse(payload.phaseStartedAt || "");
+      if (Number.isFinite(startedAt)) {
+        const elapsedMinutes = Math.max(0, Math.floor((Date.now() - startedAt) / 60000));
+        return tr("modRestart.statusWaitingEmpty")
+          .replace("{elapsed}", String(elapsedMinutes))
+          .replace("{max}", String(payload.maxWaitMinutes ?? ""));
+      }
+      return tr("modRestart.statusWaitingEmptySimple");
+    }
+
+    if (phase === "ShuttingDown") return tr("modRestart.statusShuttingDown");
+    if (phase === "Starting") return tr("modRestart.statusStarting");
+    if (phase === "Cancelled") return tr("modRestart.statusCancelled");
+
+    if (phase === "Failed") {
+      const detail = String(payload.detail || "").trim();
+      return detail
+        ? tr("modRestart.statusFailedDetail").replace("{detail}", detail)
+        : tr("modRestart.statusFailed");
+    }
+
+    return payload.label || tr("modRestart.statusIdle");
+  }
+
   function applyModUpdateRestartStatus(payload) {
     const el = document.getElementById("mod-restart-status");
     if (!el) return;
-    el.textContent = payload?.label || tr("modRestart.statusIdle");
+    el.textContent = buildModUpdateRestartLabel(payload);
   }
 
   function applyModUpdateCheckResult(payload) {
@@ -363,7 +704,7 @@
     if (el) {
       el.textContent = text;
     }
-    if (text) {
+    if (text && payload?.silent !== true) {
       showToast(text, payload?.success !== false);
     }
   }
@@ -402,6 +743,9 @@
     line.className = `console-line${className ? ` ${className}` : ""}`;
 
     if (output.id === "server-console-output") {
+      if (String(text).startsWith(">")) {
+        line.classList.add("is-command");
+      }
       const time = document.createElement("span");
       time.className = "console-time";
       time.textContent = formatConsoleStamp();
@@ -511,7 +855,10 @@
     saveBtn.addEventListener("click", () => {
       const serverPath = document.getElementById("settings-server-path")?.value?.trim() || "";
       const startBat = document.getElementById("settings-start-bat")?.value?.trim() || "";
-      const zomboidDataPath = document.getElementById("settings-zomboid-path")?.value?.trim() || "";
+      const zomboidInput = document.getElementById("settings-zomboid-path");
+      const zomboidDataPath = zomboidInput?.dataset.auto === "true"
+        ? ""
+        : (zomboidInput?.value?.trim() || "");
       const rconHost = document.getElementById("settings-rcon-host")?.value?.trim() || "";
       const rconPort = Number(document.getElementById("settings-rcon-port")?.value || 0);
       const rconPassword = document.getElementById("settings-rcon-password")?.value || "";
@@ -531,6 +878,39 @@
         steamUpdateBranch
       });
     });
+
+    const steamCmdDownloadBtn = document.getElementById("settings-steamcmd-download");
+    if (steamCmdDownloadBtn) {
+      steamCmdDownloadBtn.addEventListener("click", () => {
+        if (steamCmdDownloadActive) {
+          return;
+        }
+        steamCmdDownloadBtn.disabled = true;
+        sendToCSharp("download_steamcmd");
+      });
+    }
+
+    const steamCmdUseFoundBtn = document.getElementById("settings-steamcmd-use-found");
+    if (steamCmdUseFoundBtn) {
+      steamCmdUseFoundBtn.addEventListener("click", () => {
+        if (steamCmdDownloadActive) {
+          return;
+        }
+        steamCmdUseFoundBtn.disabled = true;
+        sendToCSharp("use_detected_steamcmd_path");
+      });
+    }
+
+    const steamCmdCancelBtn = document.getElementById("settings-steamcmd-cancel");
+    if (steamCmdCancelBtn) {
+      steamCmdCancelBtn.addEventListener("click", () => {
+        if (!steamCmdDownloadActive) {
+          return;
+        }
+        steamCmdCancelBtn.disabled = true;
+        sendToCSharp("cancel_steamcmd_download");
+      });
+    }
   }
 
   function fileNameFromPath(path) {
@@ -550,7 +930,7 @@
       key: entry.key ?? entry.Key ?? "",
       displayName: entry.displayName ?? entry.DisplayName ?? entry.key ?? entry.Key ?? "",
       value: entry.value ?? entry.Value ?? "",
-      category: entry.category ?? entry.Category ?? "Allgemein",
+      category: entry.category ?? entry.Category ?? tr("config.categoryOther"),
       inputType: entry.inputType ?? entry.InputType ?? "text",
       description: entry.description ?? entry.Description ?? "",
       order: entry.order ?? entry.Order ?? 100
@@ -560,7 +940,7 @@
   function markModified(el) {
     const field = el.closest(".config-field");
     if (field) {
-      field.classList.add("modified");
+      field.classList.toggle("modified", inputCurrentValue(el) !== (el.dataset.baseline ?? ""));
     }
   }
 
@@ -571,7 +951,8 @@
       const input = document.createElement("textarea");
       input.dataset.key = entry.key;
       input.value = entry.value ?? "";
-      input.placeholder = "IDs mit Semikolon trennen: id1;id2;id3";
+      input.placeholder = tr("config.modListPlaceholder");
+      input.dataset.baseline = inputCurrentValue(input);
       input.addEventListener("input", () => markModified(input));
       return input;
     }
@@ -584,6 +965,7 @@
       const lineCount = String(entry.value || "").split(/\r?\n/).length;
       input.rows = Math.min(24, Math.max(6, lineCount + 1));
       input.spellcheck = false;
+      input.dataset.baseline = inputCurrentValue(input);
       input.addEventListener("input", () => markModified(input));
       return input;
     }
@@ -609,6 +991,7 @@
       input.addEventListener("input", () => markModified(input));
     }
 
+    input.dataset.baseline = inputCurrentValue(input);
     return input;
   }
 
@@ -631,58 +1014,25 @@
 
     const grouped = new Map();
     normalized.forEach((entry) => {
-      const category = entry.category || "Allgemein";
+      const category = entry.category || tr("config.categoryOther");
       if (!grouped.has(category)) {
         grouped.set(category, []);
       }
       grouped.get(category).push(entry);
     });
 
-    const preferredOrder = containerId === "sandbox-categories-container"
-      ? [
-          "Welt & Zeit",
-          "Zombies",
-          "Loot",
-          "Charakter & Skills",
-          "Kampf",
-          "Fahrzeuge",
-          "Farming & Tiere",
-          "Wetter & Natur",
-          "Krankheit & Verletzung",
-          "Map & Meta",
-          "Multiplayer",
-          "Sonstiges"
-        ]
-      : [
-          "Mods & Workshop",
-          "Allgemein",
-          "Netzwerk",
-          "Sicherheit",
-          "Spieler",
-          "Kampf & PvP",
-          "Chat",
-          "Welt & Spawn",
-          "Steam",
-          "Leistung",
-          "Sonstiges"
-        ];
-
-    const categories = Array.from(grouped.keys()).sort((a, b) => {
-      const ia = preferredOrder.indexOf(a);
-      const ib = preferredOrder.indexOf(b);
-      if (ia === -1 && ib === -1) {
-        return a.localeCompare(b, "de", { sensitivity: "base" });
-      }
-      if (ia === -1) return 1;
-      if (ib === -1) return -1;
-      return ia - ib;
-    });
+    const categories = Array.from(grouped.keys());
 
     categories.forEach((categoryName) => {
       const section = document.createElement("div");
-      const stateKey = `${containerId}:${categoryName}`;
+      const categoryEntries = grouped.get(categoryName);
+      const stateKey = loadPolicy.categoryStateKey(
+        containerId,
+        categoryEntries.map((entry) => entry.key)
+      );
       const isCollapsed = categoryOpenState[stateKey] === false;
       section.className = `config-category${isCollapsed ? " collapsed" : ""}`;
+      section.dataset.stateKey = stateKey;
       section.dataset.category = categoryName;
 
       const header = document.createElement("button");
@@ -699,11 +1049,14 @@
       const body = document.createElement("div");
       body.className = "config-category-body";
 
-      if (categoryName === "Mods & Workshop") {
+      if (categoryEntries.some((entry) => {
+        const key = String(entry.key || "").toLowerCase();
+        return key === "workshopitems" || key === "mods";
+      })) {
         const tip = document.createElement("p");
         tip.className = "muted";
         tip.textContent =
-          "Workshop-IDs und Mod-IDs gehören zusammen (Reihenfolge beachten, Trenner: Semikolon). Übersicht auch unter Tools → Mod Manager.";
+          tr("config.modListTip");
         body.appendChild(tip);
       }
 
@@ -795,10 +1148,47 @@
     });
   }
 
-  function clearModifiedMarkers(containerId = "config-categories-container") {
-    document
-      .querySelectorAll(`#${containerId} .config-field.modified`)
-      .forEach((field) => field.classList.remove("modified"));
+  function inputCurrentValue(input) {
+    return input.type === "checkbox"
+      ? (input.checked ? "true" : "false")
+      : input.value;
+  }
+
+  function isConfigDirty(containerId) {
+    return Boolean(
+      document
+        .getElementById(containerId)
+        ?.querySelector(".config-field.modified")
+    );
+  }
+
+  function configValuesMatch(containerId, snapshot) {
+    const current = collectIniValues(containerId);
+    return Object.keys(snapshot || {}).every(
+      (key) => String(current[key] ?? "") === String(snapshot[key] ?? "")
+    );
+  }
+
+  function clearSavedModifiedMarkers(containerId, savedValues) {
+    if (!savedValues) {
+      return;
+    }
+    document.querySelectorAll(`#${containerId} [data-key]`).forEach((input) => {
+      const key = input.getAttribute("data-key");
+      if (Object.prototype.hasOwnProperty.call(savedValues, key)) {
+        input.dataset.baseline = String(savedValues[key] ?? "");
+      }
+    });
+    document.querySelectorAll(`#${containerId} .config-field.modified`).forEach((field) => {
+      const input = field.querySelector("[data-key]");
+      if (!input) {
+        return;
+      }
+      const key = input.getAttribute("data-key");
+      if (loadPolicy.shouldClearSavedMarker(savedValues[key], inputCurrentValue(input))) {
+        field.classList.remove("modified");
+      }
+    });
   }
 
   function showToast(message, success = true, durationMs = 3000) {
@@ -863,19 +1253,26 @@
           return;
         }
 
+        if (iniPendingLoad) {
+          showToast(tr("config.loadInProgress"), false);
+          return;
+        }
+
+        if (!currentIniEntries.length) {
+          showToast(tr("config.noEntries"), false);
+          return;
+        }
+
         const values = collectIniValues("config-categories-container");
-        sendToCSharp("save_ini_file", { path: currentIniPath, values });
-        clearModifiedMarkers("config-categories-container");
+        const requestId = String(nextConfigSaveId++);
+        iniSaveState.pending = { requestId, values };
+        sendToCSharp("save_ini_file", { path: currentIniPath, values, requestId, expectedStamp: currentIniStamp });
       });
     }
 
     if (reloadBtn) {
       reloadBtn.addEventListener("click", () => {
-        if (!currentIniPath) {
-          showToast(tr("config.noIni"), false);
-          return;
-        }
-        sendToCSharp("load_ini_file", { path: currentIniPath });
+        requestManualIniLoad(currentIniPath);
       });
     }
 
@@ -885,15 +1282,22 @@
           showToast(tr("sandbox.noFile"), false);
           return;
         }
+
+        if (sandboxPendingLoad) {
+          showToast(tr("config.loadInProgress"), false);
+          return;
+        }
+
         const values = collectIniValues("sandbox-categories-container");
-        sendToCSharp("save_sandbox", { path: currentSandboxPath, values });
-        clearModifiedMarkers("sandbox-categories-container");
+        const requestId = String(nextConfigSaveId++);
+        sandboxSaveState.pending = { requestId, values };
+        sendToCSharp("save_sandbox", { path: currentSandboxPath, values, requestId });
       });
     }
 
     if (reloadSandboxBtn) {
       reloadSandboxBtn.addEventListener("click", () => {
-        sendToCSharp("load_sandbox");
+        requestManualSandboxLoad(currentSandboxPath);
       });
     }
 
@@ -929,13 +1333,6 @@
     });
 
     setupConfigProfilesControls();
-  }
-
-  function fillProfileTemplate(key, vars) {
-    return Object.keys(vars).reduce(
-      (s, k) => s.replaceAll(`{${k}}`, String(vars[k])),
-      tr(key)
-    );
   }
 
   function renderConfigProfiles(payload) {
@@ -992,7 +1389,12 @@
       if (!id) return;
 
       if (action === "load") {
-        if (!confirm(fillProfileTemplate("profiles.confirmLoad", { name }))) return;
+        let text = fillTemplate("profiles.confirmLoad", { name });
+        if (isConfigDirty("config-categories-container")
+            || isConfigDirty("sandbox-categories-container")) {
+          text += `\n\n${tr("profiles.unsavedEditsWarning")}`;
+        }
+        if (!confirm(text)) return;
         sendToCSharp("load_config_profile", { id });
         return;
       }
@@ -1010,7 +1412,7 @@
       }
 
       if (action === "delete") {
-        if (!confirm(fillProfileTemplate("profiles.confirmDelete", { name }))) return;
+        if (!confirm(fillTemplate("profiles.confirmDelete", { name }))) return;
         sendToCSharp("delete_config_profile", { id });
       }
     });
@@ -1025,7 +1427,7 @@
 
     showToast(payload?.message || tr("profiles.saved"), true);
     const name = payload?.profileName || payload?.profile?.name || "";
-    if (confirm(fillProfileTemplate("profiles.confirmRestart", { name }))) {
+    if (confirm(fillTemplate("profiles.confirmRestart", { name }))) {
       sendToCSharp("manual_restart");
     } else {
       showToast(tr("profiles.restartLater"), true, 4500);
@@ -1048,11 +1450,15 @@
 
     toggleBtn.dataset.active = isActive ? "1" : "0";
     toggleBtn.classList.remove("success", "danger");
+    const label = document.getElementById("scheduler-toggle-label");
+    const icon = document.getElementById("scheduler-toggle-icon");
     if (isActive) {
-      toggleBtn.textContent = tr("restarts.stopScheduler");
+      if (label) label.textContent = tr("restarts.stopScheduler");
+      if (icon) icon.setAttribute("href", "#i-square");
       toggleBtn.classList.add("btn", "danger");
     } else {
-      toggleBtn.textContent = tr("restarts.startScheduler");
+      if (label) label.textContent = tr("restarts.startScheduler");
+      if (icon) icon.setAttribute("href", "#i-play");
       toggleBtn.classList.add("btn", "success");
     }
   }
@@ -1086,36 +1492,68 @@
 
     if (cpuSparkHistory.length < 2) return;
 
-    const padY = 4;
+    // The tile sets --tile-rgb (accent, or amber/red under load); fall back to the accent.
+    const rgb = getComputedStyle(canvas).getPropertyValue("--tile-rgb").trim() || "138, 92, 246";
+    const padY = 5;
     const min = 0;
     const max = 100;
-    const stepX = cssW / Math.max(1, CPU_SPARK_POINTS - 1);
+    const stepX = (cssW - padY) / Math.max(1, CPU_SPARK_POINTS - 1);
+    const points = cpuSparkHistory.map((v, i) => [
+      i * stepX,
+      cssH - padY - ((v - min) / (max - min)) * (cssH - padY * 2)
+    ]);
+    const tracePath = () => {
+      ctx.beginPath();
+      points.forEach(([x, y], i) => {
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+    };
 
-    ctx.beginPath();
-    cpuSparkHistory.forEach((v, i) => {
-      const x = i * stepX;
-      const y = cssH - padY - ((v - min) / (max - min)) * (cssH - padY * 2);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    const lastX = (cpuSparkHistory.length - 1) * stepX;
+    tracePath();
+    const [lastX, lastY] = points[points.length - 1];
     ctx.lineTo(lastX, cssH);
     ctx.lineTo(0, cssH);
     ctx.closePath();
-    ctx.fillStyle = "rgba(138, 92, 246, 0.12)";
+    const fill = ctx.createLinearGradient(0, 0, 0, cssH);
+    fill.addColorStop(0, `rgba(${rgb}, 0.32)`);
+    fill.addColorStop(1, `rgba(${rgb}, 0)`);
+    ctx.fillStyle = fill;
     ctx.fill();
 
-    ctx.beginPath();
-    cpuSparkHistory.forEach((v, i) => {
-      const x = i * stepX;
-      const y = cssH - padY - ((v - min) / (max - min)) * (cssH - padY * 2);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#8a5cf6";
+    tracePath();
+    ctx.strokeStyle = `rgb(${rgb})`;
     ctx.lineWidth = 2;
     ctx.lineJoin = "round";
+    ctx.lineCap = "round";
     ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(lastX, lastY, 3, 0, Math.PI * 2);
+    ctx.fillStyle = `rgb(${rgb})`;
+    ctx.fill();
+  }
+
+  /** Writes "<main><span class=dash-value-unit|sub>suffix</span>" so the suffix renders smaller. */
+  function setDashValue(id, main, suffix, suffixClass = "dash-value-unit") {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = main;
+    if (suffix) {
+      const small = document.createElement("span");
+      small.className = suffixClass;
+      small.textContent = suffix;
+      el.appendChild(small);
+    }
+  }
+
+  /** Tints a dashboard tile amber at 75% and red at 90%. */
+  function setDashTileLevel(tileId, pct) {
+    const tile = document.getElementById(tileId);
+    if (!tile) return;
+    const level = pct >= 90 ? "crit" : pct >= 75 ? "warn" : "";
+    if (level) tile.dataset.level = level;
+    else delete tile.dataset.level;
   }
 
   function applyHardwareStats(payload) {
@@ -1125,16 +1563,21 @@
       if (el) el.textContent = value;
     };
     setText("hw-cpu-name", hw.cpuName || "–");
-    setText("hw-ram-total", hw.ramTotalGb != null ? `${hw.ramTotalGb} GB total` : "–");
-    setText("hw-disk-total", hw.diskTotalGb != null ? `${hw.diskRoot || ""} ${hw.diskTotalGb} GB` : "–");
+    document.getElementById("hw-cpu-name")?.setAttribute("title", hw.cpuName || "");
+    setText("hw-ram-total", hw.ramTotalGb != null ? `${hw.ramUsedGb ?? "–"} / ${hw.ramTotalGb} GB` : "–");
+    setText("hw-disk-total", hw.diskTotalGb != null
+      ? `${hw.diskRoot ? `${hw.diskRoot}  ` : ""}${hw.diskUsedGb ?? "–"} / ${hw.diskTotalGb} GB`
+      : "–");
 
     const cpuPct = Number(hw.cpuUsage) || 0;
     const ramPct = hw.ramTotalBytes > 0 ? Math.round((hw.ramUsedBytes / hw.ramTotalBytes) * 100) : 0;
     const diskPct = hw.diskTotalBytes > 0 ? Math.round((hw.diskUsedBytes / hw.diskTotalBytes) * 100) : 0;
 
-    setText("hw-cpu-pct", `${cpuPct.toFixed(0)}%`);
-    setText("hw-ram-pct", `${hw.ramUsedGb ?? "–"} / ${hw.ramTotalGb ?? "–"} GB`);
-    setText("hw-disk-pct", `${diskPct}%`);
+    setDashValue("hw-cpu-pct", cpuPct.toFixed(0), "%");
+    if (hw.ramTotalBytes > 0) setDashValue("hw-ram-pct", String(ramPct), "%");
+    else setText("hw-ram-pct", "–");
+    if (hw.diskTotalBytes > 0) setDashValue("hw-disk-pct", String(diskPct), "%");
+    else setText("hw-disk-pct", "–");
 
     const setBar = (id, pct) => {
       const el = document.getElementById(id);
@@ -1142,14 +1585,30 @@
     };
     setBar("hw-ram-bar", ramPct);
     setBar("hw-disk-bar", diskPct);
+    setDashTileLevel("tile-cpu", cpuPct);
+    setDashTileLevel("tile-ram", ramPct);
+    setDashTileLevel("tile-disk", diskPct);
     drawCpuSparkline(cpuPct);
 
     const portsEl = document.getElementById("hw-ports");
     if (portsEl) {
       const ports = payload?.ports || [];
-      portsEl.textContent = ports.length
-        ? ports.map((p) => `${p.name}: ${p.value}`).join(" · ")
-        : "–";
+      portsEl.replaceChildren();
+      if (!ports.length) {
+        portsEl.textContent = "–";
+      }
+      for (const p of ports) {
+        const chip = document.createElement("span");
+        chip.className = "dash-port";
+        const name = document.createElement("span");
+        name.className = "dash-port-name";
+        name.textContent = p.name;
+        const value = document.createElement("span");
+        value.className = "dash-port-value";
+        value.textContent = p.value;
+        chip.append(name, value);
+        portsEl.appendChild(chip);
+      }
     }
   }
 
@@ -1169,6 +1628,10 @@
     }
   }
 
+  function setStatsLoading(loading) {
+    document.querySelector("#tab-stats .stats-board")?.classList.toggle("is-loading", loading);
+  }
+
   function setupStatsControls() {
     document.querySelectorAll("#stats-range [data-range]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1176,11 +1639,15 @@
         document.querySelectorAll("#stats-range [data-range]").forEach((other) => {
           other.classList.toggle("active", other === btn);
         });
+        setStatsLoading(true);
         requestStatsHistory();
       });
     });
 
-    document.getElementById("stats-refresh")?.addEventListener("click", requestStatsHistory);
+    document.getElementById("stats-refresh")?.addEventListener("click", () => {
+      setStatsLoading(true);
+      requestStatsHistory();
+    });
 
     document.getElementById("stats-save-settings")?.addEventListener("click", () => {
       sendToCSharp("save_stats_settings", {
@@ -1189,6 +1656,9 @@
         retentionDays: Number(document.getElementById("stats-retention")?.value) || 30
       });
     });
+
+    bindStatsChartInteractions("stats-players-chart");
+    bindStatsChartInteractions("stats-hw-chart");
 
     window.addEventListener("resize", () => {
       const tab = document.getElementById("tab-stats");
@@ -1216,11 +1686,33 @@
     return text;
   }
 
+  // Backend averages samples into buckets for the longer ranges (StatsHistoryStore.ResolveBucketMs).
+  const STATS_BUCKET_MS = { "7d": 15 * 60 * 1000, "30d": 60 * 60 * 1000 };
+  // Validated against the card surface (#241f35): CPU/RAM are categorical slots 1-2, players is the accent.
+  const STATS_COLORS = { players: "#8a5cf6", cpu: "#338ced", ram: "#e76624" };
+
+  function statsLocale() {
+    const lang = currentUiLanguage();
+    if (lang === "de") return "de-DE";
+    if (lang === "uk") return "uk-UA";
+    return "en-GB";
+  }
+
+  /** Splits minutes into a short [value, unit] pair: 4.5 min, 28 min, 2.5 h. */
+  function formatStatsDuration(minutes) {
+    const m = Math.max(0, Number(minutes) || 0);
+    if (m >= 120) return [(m / 60).toFixed(1), "h"];
+    if (m >= 10) return [String(Math.round(m)), "min"];
+    return [m.toFixed(1), "min"];
+  }
+
   function applyStatsHistory(payload) {
     window.__lastStatsPayload = payload;
     const samples = Array.isArray(payload.samples) ? payload.samples : [];
     const restarts = Array.isArray(payload.restarts) ? payload.restarts : [];
     const uptime = payload.uptime || {};
+    const range = payload.range || statsRange;
+    const bucketMs = STATS_BUCKET_MS[range] || 0;
 
     const intervalEl = document.getElementById("stats-interval");
     if (intervalEl && payload.intervalMinutes) {
@@ -1231,200 +1723,518 @@
       retentionEl.value = String(payload.retentionDays);
     }
 
-    const uptimeEl = document.getElementById("stats-uptime-pct");
-    const uptimeDetail = document.getElementById("stats-uptime-detail");
-    if (uptimeEl) {
-      uptimeEl.textContent = uptime.hasData ? `${Number(uptime.percent || 0).toFixed(1)}%` : "–";
+    const setText = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = value;
+    };
+
+    const uptimePct = Math.max(0, Math.min(100, Number(uptime.percent || 0)));
+    if (uptime.hasData) {
+      setDashValue("stats-uptime-pct", uptimePct.toFixed(1), "%");
+    } else {
+      setText("stats-uptime-pct", "–");
     }
-    if (uptimeDetail) {
-      uptimeDetail.textContent = uptime.hasData
-        ? fillTemplate("stats.uptimeDetail", {
-            actual: Number(uptime.actualHours || 0).toFixed(1),
-            expected: Number(uptime.expectedHours || 0).toFixed(1)
-          })
-        : tr("stats.noData");
+    const uptimeBar = document.getElementById("stats-uptime-bar");
+    if (uptimeBar) uptimeBar.style.width = `${uptime.hasData ? uptimePct : 0}%`;
+    setText("stats-uptime-detail", uptime.hasData
+      ? fillTemplate("stats.uptimeDetail", {
+          actual: Number(uptime.actualHours || 0).toFixed(1),
+          expected: Number(uptime.expectedHours || 0).toFixed(1)
+        })
+      : tr("stats.noData"));
+
+    if (uptime.hasData) {
+      const [value, unit] = formatStatsDuration(uptime.unexpectedDowntimeMinutes);
+      setDashValue("stats-unexpected", value, ` ${unit}`);
+    } else {
+      setText("stats-unexpected", "–");
+    }
+    setText("stats-planned", uptime.hasData
+      ? fillTemplate("stats.planned", { minutes: Number(uptime.plannedDowntimeMinutes || 0).toFixed(1) })
+      : tr("stats.plannedEmpty"));
+
+    const playerValues = samples
+      .map((s) => (s.players == null ? null : Number(s.players)))
+      .filter((v) => v != null && Number.isFinite(v));
+    if (playerValues.length) {
+      const avg = playerValues.reduce((sum, v) => sum + v, 0) / playerValues.length;
+      const peak = Math.max(...playerValues);
+      setText("stats-players-avg", avg.toFixed(1));
+      setText("stats-players-peak", fillTemplate(bucketMs ? "stats.peakAveraged" : "stats.peak", { peak }));
+    } else {
+      setText("stats-players-avg", "–");
+      setText("stats-players-peak", tr("stats.peakEmpty"));
     }
 
-    const unexpectedEl = document.getElementById("stats-unexpected");
-    const plannedEl = document.getElementById("stats-planned");
-    if (unexpectedEl) {
-      unexpectedEl.textContent = uptime.hasData
-        ? `${Number(uptime.unexpectedDowntimeMinutes || 0).toFixed(1)} min`
-        : "–";
-    }
-    if (plannedEl) {
-      plannedEl.textContent = uptime.hasData
-        ? fillTemplate("stats.planned", {
-            minutes: Number(uptime.plannedDowntimeMinutes || 0).toFixed(1)
-          })
-        : "";
+    setText("stats-restart-count", String(restarts.length));
+    const breakdown = document.getElementById("stats-restart-breakdown");
+    if (breakdown) {
+      breakdown.replaceChildren();
+      // Fixed reason order so each reason keeps its place (and color) across ranges.
+      const counts = new Map(["scheduled", "manual", "mod-update", "crash-recovery"].map((r) => [r, 0]));
+      restarts.forEach((r) => counts.set(r.reason || "", (counts.get(r.reason || "") || 0) + 1));
+      for (const [reason, count] of counts) {
+        if (!count) counts.delete(reason);
+      }
+      if (!counts.size) {
+        const none = document.createElement("span");
+        none.className = "stats-kpi-sub";
+        none.textContent = tr("stats.noRestartsShort");
+        breakdown.appendChild(none);
+      }
+      for (const [reason, count] of counts) {
+        const chip = document.createElement("span");
+        chip.className = "stats-reason-chip";
+        chip.dataset.reason = reason;
+        const dot = document.createElement("i");
+        dot.className = "stats-reason-dot";
+        const label = document.createElement("span");
+        label.textContent = `${count} ${statsReasonLabel(reason)}`;
+        chip.append(dot, label);
+        breakdown.appendChild(chip);
+      }
     }
 
-    const countEl = document.getElementById("stats-sample-count");
-    if (countEl) {
-      countEl.textContent = String(payload.sampleCount ?? samples.length);
-    }
-    const diskEl = document.getElementById("stats-disk-latest");
-    if (diskEl) {
-      const last = samples.length ? samples[samples.length - 1] : null;
-      diskEl.textContent = last && last.diskFreeGb != null
-        ? fillTemplate("stats.diskLatest", { gb: last.diskFreeGb })
-        : "";
-    }
+    setText("stats-sample-count", Number(payload.sampleCount ?? samples.length).toLocaleString(statsLocale()));
+    const last = samples.length ? samples[samples.length - 1] : null;
+    setText("stats-disk-latest", last && last.diskFreeGb != null ? `${last.diskFreeGb} GB` : "–");
 
     const playerPoints = samples.map((s) => ({ t: s.t, y: s.players == null ? null : Number(s.players) }));
     const cpuPoints = samples.map((s) => ({ t: s.t, y: Number(s.cpu) }));
     const ramPoints = samples.map((s) => ({ t: s.t, y: Number(s.ram) }));
+    const hasChartData = [playerPoints, cpuPoints, ramPoints]
+      .some((pts) => pts.some((p) => p.y != null && Number.isFinite(p.y)));
+    document.getElementById("stats-charts")?.classList.toggle("is-empty", !hasChartData);
+    const minStepMs = bucketMs || Math.max(1, Number(payload.intervalMinutes) || 1) * 60 * 1000;
+    const chartOptions = { fromTs: payload.fromTs, toTs: payload.toTs, bucketMs, minStepMs };
 
     drawLineChart("stats-players-chart", "stats-players-empty", [
-      { label: tr("stats.players"), color: "#8a5cf6", points: playerPoints }
-    ], { fromTs: payload.fromTs, toTs: payload.toTs, yMin: 0 });
+      { label: tr("stats.players"), color: STATS_COLORS.players, points: playerPoints }
+    ], { ...chartOptions, integer: true });
 
     drawLineChart("stats-hw-chart", "stats-hw-empty", [
-      { label: tr("stats.cpu"), color: "#46c882", points: cpuPoints },
-      { label: tr("stats.ram"), color: "#f0b43c", points: ramPoints }
-    ], { fromTs: payload.fromTs, toTs: payload.toTs, yMin: 0, yMax: 100 });
+      { label: "CPU", color: STATS_COLORS.cpu, points: cpuPoints },
+      { label: "RAM", color: STATS_COLORS.ram, points: ramPoints }
+    ], { ...chartOptions, yMax: 100, unit: "%" });
 
-    const body = document.getElementById("stats-restart-body");
-    if (body) {
-      body.innerHTML = "";
-      if (!restarts.length) {
-        const row = document.createElement("tr");
-        const cell = document.createElement("td");
-        cell.colSpan = 2;
-        cell.className = "muted";
-        cell.textContent = tr("stats.noRestarts");
-        row.appendChild(cell);
-        body.appendChild(row);
-      } else {
-        restarts.forEach((item) => {
-          const row = document.createElement("tr");
-          const time = document.createElement("td");
-          time.textContent = item.at || formatStatsTime(item.t);
-          const reason = document.createElement("td");
-          const badge = document.createElement("span");
-          badge.className = `stats-reason ${item.reason || ""}`;
-          badge.textContent = statsReasonLabel(item.reason);
-          reason.appendChild(badge);
-          row.appendChild(time);
-          row.appendChild(reason);
-          body.appendChild(row);
-        });
-      }
+    renderStatsRestartList(restarts);
+  }
+
+  function renderStatsRestartList(restarts) {
+    const list = document.getElementById("stats-restart-body");
+    if (!list) return;
+    list.replaceChildren();
+    if (!restarts.length) {
+      const empty = document.createElement("li");
+      empty.className = "stats-restart-empty";
+      empty.textContent = tr("stats.noRestarts");
+      list.appendChild(empty);
+      return;
     }
+
+    const relative = typeof Intl.RelativeTimeFormat === "function"
+      ? new Intl.RelativeTimeFormat(statsLocale(), { numeric: "auto" })
+      : null;
+    restarts.forEach((item) => {
+      const row = document.createElement("li");
+      row.className = "stats-restart-item";
+      row.dataset.reason = item.reason || "";
+
+      const dot = document.createElement("i");
+      dot.className = "stats-reason-dot";
+      const reason = document.createElement("span");
+      reason.className = "stats-restart-reason";
+      reason.textContent = statsReasonLabel(item.reason);
+      const when = document.createElement("span");
+      when.className = "stats-restart-when";
+      const at = document.createElement("span");
+      at.className = "stats-restart-at";
+      at.textContent = item.at || formatStatsTime(item.t);
+      when.appendChild(at);
+      if (relative && Number(item.t)) {
+        const ago = document.createElement("span");
+        ago.className = "stats-restart-ago";
+        ago.textContent = formatRelativeTime(relative, Number(item.t));
+        when.appendChild(ago);
+      }
+      row.append(dot, reason, when);
+      list.appendChild(row);
+    });
+  }
+
+  function formatRelativeTime(rtf, ts) {
+    const diffMin = (ts - Date.now()) / 60000;
+    const abs = Math.abs(diffMin);
+    if (abs < 60) return rtf.format(Math.round(diffMin), "minute");
+    if (abs < 48 * 60) return rtf.format(Math.round(diffMin / 60), "hour");
+    return rtf.format(Math.round(diffMin / (24 * 60)), "day");
   }
 
   function formatStatsTime(ts) {
     if (!ts) return "–";
     try {
-      return new Date(Number(ts)).toLocaleString();
+      return new Date(Number(ts)).toLocaleString(statsLocale());
     } catch {
       return String(ts);
     }
   }
 
+  function niceStatsStep(rough) {
+    const pow = 10 ** Math.floor(Math.log10(rough));
+    const n = rough / pow;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * pow;
+  }
+
+  /** Ticks on round local-time boundaries; at most maxTicks across the span. */
+  function buildStatsTimeTicks(fromTs, toTs, maxTicks) {
+    const H = 3600 * 1000;
+    const D = 24 * H;
+    const span = Math.max(1, toTs - fromTs);
+    const steps = [H, 2 * H, 3 * H, 4 * H, 6 * H, 12 * H, D, 2 * D, 3 * D, 5 * D, 7 * D, 14 * D];
+    const step = steps.find((s) => span / s <= maxTicks) || steps[steps.length - 1];
+    const ticks = [];
+    const d = new Date(fromTs);
+    if (step < D) {
+      const stepH = step / H;
+      d.setMinutes(0, 0, 0);
+      while (d.getTime() < fromTs || d.getHours() % stepH !== 0) d.setHours(d.getHours() + 1);
+      for (; d.getTime() <= toTs; d.setHours(d.getHours() + stepH)) {
+        ticks.push({ t: d.getTime(), midnight: d.getHours() === 0 });
+      }
+    } else {
+      const stepD = step / D;
+      d.setHours(0, 0, 0, 0);
+      if (d.getTime() < fromTs) d.setDate(d.getDate() + 1);
+      for (; d.getTime() <= toTs; d.setDate(d.getDate() + stepD)) {
+        ticks.push({ t: d.getTime(), midnight: true });
+      }
+    }
+    return ticks;
+  }
+
+  function formatStatsTick(tick) {
+    const d = new Date(tick.t);
+    return tick.midnight
+      ? d.toLocaleDateString(statsLocale(), { day: "2-digit", month: "short" })
+      : d.toLocaleTimeString(statsLocale(), { hour: "2-digit", minute: "2-digit", hour12: false });
+  }
+
+  /** Breaks a series where the server was down, so downtime reads as a gap rather than a slope. */
+  function splitStatsSegments(points, minStepMs) {
+    if (points.length < 2) return points.length ? [points] : [];
+    const diffs = [];
+    for (let i = 1; i < points.length; i++) diffs.push(points[i].t - points[i - 1].t);
+    diffs.sort((a, b) => a - b);
+    const limit = Math.max(diffs[Math.floor(diffs.length / 2)], minStepMs) * 2.5;
+    const segments = [[points[0]]];
+    for (let i = 1; i < points.length; i++) {
+      if (points[i].t - points[i - 1].t > limit) segments.push([]);
+      segments[segments.length - 1].push(points[i]);
+    }
+    return segments;
+  }
+
+  function statsAlpha(hex, alpha) {
+    return `${hex}${Math.round(alpha * 255).toString(16).padStart(2, "0")}`;
+  }
+
+  function formatStatsValue(chart, value) {
+    return chart.unit ? `${Math.round(value)}${chart.unit}` : String(Math.round(value * 10) / 10);
+  }
+
   function drawLineChart(canvasId, emptyId, series, options) {
     const canvas = document.getElementById(canvasId);
     const empty = document.getElementById(emptyId);
-    if (!canvas) return;
+    if (!canvas || !canvas.getContext("2d")) return;
 
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    const clean = series.map((s) => ({
+      ...s,
+      points: (s.points || []).filter((p) => p.y != null && Number.isFinite(p.y))
+    }));
+    const allPoints = clean.flatMap((s) => s.points);
+    empty?.classList.toggle("hidden", allPoints.length > 0);
+    hideStatsTooltip(canvas);
 
-    const allPoints = series.flatMap((s) => (s.points || []).filter((p) => p.y != null && !Number.isNaN(p.y)));
-    if (empty) {
-      empty.classList.toggle("hidden", allPoints.length > 0);
-    }
     if (!allPoints.length) {
-      const dpr = window.devicePixelRatio || 1;
-      const width = canvas.clientWidth || 900;
-      const height = canvas.clientHeight || 240;
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, height);
+      canvas.__chart = null;
+      paintStatsChart(canvas, null);
       return;
     }
 
+    const times = [...new Set(allPoints.map((p) => p.t))].sort((a, b) => a - b);
+    const fromTs = options.fromTs || times[0];
+    const toTs = Math.max(options.toTs || times[times.length - 1], fromTs + 1);
+
+    let yMax = options.yMax;
+    let yStep;
+    if (yMax != null) {
+      yStep = yMax / 4;
+    } else {
+      const top = Math.max(...allPoints.map((p) => p.y), options.integer ? 4 : 1);
+      yStep = niceStatsStep(top / 4);
+      if (options.integer) yStep = Math.max(1, yStep);
+      yMax = Math.ceil((top * 1.05) / yStep) * yStep;
+    }
+
+    canvas.__chart = {
+      series: clean.map((s) => ({
+        ...s,
+        segments: splitStatsSegments(s.points, options.minStepMs || 0),
+        byTime: new Map(s.points.map((p) => [p.t, p.y]))
+      })),
+      times,
+      fromTs,
+      toTs,
+      yMax,
+      yStep,
+      unit: options.unit || "",
+      bucketMs: options.bucketMs || 0,
+      hoverIndex: null
+    };
+    paintStatsChart(canvas, null);
+  }
+
+  function paintStatsChart(canvas, hoverIndex) {
+    const ctx = canvas.getContext("2d");
     const dpr = window.devicePixelRatio || 1;
     const width = canvas.clientWidth || 900;
-    const height = canvas.clientHeight || 240;
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
+    const height = canvas.clientHeight || 200;
+    if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    const pad = { top: 16, right: 16, bottom: 28, left: 42 };
+    const chart = canvas.__chart;
+    if (!chart) return;
+    chart.hoverIndex = hoverIndex;
+
+    const rootStyle = getComputedStyle(document.documentElement);
+    const surface = rootStyle.getPropertyValue("--bg-card").trim() || "#241f35";
+    const ink = rootStyle.getPropertyValue("--text-secondary").trim() || "#9a94ac";
+    ctx.font = "11px \"Segoe UI\", sans-serif";
+    ctx.textBaseline = "middle";
+
+    const yTicks = [];
+    for (let v = 0; v <= chart.yMax + 1e-9; v += chart.yStep) yTicks.push(v);
+    const yLabel = (v) => (chart.unit ? `${Math.round(v)}${chart.unit}` : String(Math.round(v)));
+    const gutter = Math.ceil(Math.max(...yTicks.map((v) => ctx.measureText(yLabel(v)).width)));
+    const pad = { top: 10, right: 14, bottom: 26, left: gutter + 14 };
     const plotW = Math.max(10, width - pad.left - pad.right);
     const plotH = Math.max(10, height - pad.top - pad.bottom);
-    const fromTs = options.fromTs || allPoints[0].t;
-    const toTs = options.toTs || allPoints[allPoints.length - 1].t;
-    const span = Math.max(1, toTs - fromTs);
-    const yVals = allPoints.map((p) => p.y);
-    const yMin = options.yMin != null ? options.yMin : Math.min(...yVals);
-    let yMax = options.yMax != null ? options.yMax : Math.max(...yVals);
-    if (yMax <= yMin) yMax = yMin + 1;
+    const span = chart.toTs - chart.fromTs;
+    const xOf = (t) => pad.left + ((t - chart.fromTs) / span) * plotW;
+    const yOf = (y) => pad.top + (1 - y / chart.yMax) * plotH;
+    Object.assign(chart, { pad, plotW, plotH, width, height, xOf, yOf });
 
-    const xOf = (t) => pad.left + ((t - fromTs) / span) * plotW;
-    const yOf = (y) => pad.top + (1 - (y - yMin) / (yMax - yMin)) * plotH;
-
-    ctx.strokeStyle = "rgba(50, 44, 71, 0.95)";
-    ctx.lineWidth = 1;
-    ctx.fillStyle = "#9a94ac";
-    ctx.font = "11px Segoe UI, sans-serif";
-    const ticks = 4;
-    for (let i = 0; i <= ticks; i++) {
-      const y = pad.top + (plotH * i) / ticks;
+    // Recessive solid hairline grid; the baseline one step stronger.
+    yTicks.forEach((v) => {
+      const y = Math.round(yOf(v)) + 0.5;
+      ctx.strokeStyle = v === 0 ? "rgba(255, 255, 255, 0.16)" : "rgba(255, 255, 255, 0.06)";
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(pad.left, y);
       ctx.lineTo(width - pad.right, y);
       ctx.stroke();
-      const val = yMax - ((yMax - yMin) * i) / ticks;
-      ctx.fillText(String(Math.round(val * 10) / 10), 6, y + 4);
+      ctx.fillStyle = ink;
+      ctx.textAlign = "right";
+      ctx.fillText(yLabel(v), pad.left - 10, y);
+    });
+
+    const ticks = buildStatsTimeTicks(chart.fromTs, chart.toTs, Math.max(2, Math.floor(plotW / 86)));
+    ctx.textAlign = "center";
+    let lastRight = -Infinity;
+    ticks.forEach((tick) => {
+      const label = formatStatsTick(tick);
+      const w = ctx.measureText(label).width;
+      const x = Math.min(Math.max(xOf(tick.t), pad.left + w / 2), width - pad.right - w / 2);
+      if (x - w / 2 < lastRight + 10) return;
+      lastRight = x + w / 2;
+      ctx.fillStyle = ink;
+      ctx.fillText(label, x, height - pad.bottom / 2 + 2);
+    });
+
+    const baseY = yOf(0);
+    chart.series.forEach((set) => {
+      set.segments.forEach((seg) => {
+        if (seg.length === 1) {
+          ctx.beginPath();
+          ctx.arc(xOf(seg[0].t), yOf(seg[0].y), 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = set.color;
+          ctx.fill();
+          return;
+        }
+        const trace = () => {
+          ctx.beginPath();
+          seg.forEach((p, i) => (i === 0 ? ctx.moveTo(xOf(p.t), yOf(p.y)) : ctx.lineTo(xOf(p.t), yOf(p.y))));
+        };
+        trace();
+        ctx.lineTo(xOf(seg[seg.length - 1].t), baseY);
+        ctx.lineTo(xOf(seg[0].t), baseY);
+        ctx.closePath();
+        const wash = ctx.createLinearGradient(0, pad.top, 0, baseY);
+        wash.addColorStop(0, statsAlpha(set.color, 0.2));
+        wash.addColorStop(1, statsAlpha(set.color, 0));
+        ctx.fillStyle = wash;
+        ctx.fill();
+
+        trace();
+        ctx.strokeStyle = set.color;
+        ctx.lineWidth = 2;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.stroke();
+      });
+    });
+
+    const drawMarker = (t, y, color) => {
+      ctx.beginPath();
+      ctx.arc(xOf(t), yOf(y), 6, 0, Math.PI * 2);
+      ctx.fillStyle = surface;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(xOf(t), yOf(y), 4, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    };
+
+    if (hoverIndex == null) {
+      chart.series.forEach((set) => {
+        const lastPoint = set.points[set.points.length - 1];
+        if (lastPoint) drawMarker(lastPoint.t, lastPoint.y, set.color);
+      });
+      return;
     }
 
-    ctx.fillText(formatChartTick(fromTs), pad.left, height - 8);
-    ctx.fillText(formatChartTick(toTs), width - pad.right - 70, height - 8);
-
-    series.forEach((set) => {
-      const pts = (set.points || []).filter((p) => p.y != null && !Number.isNaN(p.y));
-      if (!pts.length) return;
-      ctx.beginPath();
-      pts.forEach((p, i) => {
-        const x = xOf(p.t);
-        const y = yOf(p.y);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.lineTo(xOf(pts[pts.length - 1].t), pad.top + plotH);
-      ctx.lineTo(xOf(pts[0].t), pad.top + plotH);
-      ctx.closePath();
-      ctx.fillStyle = `${set.color}22`;
-      ctx.fill();
-
-      ctx.beginPath();
-      pts.forEach((p, i) => {
-        const x = xOf(p.t);
-        const y = yOf(p.y);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.strokeStyle = set.color;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+    const t = chart.times[hoverIndex];
+    const x = Math.round(xOf(t)) + 0.5;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x, pad.top);
+    ctx.lineTo(x, baseY);
+    ctx.stroke();
+    chart.series.forEach((set) => {
+      const y = set.byTime.get(t);
+      if (y != null) drawMarker(t, y, set.color);
     });
   }
 
-  function formatChartTick(ts) {
-    try {
-      const d = new Date(Number(ts));
-      const sameDaySpan = statsRange === "24h";
-      return sameDaySpan
-        ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-        : d.toLocaleDateString([], { day: "2-digit", month: "2-digit" });
-    } catch {
-      return "";
+  function hideStatsTooltip(canvas) {
+    const tip = canvas.parentElement?.querySelector(".stats-tooltip");
+    if (tip) tip.hidden = true;
+  }
+
+  function showStatsHover(canvas, index) {
+    const chart = canvas.__chart;
+    if (!chart || index == null) {
+      if (chart && chart.hoverIndex != null) paintStatsChart(canvas, null);
+      hideStatsTooltip(canvas);
+      return;
     }
+    paintStatsChart(canvas, index);
+
+    const wrap = canvas.parentElement;
+    let tip = wrap.querySelector(".stats-tooltip");
+    if (!tip) {
+      tip = document.createElement("div");
+      tip.className = "stats-tooltip";
+      tip.setAttribute("role", "status");
+      wrap.appendChild(tip);
+    }
+    tip.replaceChildren();
+
+    const t = chart.times[index];
+    const locale = statsLocale();
+    const head = document.createElement("div");
+    head.className = "stats-tip-time";
+    const start = new Date(t).toLocaleString(locale, {
+      weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false
+    });
+    head.textContent = chart.bucketMs
+      ? `${start} – ${new Date(t + chart.bucketMs).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false })}`
+      : start;
+    tip.appendChild(head);
+
+    chart.series.forEach((set) => {
+      const y = set.byTime.get(t);
+      if (y == null) return;
+      const row = document.createElement("div");
+      row.className = "stats-tip-row";
+      const key = document.createElement("i");
+      key.className = "stats-tip-key";
+      key.style.background = set.color;
+      const value = document.createElement("strong");
+      value.textContent = formatStatsValue(chart, y);
+      const name = document.createElement("span");
+      name.textContent = set.label;
+      row.append(key, value, name);
+      tip.appendChild(row);
+    });
+
+    tip.hidden = false;
+    const x = chart.xOf(t);
+    const tipW = tip.offsetWidth;
+    const left = x + 14 + tipW > chart.width ? x - 14 - tipW : x + 14;
+    tip.style.left = `${Math.max(0, left)}px`;
+    tip.style.top = `${chart.pad.top}px`;
+  }
+
+  function nearestStatsIndex(chart, offsetX) {
+    const t = chart.fromTs + ((offsetX - chart.pad.left) / chart.plotW) * (chart.toTs - chart.fromTs);
+    const times = chart.times;
+    let lo = 0;
+    let hi = times.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (times[mid] < t) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo > 0 && Math.abs(times[lo - 1] - t) <= Math.abs(times[lo] - t) ? lo - 1 : lo;
+  }
+
+  /** Bound once per canvas; handlers read the latest chart state stored on the canvas. */
+  function bindStatsChartInteractions(canvasId) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || canvas.__statsBound) return;
+    canvas.__statsBound = true;
+
+    canvas.addEventListener("pointermove", (event) => {
+      const chart = canvas.__chart;
+      if (!chart || !chart.pad) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      if (x < chart.pad.left - 8 || x > chart.width - chart.pad.right + 8) {
+        showStatsHover(canvas, null);
+        return;
+      }
+      showStatsHover(canvas, nearestStatsIndex(chart, x));
+    });
+    canvas.addEventListener("pointerleave", () => showStatsHover(canvas, null));
+    canvas.addEventListener("blur", () => showStatsHover(canvas, null));
+    canvas.addEventListener("focus", () => {
+      const chart = canvas.__chart;
+      if (chart) showStatsHover(canvas, chart.times.length - 1);
+    });
+    canvas.addEventListener("keydown", (event) => {
+      const chart = canvas.__chart;
+      if (!chart) return;
+      const lastIndex = chart.times.length - 1;
+      const current = chart.hoverIndex ?? lastIndex;
+      const jump = Math.max(1, Math.round(chart.times.length / 24));
+      const next = {
+        ArrowLeft: current - 1,
+        ArrowRight: current + 1,
+        PageUp: current - jump,
+        PageDown: current + jump,
+        Home: 0,
+        End: lastIndex
+      }[event.key];
+      if (next == null) return;
+      event.preventDefault();
+      showStatsHover(canvas, Math.max(0, Math.min(lastIndex, next)));
+    });
   }
 
   function hideToolsPanels() {
@@ -1457,8 +2267,9 @@
       if (chevron) {
         chevron.textContent = collapsed ? "▸" : "▾";
       }
-      const name = section.dataset.category || "";
-      categoryOpenState[`${containerId}:${name}`] = !collapsed;
+      if (section.dataset.stateKey) {
+        categoryOpenState[section.dataset.stateKey] = !collapsed;
+      }
     });
   }
 
@@ -1473,7 +2284,7 @@
     iniSection?.classList.toggle("hidden", isSandbox);
     sandboxSection?.classList.toggle("hidden", !isSandbox);
     if (isSandbox && !currentSandboxPath) {
-      sendToCSharp("load_sandbox");
+      requestSandboxLoad("", false);
     }
   }
 
@@ -1502,6 +2313,152 @@
     }
     sendToCSharp("update_server");
   };
+
+  function setSteamCmdDownloadStatus(message, isError = false) {
+    const status = document.getElementById("settings-steamcmd-status");
+    const row = document.getElementById("settings-steamcmd-hint-row");
+    if (status) {
+      status.textContent = message || "";
+      status.classList.toggle("warning", isError);
+    }
+    if (row) {
+      row.classList.toggle("hidden", !message);
+    }
+  }
+
+  function handleCSharpSteamcmdInfo(message) {
+    const payload = message.payload || {};
+    lastSteamCmdInfo = {
+      found: Boolean(payload.found),
+      effectivePath: payload.effectivePath || "",
+      usingFallback: Boolean(payload.usingFallback)
+    };
+    if (lastSteamCmdInfo.found) {
+      lastSteamCmdFailure = "";
+    }
+    renderSteamCmdInfo();
+  }
+
+  function renderSteamCmdInfo() {
+    if (!lastSteamCmdInfo || steamCmdDownloadActive) {
+      return;
+    }
+
+    const { found, effectivePath, usingFallback } = lastSteamCmdInfo;
+    steamCmdFound = found;
+
+    const button = document.getElementById("settings-steamcmd-download");
+    if (button) {
+      button.classList.toggle("hidden", found);
+      button.disabled = false;
+    }
+    const useFound = document.getElementById("settings-steamcmd-use-found");
+    if (useFound) {
+      useFound.classList.toggle("hidden", !(found && usingFallback));
+      useFound.disabled = false;
+    }
+
+    if (found) {
+      setSteamCmdDownloadStatus(fillTemplate("settings.steamCmdFound", { path: effectivePath }));
+    } else {
+      // A failure text comes from C# already localized; keep it instead of the generic hint.
+      setSteamCmdDownloadStatus(lastSteamCmdFailure || tr("settings.steamCmdMissing"), true);
+    }
+  }
+
+  function setSteamCmdDownloadBusy(active) {
+    steamCmdDownloadActive = active;
+    const button = document.getElementById("settings-steamcmd-download");
+    if (button) {
+      button.disabled = active;
+      button.classList.toggle("hidden", active || steamCmdFound);
+    }
+    const cancel = document.getElementById("settings-steamcmd-cancel");
+    if (cancel) {
+      cancel.disabled = false;
+      cancel.classList.toggle("hidden", !active);
+    }
+    if (active) {
+      document.getElementById("settings-steamcmd-use-found")?.classList.add("hidden");
+    }
+  }
+
+  function handleCSharpSteamcmdPathSaved(message) {
+    const payload = message.payload || {};
+    if (payload.success === false) {
+      // C# sends steamcmd_info right after, which re-enables the button.
+      showToast(payload.message || "", false);
+      return;
+    }
+    const path = payload.path || "";
+    if (path) {
+      setInputValue("settings-steamcmd-path", path);
+    }
+  }
+
+  function dropModAddSteamCmdDownloadButton() {
+    if (modAddPreview) {
+      modAddPreview.steamCmdMissing = false;
+    }
+    document.getElementById("mod-add-download-steamcmd")?.closest(".button-row")?.remove();
+  }
+
+  function handleCSharpSteamcmdDownloadStatus(message) {
+    const payload = message.payload || {};
+    const active = Boolean(payload.active);
+    const success = Boolean(payload.success);
+    const text = payload.message || "";
+    setSteamCmdDownloadBusy(active);
+
+    if (active) {
+      lastSteamCmdFailure = "";
+      if (text) {
+        setSteamCmdDownloadStatus(text, false);
+        if (pendingModAddRetryInput !== null) {
+          setModAddStatus(text);
+        }
+      }
+      return;
+    }
+
+    const startedFromModAdd = pendingModAddRetryInput !== null;
+    const retryInput = pendingModAddRetryInput;
+    pendingModAddRetryInput = null;
+
+    if (success) {
+      lastSteamCmdFailure = "";
+      lastSteamCmdInfo = {
+        found: true,
+        effectivePath: payload.path || lastSteamCmdInfo?.effectivePath || ""
+      };
+      renderSteamCmdInfo();
+      showToast(text || tr("settings.steamCmdInstalled"), true);
+
+      // The preview's download offer is stale now, whether or not it is retried below.
+      dropModAddSteamCmdDownloadButton();
+      const currentInput = document.getElementById("mod-add-input")?.value.trim() || "";
+      if (retryInput && currentInput === retryInput) {
+        requestModAddPreview();
+      } else if (startedFromModAdd && text) {
+        setModAddStatus(text);
+      }
+      return;
+    }
+
+    lastSteamCmdFailure = text;
+    if (lastSteamCmdInfo) {
+      renderSteamCmdInfo();
+    } else if (text) {
+      setSteamCmdDownloadStatus(text, true);
+    }
+    document.getElementById("mod-add-download-steamcmd")?.removeAttribute("disabled");
+    if (startedFromModAdd) {
+      setModAddStatus(text, true);
+    }
+    if (text) {
+      showToast(text, false);
+    }
+  }
 
   function setBackupProgressModal(active, done, file, total, percent) {
     const modal = document.getElementById("backup-progress-modal");
@@ -1584,12 +2541,33 @@
   }
 
   window.confirmManualRestart = function confirmManualRestart() {
+    if (lastServerStatus && lastServerStatus.rconConfigured === false) {
+      const message = tr("server.rconRequiredRestart");
+      showToast(message, false, 9000);
+      appendServerConsoleLine(message);
+      return;
+    }
     if (confirm(tr("server.confirmRestart"))) {
       sendToCSharp("manual_restart");
     }
   };
 
+  window.requestStopServer = function requestStopServer() {
+    if (lastServerStatus && lastServerStatus.rconConfigured === false) {
+      const message = tr("server.rconRequiredStop");
+      showToast(message, false, 9000);
+      appendServerConsoleLine(message);
+      return;
+    }
+    appendServerConsoleLine("> stop_server");
+    sendToCSharp("stop_server");
+  };
+
   window.requestStartServer = function requestStartServer() {
+    const startBtn = document.getElementById("btn-server-start");
+    if (startBtn && startBtn.disabled) {
+      return;
+    }
     appendServerConsoleLine("> start_server");
     sendToCSharp("start_server");
   };
@@ -1604,6 +2582,11 @@
   };
 
   window.showToast = showToast;
+
+  window.useAutoZomboidPath = function useAutoZomboidPath() {
+    pendingZomboidDataPath = null;
+    window.sendToCSharp("use_auto_zomboid_path");
+  };
 
   let modViewMode = "list";
   let lastModListPayload = null;
@@ -1960,7 +2943,7 @@
     adminCommandsLoading = true;
     const list = document.getElementById("admin-cmd-list");
     if (list && !list.children.length) {
-      list.innerHTML = `<p class="muted">${tr("adminCmd.loading") || "Loading…"}</p>`;
+      list.innerHTML = `<p class="muted">${tr("adminCmd.loading")}</p>`;
     }
     // file:// fetch is blocked in WebView2 — load via the C# bridge instead.
     sendToCSharp("get_admin_commands");
@@ -1978,12 +2961,12 @@
         : payload.data;
       adminCommandsData = (json && json.commands) || [];
       if (!adminCommandsData.length) {
-        showAdminCommandsLoadFailed("empty commands list");
+        showAdminCommandsLoadFailed(tr("adminCmd.emptyList"));
         return;
       }
       renderAdminCommands();
     } catch (err) {
-      showAdminCommandsLoadFailed(err?.message || "parse error");
+      showAdminCommandsLoadFailed(err?.message || tr("adminCmd.parseError"));
     }
   }
 
@@ -2281,13 +3264,6 @@
       i = hit + needle.length;
     }
     return out;
-  }
-
-  function fillTemplate(key, vars) {
-    return Object.keys(vars).reduce(
-      (s, k) => s.replaceAll(`{${k}}`, String(vars[k])),
-      tr(key)
-    );
   }
 
   function renderLogTable(page) {
@@ -2633,6 +3609,9 @@
   }
 
   let cachedPlayers = [];
+  let playerListLoaded = false;
+  let cachedWhitelistUsers = [];
+  const ACCESS_LEVELS = ["admin", "moderator", "overseer", "gm", "observer", "none"];
 
   function escapeHtml(text) {
     return String(text ?? "")
@@ -2642,12 +3621,77 @@
       .replace(/"/g, "&quot;");
   }
 
+  function sameName(a, b) {
+    const left = String(a || "").trim().toLowerCase();
+    return left !== "" && left === String(b || "").trim().toLowerCase();
+  }
+
+  function findWhitelistUser(name) {
+    return cachedWhitelistUsers.find((u) => sameName(u.username, name)) || null;
+  }
+
+  /** Access level from the world DB, or null when the account is not known there. */
+  function currentAccessLevel(name) {
+    const user = findWhitelistUser(name);
+    if (!user) return null;
+    const level = String(user.accessLevel || "").trim().toLowerCase();
+    return level === "" || level === "user" || level === "player" ? "none" : level;
+  }
+
+  function accessBadgeHtml(level) {
+    if (!level || level === "none") return "";
+    return `<span class="access-badge is-elevated" title="${escapeHtml(`${tr("whitelist.access")}: ${level}`)}">${escapeHtml(level)}</span>`;
+  }
+
+  function accessLevelLabel(level) {
+    return level === "none" ? tr("players.levelNone") : level;
+  }
+
+  function lookupSteamId(name) {
+    return cachedPlayers.find((p) => sameName(p.name, name))?.steamId
+      || findWhitelistUser(name)?.steamId
+      || "";
+  }
+
+  function playerActionMenuHtml(p) {
+    const current = currentAccessLevel(p.name);
+    const accessOptions = ACCESS_LEVELS.map((level) => {
+      const isCurrent = current === level;
+      const label = isCurrent
+        ? `${accessLevelLabel(level)} (${tr("players.currentMark")})`
+        : accessLevelLabel(level);
+      return `<option value="access:${level}"${isCurrent ? " disabled" : ""}>${escapeHtml(label)}</option>`;
+    }).join("");
+    return `<select class="player-action-menu select-sm" aria-label="${escapeHtml(tr("players.actionsMenu"))}">
+          <option value="">${tr("players.actionsMenu")}</option>
+          <optgroup label="${escapeHtml(tr("players.groupModeration"))}">
+            <option value="kick">${tr("players.kick")}</option>
+            <option value="ban">${tr("players.ban")}</option>
+            ${p.steamId ? `<option value="banid">${tr("players.banId")}</option>` : ""}
+          </optgroup>
+          <optgroup label="${escapeHtml(tr("players.level"))}">${accessOptions}</optgroup>
+          <optgroup label="${escapeHtml(tr("players.groupCheats"))}">
+            <option value="god_on">${tr("players.godOn")}</option>
+            <option value="god_off">${tr("players.godOff")}</option>
+            <option value="inv_on">${tr("players.invOn")}</option>
+            <option value="inv_off">${tr("players.invOff")}</option>
+          </optgroup>
+          <optgroup label="${escapeHtml(tr("players.menuMore"))}">
+            <option value="teleport_to">${tr("players.teleport")}…</option>
+            <option value="additem">${tr("players.addItem")}…</option>
+            <option value="addxp">${tr("players.addXp")}…</option>
+          </optgroup>
+        </select>`;
+  }
+
   function renderPlayerRows(containerId, players, selectable) {
     const container = document.getElementById(containerId);
     if (!container) {
       return;
     }
-    const filter = (document.getElementById("pm-search")?.value || "").trim().toLowerCase();
+    const filter = selectable
+      ? (document.getElementById("pm-search")?.value || "").trim().toLowerCase()
+      : "";
     const list = (players || []).filter((p) => {
       if (!filter) return true;
       const name = String(p.name || "").toLowerCase();
@@ -2661,32 +3705,22 @@
     container.innerHTML = "";
     list.forEach((p) => {
       const row = document.createElement("div");
-      row.className = "player-row";
-      const status = p.status || "online";
+      row.className = selectable ? "player-row" : "player-row is-static";
+      row.dataset.player = p.name || "";
+      const details = p.steamId ? `Steam: ${escapeHtml(p.steamId)}` : escapeHtml(p.raw || "");
       row.innerHTML = `
         <div class="player-row-main">
           <strong>${escapeHtml(p.name || "–")}</strong>
-          <div class="muted">${p.steamId ? `Steam: ${escapeHtml(p.steamId)}` : escapeHtml(p.raw || "")}</div>
-          <div class="muted">${tr("players.status")}: ${escapeHtml(status)}</div>
+          ${details ? `<div class="muted">${details}</div>` : ""}
         </div>
-        ${selectable ? `<select class="player-action-menu btn-sm" data-player="${escapeHtml(p.name || "")}" data-steamid="${escapeHtml(p.steamId || "")}">
-          <option value="">${tr("players.actionsMenu")}</option>
-          <option value="kick">${tr("players.kick")}</option>
-          <option value="ban">${tr("players.ban")}</option>
-          <option value="banid">${tr("players.banId")}</option>
-          <option value="setaccess">${tr("players.setAccess")}</option>
-          <option value="god_on">${tr("players.godOn")}</option>
-          <option value="god_off">${tr("players.godOff")}</option>
-          <option value="inv_on">${tr("players.invOn")}</option>
-          <option value="inv_off">${tr("players.invOff")}</option>
-          <option value="teleport_to">${tr("players.teleport")}</option>
-          <option value="additem">${tr("players.addItem")}</option>
-          <option value="addxp">${tr("players.addXp")}</option>
-        </select>` : ""}`;
+        <div class="player-row-side">
+          ${accessBadgeHtml(currentAccessLevel(p.name))}
+          ${selectable ? playerActionMenuHtml(p) : ""}
+        </div>`;
       if (selectable) {
-        row.querySelector(".player-row-main")?.addEventListener("click", () => {
-          const input = document.getElementById("pm-player");
-          if (input) input.value = p.name || "";
+        row.addEventListener("click", (ev) => {
+          if (ev.target.closest(".player-action-menu")) return;
+          selectPlayer(p.name || "", p.steamId || "");
         });
         row.querySelector(".player-action-menu")?.addEventListener("change", (ev) => {
           const select = ev.target;
@@ -2698,6 +3732,7 @@
       }
       container.appendChild(row);
     });
+    syncSelectedPlayer(false);
   }
 
   function renderWhitelist(payload) {
@@ -2727,25 +3762,69 @@
     }
     list.innerHTML = users.map((u) => {
       const bits = [];
-      if (u.accessLevel) bits.push(`${tr("whitelist.access")}: ${escapeHtml(u.accessLevel)}`);
       if (u.steamId) bits.push(`Steam: ${escapeHtml(u.steamId)}`);
       if (u.banned) bits.push(tr("whitelist.banned"));
       if (u.extra) bits.push(escapeHtml(u.extra));
-      return `<div class="player-row">
+      return `<div class="player-row" data-player="${escapeHtml(u.username || "")}" data-steamid="${escapeHtml(u.steamId || "")}">
         <div class="player-row-main">
           <strong>${escapeHtml(u.username || "")}</strong>
           <div class="muted">${bits.join(" · ") || "–"}</div>
         </div>
-        <button type="button" class="btn secondary btn-sm" data-wl-remove="${escapeHtml(u.username || "")}">${tr("whitelist.remove")}</button>
+        <div class="player-row-side">
+          ${accessBadgeHtml(currentAccessLevel(u.username))}
+          <button type="button" class="btn secondary btn-sm" data-wl-remove="${escapeHtml(u.username || "")}">${tr("whitelist.remove")}</button>
+        </div>
       </div>`;
     }).join("");
+    syncSelectedPlayer(false);
+  }
+
+  /** Puts a player into the Actions card and highlights them in both lists. */
+  function selectPlayer(name, steamId) {
+    const input = document.getElementById("pm-player");
+    // A reason typed for one player must not ride along with an action on the next one.
+    if (input && !sameName(input.value, name)) {
+      const reason = document.getElementById("pm-reason");
+      if (reason) reason.value = "";
+    }
+    if (input) input.value = name || "";
+    const steam = document.getElementById("pm-steamid");
+    if (steam) steam.value = steamId || lookupSteamId(name);
+    syncSelectedPlayer(true);
+  }
+
+  function syncSelectedPlayer(updateLevelSelect) {
+    const name = document.getElementById("pm-player")?.value?.trim() || "";
+    document.querySelectorAll("#players-list .player-row, #whitelist-list .player-row").forEach((row) => {
+      row.classList.toggle("is-selected", sameName(row.dataset.player, name));
+    });
+    const current = name ? currentAccessLevel(name) : null;
+    const label = document.getElementById("pm-current-level");
+    if (label) {
+      label.textContent = !name
+        ? ""
+        : current
+          ? tr("players.currentLevel").replaceAll("{level}", accessLevelLabel(current))
+          : tr("players.levelUnknown");
+    }
+    const levelSelect = document.getElementById("pm-level");
+    if (updateLevelSelect && levelSelect) {
+      levelSelect.value = current && ACCESS_LEVELS.includes(current) ? current : "";
+    }
+  }
+
+  function focusPlayerActionField(fieldId) {
+    const card = document.getElementById("pm-actions-card");
+    card?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const field = document.getElementById(fieldId);
+    field?.focus();
+    showToast(tr("players.completeBelow"), true);
   }
 
   function runPlayerMenuAction(action, player) {
     const name = player?.name || "";
     const steamId = player?.steamId || "";
-    const input = document.getElementById("pm-player");
-    if (input) input.value = name;
+    selectPlayer(name, steamId);
 
     const send = (act, extra = {}) => {
       sendToCSharp("player_action", {
@@ -2753,62 +3832,56 @@
         player: name,
         steamId,
         reason: document.getElementById("pm-reason")?.value?.trim() || "",
-        level: document.getElementById("pm-level")?.value || "",
-        targetPlayer: document.getElementById("pm-target")?.value?.trim() || "",
-        itemId: document.getElementById("pm-item")?.value?.trim() || "",
-        quantity: document.getElementById("pm-qty")?.value || "1",
-        skill: document.getElementById("pm-skill")?.value || "",
-        xpAmount: document.getElementById("pm-xp")?.value || "",
         ...extra
       });
     };
 
-    if (action === "kick") {
-      if (confirm(tr("players.confirmKick"))) send("kick");
+    if (action.startsWith("access:")) {
+      const level = action.slice("access:".length);
+      if (!ACCESS_LEVELS.includes(level)) return;
+      const levelSelect = document.getElementById("pm-level");
+      if (levelSelect) levelSelect.value = level;
+      send("setaccess", { level });
       return;
     }
-    if (action === "ban") {
-      if (confirm(tr("players.confirmBan"))) send("ban");
-      return;
-    }
-    if (action === "banid") {
-      if (!steamId) {
-        showToast(tr("players.noSteamId"), false);
+
+    switch (action) {
+      case "kick":
+        if (confirm(tr("players.confirmKick"))) send("kick");
         return;
-      }
-      if (confirm(tr("players.confirmBan"))) send("banid");
-      return;
-    }
-    if (action === "setaccess") {
-      send("setaccess");
-      return;
-    }
-    if (action === "god_on") {
-      send("godmode", { flag: "-true" });
-      return;
-    }
-    if (action === "god_off") {
-      send("godmode", { flag: "-false" });
-      return;
-    }
-    if (action === "inv_on") {
-      send("invisible", { flag: "-true" });
-      return;
-    }
-    if (action === "inv_off") {
-      send("invisible", { flag: "-false" });
-      return;
-    }
-    if (action === "teleport_to") {
-      send("teleport_to");
-      return;
-    }
-    if (action === "additem") {
-      send("additem");
-      return;
-    }
-    if (action === "addxp") {
-      send("addxp");
+      case "ban":
+        if (confirm(tr("players.confirmBan"))) send("ban");
+        return;
+      case "banid":
+        if (!steamId) {
+          showToast(tr("players.noSteamId"), false);
+          return;
+        }
+        if (confirm(tr("players.confirmBan"))) send("banid");
+        return;
+      case "god_on":
+        send("godmode", { flag: "-true" });
+        return;
+      case "god_off":
+        send("godmode", { flag: "-false" });
+        return;
+      case "inv_on":
+        send("invisible", { flag: "-true" });
+        return;
+      case "inv_off":
+        send("invisible", { flag: "-false" });
+        return;
+      case "teleport_to":
+        focusPlayerActionField("pm-target");
+        return;
+      case "additem":
+        focusPlayerActionField("pm-item");
+        return;
+      case "addxp":
+        focusPlayerActionField("pm-xp");
+        return;
+      default:
+        return;
     }
   }
 
@@ -2975,45 +4048,63 @@
       tile.addEventListener("click", () => tile.classList.toggle("selected"));
     });
 
+    const fieldValue = (id) => document.getElementById(id)?.value?.trim() || "";
+    const PLAYER_ACTIONS = new Set(["kick", "ban", "unban", "setaccess", "godmode", "invisible", "teleport_to", "additem", "addxp"]);
+    const STEAM_ID_ACTIONS = new Set(["banid", "unbanid"]);
+
     const sendAction = (action, extra = {}) => {
-      const player = document.getElementById("pm-player")?.value?.trim() || "";
-      const reason = document.getElementById("pm-reason")?.value?.trim() || "";
-      const level = document.getElementById("pm-level")?.value || "";
-      const password = document.getElementById("pm-password")?.value?.trim() || "";
-      const steamId = (cachedPlayers.find((p) => p.name === player)?.steamId) || "";
-      sendToCSharp("player_action", {
+      const payload = {
         action,
-        player,
-        reason,
-        level,
-        password,
-        steamId,
-        targetPlayer: document.getElementById("pm-target")?.value?.trim() || "",
-        itemId: document.getElementById("pm-item")?.value?.trim() || "",
+        player: fieldValue("pm-player"),
+        reason: fieldValue("pm-reason"),
+        level: document.getElementById("pm-level")?.value || "",
+        steamId: fieldValue("pm-steamid"),
+        targetPlayer: fieldValue("pm-target"),
+        itemId: fieldValue("pm-item"),
         quantity: document.getElementById("pm-qty")?.value || "1",
         skill: document.getElementById("pm-skill")?.value || "",
         xpAmount: document.getElementById("pm-xp")?.value || "",
         ...extra
-      });
+      };
+      if (PLAYER_ACTIONS.has(action) && !payload.player) {
+        showToast(tr("players.selectFirst"), false);
+        document.getElementById("pm-player")?.focus();
+        return false;
+      }
+      if (STEAM_ID_ACTIONS.has(action) && !payload.steamId) {
+        showToast(tr("players.noSteamId"), false);
+        document.getElementById("pm-steamid")?.focus();
+        return false;
+      }
+      if (action === "setaccess" && !payload.level) {
+        showToast(tr("players.chooseLevelFirst"), false);
+        document.getElementById("pm-level")?.focus();
+        return false;
+      }
+      sendToCSharp("player_action", payload);
+      return true;
     };
 
     document.getElementById("pm-search")?.addEventListener("input", () => {
       renderPlayerRows("players-list", cachedPlayers, true);
     });
 
-    document.getElementById("pm-kick")?.addEventListener("click", () => {
-      if (confirm(tr("players.confirmKick"))) {
-        sendAction("kick");
-      }
+    document.getElementById("pm-player")?.addEventListener("input", () => {
+      const steam = document.getElementById("pm-steamid");
+      if (steam) steam.value = lookupSteamId(fieldValue("pm-player"));
+      // Typing keeps the level the user picked; only a click on a player preselects their current level.
+      syncSelectedPlayer(false);
     });
-    document.getElementById("pm-ban")?.addEventListener("click", () => {
-      if (confirm(tr("players.confirmBan"))) {
-        sendAction("ban");
-      }
-    });
-    document.getElementById("pm-banid")?.addEventListener("click", () => {
-      if (confirm(tr("players.confirmBan"))) sendAction("banid");
-    });
+
+    // Ask for confirmation only when the action can actually be sent; otherwise sendAction explains what is missing.
+    const confirmThenSend = (action, questionKey, requiredFieldId) => {
+      if (fieldValue(requiredFieldId) && !confirm(tr(questionKey))) return;
+      sendAction(action);
+    };
+
+    document.getElementById("pm-kick")?.addEventListener("click", () => confirmThenSend("kick", "players.confirmKick", "pm-player"));
+    document.getElementById("pm-ban")?.addEventListener("click", () => confirmThenSend("ban", "players.confirmBan", "pm-player"));
+    document.getElementById("pm-banid")?.addEventListener("click", () => confirmThenSend("banid", "players.confirmBan", "pm-steamid"));
     document.getElementById("pm-unban")?.addEventListener("click", () => sendAction("unban"));
     document.getElementById("pm-unbanid")?.addEventListener("click", () => sendAction("unbanid"));
     document.getElementById("pm-access")?.addEventListener("click", () => sendAction("setaccess"));
@@ -3024,8 +4115,6 @@
     document.getElementById("pm-teleport")?.addEventListener("click", () => sendAction("teleport_to"));
     document.getElementById("pm-additem")?.addEventListener("click", () => sendAction("additem"));
     document.getElementById("pm-addxp")?.addEventListener("click", () => sendAction("addxp"));
-    document.getElementById("pm-wl-add")?.addEventListener("click", () => sendAction("whitelist_add"));
-    document.getElementById("pm-wl-remove")?.addEventListener("click", () => sendAction("whitelist_remove"));
     document.getElementById("wl-add-btn")?.addEventListener("click", () => {
       const player = document.getElementById("wl-username")?.value?.trim() || "";
       const password = document.getElementById("wl-password")?.value?.trim() || "";
@@ -3033,11 +4122,19 @@
         showToast(tr("whitelist.needNamePass"), false);
         return;
       }
+      if (password.includes('"')) {
+        showToast(tr("whitelist.passwordQuote"), false);
+        return;
+      }
       sendToCSharp("player_action", { action: "whitelist_add", player, password });
     });
     document.getElementById("whitelist-list")?.addEventListener("click", (ev) => {
       const btn = ev.target.closest("[data-wl-remove]");
-      if (!btn) return;
+      if (!btn) {
+        const row = ev.target.closest(".player-row[data-player]");
+        if (row) selectPlayer(row.dataset.player || "", row.dataset.steamid || "");
+        return;
+      }
       const name = btn.getAttribute("data-wl-remove") || "";
       if (!name) return;
       const ok = confirm((tr("whitelist.confirmRemove") || "").replaceAll("{name}", name));
@@ -3103,36 +4200,72 @@
       if (stats) {
         stats.textContent = "";
       }
+      if (source) {
+        source.textContent = "";
+      }
+      const warnings = document.getElementById("mod-list-warnings");
+      if (warnings) {
+        warnings.textContent = "";
+      }
       return;
     }
 
-    if (payload.mappings) {
-      applyManualModMappings(payload.mappings);
-    }
     if (source) {
-      source.textContent = payload.path ? `Quelle: ${payload.path}` : "";
+      source.textContent = payload.path ? `${tr("mod.source")}: ${payload.path}` : "";
     }
     if (stats) {
-      stats.textContent = `Workshop-IDs: ${payload.workshopCount ?? 0} · Mod-IDs: ${payload.modCount ?? 0} · Einträge: ${(payload.mods || []).length}`;
+      stats.textContent = [
+        `${tr("mod.modIds")}: ${payload.modCount ?? 0}`,
+        `${tr("mod.workshopIds")}: ${payload.workshopCount ?? 0}`,
+        `${tr("mod.linked")}: ${payload.linkedCount ?? 0}`,
+        `${tr("mod.local")}: ${payload.localCount ?? 0}`,
+        `${tr("mod.unconfigured")}: ${payload.unconfiguredCount ?? 0}`,
+        `${tr("mod.unknownCount")}: ${payload.unknownCount ?? 0}`
+      ].join(" · ");
+    }
+
+    const warningsEl = document.getElementById("mod-list-warnings");
+    if (warningsEl) {
+      const warningCount = Number(payload.warningCount ?? 0);
+      warningsEl.textContent = warningCount > 0
+        ? tr("mod.warningCount").replace("{count}", String(warningCount))
+        : "";
+      warningsEl.style.color = warningCount > 0 ? "var(--warning)" : "";
     }
 
     const isList = modViewMode === "list";
     container.className = isList ? "mod-tiles list-mode compact" : "mod-tiles tiles-mode";
     container.innerHTML = "";
 
-    const mods = payload.mods || [];
+    const mods = Array.isArray(payload.mods) ? payload.mods : [];
     if (!mods.length) {
-      container.innerHTML = `<p class="muted">${tr("mod.none")}</p>`;
-      return;
+      const empty = document.createElement("p");
+      empty.className = "muted";
+      empty.textContent = tr("mod.none");
+      container.appendChild(empty);
     }
 
     mods.forEach((mod) => {
-      const title = mod.name || mod.modId || mod.workshopId || "Unknown mod";
-      const ids = Array.isArray(mod.modIds) && mod.modIds.length
-        ? mod.modIds
-        : (mod.modId ? [mod.modId] : []);
+      const title = mod.name || mod.modId || mod.workshopId || tr("mod.unknown");
+      const modId = String(mod.modId || "");
       const badge = mod.manualMapping
-        ? `<span class="mod-pack-badge">${tr("modMapping.pack")}</span>`
+        ? `<span class="mod-pack-badge">${tr("mod.statusManual")}</span>`
+        : "";
+      const unconfigured = mod.status === "unconfigured";
+      const linkLabel = unconfigured
+        ? tr("mod.statusUnconfigured")
+        : mod.steamUrl
+          ? tr("mod.openSteam")
+          : mod.status === "local"
+            ? tr("mod.statusLocal")
+            : mod.status === "ambiguous"
+              ? tr("mod.statusAmbiguous")
+              : tr("mod.statusUnknown");
+      const steamLink = mod.steamUrl
+        ? `<a href="#" class="mod-row-steam steam-link">${tr("mod.openSteam")}</a>`
+        : "";
+      const statusNote = unconfigured
+        ? `<span class="muted">${tr("mod.statusUnconfigured")}</span> `
         : "";
 
       if (isList) {
@@ -3141,15 +4274,7 @@
         if (mod.manualMapping) {
           row.classList.add("mod-row-bundle");
         }
-        const idsInline = ids.length
-          ? ids.map((id) => `<code>${escapeHtml(id)}</code>`).join(" · ")
-          : "";
-        const idsLine = ids.length > 1 || mod.manualMapping
-          ? `<div class="mod-row-ids muted">${tr("modMapping.modIdsLabel")}: ${idsInline || "–"}</div>`
-          : "";
-        const steamCell = mod.steamUrl
-          ? `<a href="#" class="mod-row-steam steam-link">${tr("mod.openSteam")}</a>`
-          : `<span class="muted mod-row-steam">${tr("mod.noSteam")}</span>`;
+        const steamCell = `${statusNote}${steamLink || `<span class="muted mod-row-steam">${linkLabel}</span>`}`;
         row.innerHTML = `
           <div class="mod-row-main">
             <span class="mod-row-index">#${mod.index}</span>
@@ -3157,7 +4282,7 @@
             <span class="mod-row-workshop muted"><code>${escapeHtml(mod.workshopId || "–")}</code></span>
             ${steamCell}
           </div>
-          ${idsLine}
+          <div class="mod-row-ids muted">${tr("mod.modId")}: <code>${escapeHtml(modId)}</code></div>
         `;
         const link = row.querySelector(".steam-link");
         if (link) {
@@ -3175,16 +4300,13 @@
       if (mod.manualMapping) {
         card.classList.add("mod-card-pack");
       }
-      const idsHtml = ids.length
-        ? ids.map((id) => `<code>${escapeHtml(id)}</code>`).join(" · ")
-        : "<code>–</code>";
-      const steam = mod.steamUrl
-        ? `<a href="#" data-url="${mod.steamUrl}" class="steam-link">${tr("mod.openSteam")}</a>`
-        : `<span class='muted'>${tr("mod.noSteam")}</span>`;
+      const steam = `${statusNote}${mod.steamUrl
+        ? `<a href="#" class="steam-link">${tr("mod.openSteam")}</a>`
+        : `<span class='muted'>${linkLabel}</span>`}`;
       card.innerHTML = `
         <h4>#${mod.index} ${escapeHtml(title)}${badge}</h4>
-        <div class="muted mod-card-meta">${tr("modMapping.modIdsLabel")}: ${idsHtml}</div>
-        <div class="muted mod-card-meta">Workshop: <code>${escapeHtml(mod.workshopId || "–")}</code></div>
+        <div class="muted mod-card-meta">${tr("mod.modId")}: <code>${escapeHtml(modId)}</code></div>
+        <div class="muted mod-card-meta">${tr("mod.workshopId")}: <code>${escapeHtml(mod.workshopId || "–")}</code></div>
         <div class="mod-card-actions">${steam}</div>
       `;
       const cardLink = card.querySelector(".steam-link");
@@ -3196,6 +4318,54 @@
       }
       container.appendChild(card);
     });
+
+    const workshopOnly = Array.isArray(payload.workshopOnly) ? payload.workshopOnly : [];
+    if (workshopOnly.length) {
+      const details = document.createElement("details");
+      details.className = "mod-workshop-only";
+      const summary = document.createElement("summary");
+      summary.textContent = `${tr("mod.workshopOnly")} (${workshopOnly.length}) — ${tr("mod.workshopOnlyHint")}`;
+      details.appendChild(summary);
+
+      workshopOnly.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "mod-row mod-row-workshop-only";
+        row.innerHTML = `
+          <div class="mod-row-main">
+            <span class="mod-row-index">–</span>
+            <span class="mod-row-title">${escapeHtml(item.name || item.workshopId)}</span>
+            <span class="mod-row-workshop muted"><code>${escapeHtml(item.workshopId)}</code></span>
+            <a href="#" class="mod-row-steam steam-link">${tr("mod.openSteam")}</a>
+          </div>
+        `;
+        row.querySelector(".steam-link")?.addEventListener("click", (e) => {
+          e.preventDefault();
+          sendToCSharp("open_url", { url: item.steamUrl });
+        });
+        details.appendChild(row);
+      });
+      container.appendChild(details);
+    }
+
+    const scanRoots = Array.isArray(payload.scanRoots) ? payload.scanRoots : [];
+    if (scanRoots.length) {
+      const details = document.createElement("details");
+      details.className = "mod-scan-roots";
+      const summary = document.createElement("summary");
+      summary.textContent = tr("mod.scannedFolders").replace(
+        "{count}",
+        String(scanRoots.length)
+      );
+      details.appendChild(summary);
+      const list = document.createElement("ul");
+      for (const root of scanRoots) {
+        const item = document.createElement("li");
+        item.textContent = String(root);
+        list.appendChild(item);
+      }
+      details.appendChild(list);
+      container.appendChild(details);
+    }
   }
 
   function showLanguageModal(openSettingsAfter) {
@@ -3218,6 +4388,7 @@
         const lang = select?.value || "en";
         sendToCSharp("set_language", { language: lang });
         applyUiLanguage(lang);
+        reloadLocalizedConfigEntries();
         const settingsLang = document.getElementById("settings-ui-language");
         if (settingsLang) {
           settingsLang.value = lang;
@@ -3237,6 +4408,7 @@
       settingsLang.addEventListener("change", () => {
         sendToCSharp("set_language", { language: settingsLang.value });
         applyUiLanguage(settingsLang.value);
+        reloadLocalizedConfigEntries();
         updateInfoBanners({
           zomboidDataPath: document.getElementById("settings-zomboid-path")?.value || "",
           rconHost: document.getElementById("settings-rcon-host")?.value || "",
@@ -3266,7 +4438,64 @@
         }
       });
     }
-    setupModMappingControls();
+    document.getElementById("mod-locate-workshop")?.addEventListener("click", () => {
+      sendToCSharp("select_workshop_folder");
+    });
+    setupModAddControls();
+  }
+
+  function applyServerControlState() {
+    const status = String(lastServerStatus?.status || "").trim().toLowerCase();
+    const rconOff = lastServerStatus?.rconConfigured === false;
+    const serverActive = status !== "offline";
+
+    const startBlocked = steamCmdUpdateActive
+      || status === "online"
+      || status === "starting"
+      || status === "unverified";
+    const startBtn = document.getElementById("btn-server-start");
+    if (startBtn) {
+      startBtn.disabled = startBlocked;
+      startBtn.classList.toggle("disabled", startBlocked);
+      startBtn.setAttribute("aria-disabled", startBlocked ? "true" : "false");
+      startBtn.title = steamCmdUpdateActive
+        ? tr("steamcmd.busy")
+        : status === "online"
+          ? tr("server.startBlockedOnline")
+          : status === "starting"
+            ? tr("server.startBlockedStarting")
+            : status === "unverified"
+              ? tr("server.startBlockedUnverified")
+              : "";
+    }
+
+    const stopBtn = document.getElementById("btn-server-stop");
+    if (stopBtn) {
+      stopBtn.disabled = steamCmdUpdateActive;
+      stopBtn.classList.toggle("disabled", steamCmdUpdateActive);
+      stopBtn.title = steamCmdUpdateActive
+        ? tr("steamcmd.busy")
+        : serverActive && rconOff ? tr("server.rconRequired") : "";
+    }
+
+    const restartBtn = document.getElementById("btn-server-restart");
+    if (restartBtn) {
+      restartBtn.disabled = steamCmdUpdateActive;
+      restartBtn.classList.toggle("disabled", steamCmdUpdateActive);
+      restartBtn.setAttribute("aria-disabled", steamCmdUpdateActive ? "true" : "false");
+      restartBtn.title = steamCmdUpdateActive
+        ? tr("steamcmd.busy")
+        : serverActive && rconOff ? tr("server.rconRequired") : "";
+    }
+
+    for (const id of ["mod-restart-now", "mod-restart-schedule"]) {
+      const button = document.getElementById(id);
+      if (button) {
+        button.disabled = steamCmdUpdateActive;
+        button.classList.toggle("disabled", steamCmdUpdateActive);
+        button.title = steamCmdUpdateActive ? tr("steamcmd.busy") : "";
+      }
+    }
   }
 
   function applyServerStatus(payload) {
@@ -3284,36 +4513,53 @@
     const lastRestartEl = document.getElementById("server-lastrestart-text");
     const sidebarStatus = document.getElementById("sidebar-status");
 
-    const status = String(payload.status || "").toLowerCase();
-    const startBtn = document.getElementById("btn-server-start");
-    if (startBtn) {
-      startBtn.disabled = false;
-      startBtn.classList.toggle("disabled", false);
-      startBtn.title = status === "online"
-        ? tr("server.startBlockedOnline")
-        : "";
+    const status = String(payload.status || "").trim().toLowerCase();
+    lastServerStatus = payload;
+    const rconOff = payload.rconConfigured === false;
+    const serverActive = status !== "offline";
+    const warningEl = document.getElementById("server-control-warning");
+    if (warningEl) {
+      warningEl.classList.toggle("hidden", !(serverActive && rconOff));
     }
+    applyServerControlState();
 
     const label = status === "online"
       ? tr("server.online")
       : status === "starting"
         ? tr("server.starting")
-        : status === "offline"
-          ? tr("server.offline")
-          : (payload.status || "–");
+        : status === "unverified"
+          ? tr("server.unverified")
+          : status === "offline"
+            ? tr("server.offline")
+            : (payload.status || "–");
 
     const sub = status === "online"
       ? tr("server.onlineSub")
       : status === "starting"
         ? tr("server.startingSub")
-        : tr("server.offlineSub");
+        : status === "unverified"
+          ? tr("server.unverifiedSub")
+          : tr("server.offlineSub");
+
+    const statusClass = status === "online"
+      ? "is-online"
+      : status === "starting"
+        ? "is-starting"
+        : status === "unverified"
+          ? "is-unverified"
+          : "is-offline";
+    const dotClass = status === "online"
+      ? "online"
+      : status === "starting"
+        ? "starting"
+        : status === "unverified"
+          ? "unverified"
+          : "offline";
 
     if (statusEl) {
       statusEl.textContent = label;
-      statusEl.classList.remove("is-online", "is-starting", "is-offline");
-      statusEl.classList.add(
-        status === "online" ? "is-online" : status === "starting" ? "is-starting" : "is-offline"
-      );
+      statusEl.classList.remove("is-online", "is-starting", "is-unverified", "is-offline");
+      statusEl.classList.add(statusClass);
       statusEl.style.color = "";
     }
 
@@ -3322,14 +4568,13 @@
     }
 
     if (statusDot) {
-      statusDot.classList.remove("online", "offline", "starting");
-      statusDot.classList.add(
-        status === "online" ? "online" : status === "starting" ? "starting" : "offline"
-      );
+      statusDot.classList.remove("online", "offline", "starting", "unverified");
+      statusDot.classList.add(dotClass);
     }
 
     if (addressEl) {
-      addressEl.textContent = payload.address || "–";
+      addressEl.textContent = payload.address
+        || (payload.rconAddress ? `RCON ${payload.rconAddress}` : "–");
     }
 
     if (playersEl) {
@@ -3341,7 +4586,7 @@
     if (playersCountEl) {
       const countLabel = Number.isFinite(count) ? String(count) : "0";
       const maxLabel = Number.isFinite(max) && max > 0 ? String(max) : "–";
-      playersCountEl.textContent = `${countLabel} / ${maxLabel}`;
+      setDashValue("server-players-count", countLabel, ` / ${maxLabel}`, "dash-value-sub");
     }
     if (playersBar) {
       const pct = Number.isFinite(max) && max > 0 && Number.isFinite(count)
@@ -3361,7 +4606,9 @@
       ? tr("nav.online")
       : status === "starting"
         ? tr("nav.starting")
-        : tr("nav.offline");
+        : status === "unverified"
+          ? tr("nav.unverified")
+          : tr("nav.offline");
 
     if (sidebarStatus) {
       const text = sidebarStatus.querySelector(".status-text");
@@ -3374,17 +4621,61 @@
 
     const sidebarDot = document.getElementById("sidebar-status-dot");
     if (sidebarDot) {
-      sidebarDot.classList.remove("online", "offline", "starting");
-      sidebarDot.classList.add(
-        status === "online" ? "online" : status === "starting" ? "starting" : "offline"
-      );
+      sidebarDot.classList.remove("online", "offline", "starting", "unverified");
+      sidebarDot.classList.add(dotClass);
+    }
+  }
+
+  function setZomboidDataPathDisplay(rawPath, info) {
+    const input = document.getElementById("settings-zomboid-path");
+    if (!input) {
+      return;
+    }
+
+    const raw = String(rawPath || "").trim();
+    const isAuto = !raw && info?.isAuto !== false;
+    input.value = isAuto ? (info?.effectivePath || "") : (rawPath || "");
+    input.dataset.auto = isAuto ? "true" : "false";
+  }
+
+  function applyZomboidPathInfo(info) {
+    if (info) {
+      lastZomboidPathInfo = info;
+    }
+
+    const rowEl = document.getElementById("settings-zomboid-path-hint-row");
+    const hintEl = document.getElementById("settings-zomboid-path-hint");
+    const useAutoBtn = document.getElementById("settings-zomboid-use-auto");
+    const message = info?.warning || info?.hint || "";
+    const showUseAuto = Boolean(info?.showUseAuto);
+
+    if (hintEl) {
+      hintEl.textContent = message;
+      hintEl.classList.toggle("warning", Boolean(info?.warning));
+      hintEl.classList.toggle("hidden", !message);
+    }
+
+    if (useAutoBtn) {
+      useAutoBtn.classList.toggle("hidden", !showUseAuto);
+    }
+
+    if (rowEl) {
+      rowEl.classList.toggle("hidden", !message && !showUseAuto);
     }
   }
 
   function updateInfoBanners(payload) {
     const host = payload?.rconHost || "";
     const port = payload?.rconPort;
-    const zomboidPath = payload?.zomboidDataPath || "";
+
+    if (payload?.zomboidPathInfo) {
+      lastZomboidPathInfo = payload.zomboidPathInfo;
+    }
+
+    const zomboidPath = payload?.zomboidPathInfo?.effectivePath
+      || lastZomboidPathInfo?.effectivePath
+      || payload?.zomboidDataPath
+      || "";
 
     const rconInfo = document.getElementById("rcon-connection-info");
     if (rconInfo) {
@@ -3404,14 +4695,15 @@
       return;
     }
 
+    pendingZomboidDataPath = null;
     applySelectedHours(payload.selectedHours || []);
     applySchedulerButton(Boolean(payload.schedulerActive));
     applyRestartWarnings(payload);
     applyModUpdateAutoRestart(payload);
-    applyManualModMappings(payload.manualModMappings || []);
 
     setInputValue("settings-server-path", payload.serverPath || "");
-    setInputValue("settings-zomboid-path", payload.zomboidDataPath || "");
+    setZomboidDataPathDisplay(payload.zomboidDataPath || "", payload.zomboidPathInfo);
+    applyZomboidPathInfo(payload.zomboidPathInfo);
     setInputValue("settings-start-bat", payload.startBat || "");
     setInputValue("settings-steamcmd-path", payload.steamCmdPath || "");
     const steamBranchSelect = document.getElementById("settings-steam-branch");
@@ -3447,17 +4739,779 @@
     if (payload.version) {
       const el = document.getElementById("app-version");
       if (el) {
-        el.textContent = "Version " + payload.version;
+        el.textContent = fillTemplate("app.version", { version: payload.version });
       }
     }
 
     const lastIni = payload.lastIniFilePath || "";
-    if (lastIni && !hasAutoLoadedIni) {
+    if (lastIni && !hasAutoLoadedIni && !currentIniPath) {
       hasAutoLoadedIni = true;
       currentIniPath = lastIni;
-      sendToCSharp("load_ini_file", { path: lastIni });
+      requestIniLoad(lastIni, true);
     }
   }
+
+  // C# -> WebView message handlers. Registered below; keep handlers side-effect compatible.
+  function handleCSharpServerStatus(message) {
+    applyServerStatus(message.payload);
+    return;
+  }
+
+  function handleCSharpSettingsData(message) {
+    applySettingsData(message.payload);
+    return;
+  }
+
+  function handleCSharpConfirmUpdate(message) {
+    const msg = (message.payload && message.payload.message) || tr("common.continuePrompt");
+    if (confirm(msg)) {
+      switchTab("server");
+      sendToCSharp("update_server_confirmed");
+    }
+    return;
+  }
+
+  function handleCSharpConfirmSteamCmdDownload(message) {
+    const msg = (message.payload && message.payload.message) || tr("steamcmd.downloadOffer");
+    if (confirm(msg)) {
+      sendToCSharp("download_steamcmd", { thenUpdate: true });
+    }
+    return;
+  }
+
+  function handleCSharpSteamcmdUpdateStatus(message) {
+    const active = Boolean(message.payload?.active);
+    const label = message.payload?.label || "";
+    steamCmdUpdateActive = active;
+    setSteamCmdProgressModal(active, label);
+    applyServerControlState();
+    return;
+  }
+
+  function handleCSharpToastSuccess(message) {
+    const text = (message.payload && message.payload.message) || "";
+    showToast(text, true);
+    return;
+  }
+
+  function handleCSharpModUpdateRestartStatus(message) {
+    applyModUpdateRestartStatus(message.payload || {});
+    return;
+  }
+
+  function handleCSharpModUpdateCheckResult(message) {
+    applyModUpdateCheckResult(message.payload || {});
+    return;
+  }
+
+  function handleCSharpModUpdateAutoRestartSaved(message) {
+    showToast(tr("modRestart.saved"), true);
+    return;
+  }
+
+  function handleCSharpRestartWarningsSaved(message) {
+    const payload = message.payload || {};
+    const requestId = payload.requestId ? String(payload.requestId) : "";
+    if (requestId) {
+      if (!restartWarningSaveState.pending
+          || restartWarningSaveState.pending !== requestId) {
+        return;
+      }
+      restartWarningSaveState.pending = null;
+    }
+
+    const success = payload.success !== false;
+    if (!success
+        && (Object.prototype.hasOwnProperty.call(payload, "announce10MinBeforeRestart")
+            || Object.prototype.hasOwnProperty.call(payload, "announce5MinBeforeRestart"))) {
+      applyRestartWarnings(payload);
+    }
+    showToast(
+      payload.message || tr(success ? "common.saved" : "common.saveFailed"),
+      success
+    );
+  }
+
+  function handleCSharpSchedulerStatus(message) {
+    const active = typeof message.payload === "boolean"
+      ? message.payload
+      : Boolean(message.payload && message.payload.active);
+    applySchedulerButton(active);
+    return;
+  }
+
+  function handleCSharpRconResponse(message) {
+    const success = Boolean(message.payload && message.payload.success);
+    const response = (message.payload && message.payload.response) || tr("rcon.emptyResponse");
+    appendConsoleLine(response, success ? "success" : "error");
+    return;
+  }
+
+  function handleCSharpAppInfo(message) {
+    const version = (message.payload && message.payload.version) || "";
+    const el = document.getElementById("app-version");
+    if (el && version) {
+      el.textContent = fillTemplate("app.version", { version });
+    }
+    return;
+  }
+
+  function handleCSharpUpdateResult(message) {
+    const status = (message.payload && message.payload.status) || "";
+    const text = (message.payload && message.payload.text) || tr("appUpdate.noInfo");
+    const updateBtn = document.querySelector('button[onclick*="check_updates"]');
+
+    if (status === "checking" || status === "downloading" || status === "applying" || status === "busy") {
+      if (updateBtn) {
+        updateBtn.disabled = true;
+      }
+      showToast(text, true, status === "downloading" ? 1500 : 4000);
+      return;
+    }
+
+    if (updateBtn) {
+      updateBtn.disabled = false;
+    }
+
+    showToast(text, status !== "error", 4500);
+    return;
+  }
+
+  function handleCSharpLog(message) {
+    const text = typeof message.payload === "string"
+      ? message.payload
+      : (message.payload && message.payload.message) || JSON.stringify(message.payload);
+    prependLog(text);
+    return;
+  }
+
+  function handleCSharpIniFileSelected(message) {
+    const path = message.payload?.path || "";
+    if (!path || !confirmDiscardConfigEdits("config-categories-container")) {
+      return;
+    }
+    setInputValue("ini-file-path", path);
+    currentIniPath = path;
+    currentIniEntries = [];
+    setConfigFileLabel(path);
+    iniRenderedLanguage = "";
+    const container = document.getElementById("config-categories-container");
+    if (container) {
+      container.innerHTML = "";
+    }
+    requestIniLoad(path, true);
+    return;
+  }
+
+  function handleCSharpSandboxFileSelected(message) {
+    const path = message.payload?.path || "";
+    if (path) {
+      requestManualSandboxLoad(path);
+    }
+  }
+
+  function handleCSharpServerFolderSelected(message) {
+    const path = message.payload?.path || "";
+    const startBat = message.payload?.startBat || "";
+    const notice = message.payload?.notice || "";
+    const pathInfo = message.payload?.zomboidPathInfo || null;
+    setInputValue("settings-server-path", path);
+    if (pathInfo && pendingZomboidDataPath === null) {
+      setZomboidDataPathDisplay(message.payload?.zomboidDataPath || "", pathInfo);
+      applyZomboidPathInfo(pathInfo);
+    }
+    updateInfoBanners({
+      zomboidPathInfo: pendingZomboidDataPath === null ? pathInfo : null,
+      zomboidDataPath: document.getElementById("settings-zomboid-path")?.value || "",
+      rconHost: document.getElementById("settings-rcon-host")?.value || "",
+      rconPort: document.getElementById("settings-rcon-port")?.value || ""
+    });
+    if (typeof message.payload?.startBat === "string") {
+      setInputValue("settings-start-bat", startBat);
+    }
+    if (notice) {
+      showToast(notice, Boolean(startBat));
+    }
+    return;
+  }
+
+  function handleCSharpStartBatSelected(message) {
+    const pathInfo = message.payload?.zomboidPathInfo || null;
+    setInputValue("settings-start-bat", message.payload?.startBat || "");
+    if (message.payload?.serverPath) {
+      setInputValue("settings-server-path", message.payload.serverPath);
+    }
+    if (pathInfo && pendingZomboidDataPath === null) {
+      setZomboidDataPathDisplay(message.payload?.zomboidDataPath || "", pathInfo);
+      applyZomboidPathInfo(pathInfo);
+    }
+    updateInfoBanners({
+      zomboidPathInfo: pendingZomboidDataPath === null ? pathInfo : null,
+      zomboidDataPath: document.getElementById("settings-zomboid-path")?.value || "",
+      rconHost: document.getElementById("settings-rcon-host")?.value || "",
+      rconPort: document.getElementById("settings-rcon-port")?.value || ""
+    });
+    showToast(tr("settings.batSelected"), true);
+    return;
+  }
+
+  function handleCSharpZomboidFolderSelected(message) {
+    const path = message.payload?.path || "";
+    pendingZomboidDataPath = path || null;
+    setZomboidDataPathDisplay(path, { isAuto: false });
+    applyZomboidPathInfo({
+      effectivePath: path,
+      source: "",
+      isAuto: false,
+      hint: tr("settings.zomboidUnsavedSelection"),
+      warning: "",
+      suggestedPath: "",
+      suggestedSource: "",
+      showUseAuto: false
+    });
+    updateInfoBanners({
+      zomboidDataPath: path,
+      rconHost: document.getElementById("settings-rcon-host")?.value || "",
+      rconPort: document.getElementById("settings-rcon-port")?.value || ""
+    });
+    return;
+  }
+
+  function handleCSharpZomboidPathInfo(message) {
+    if (pendingZomboidDataPath !== null) {
+      return;
+    }
+
+    const info = message.payload?.zomboidPathInfo || null;
+    if (typeof message.payload?.zomboidDataPath === "string" || info) {
+      setZomboidDataPathDisplay(message.payload?.zomboidDataPath || "", info);
+    }
+    if (info) {
+      applyZomboidPathInfo(info);
+      updateInfoBanners({
+        zomboidPathInfo: info,
+        zomboidDataPath: message.payload?.zomboidDataPath || "",
+        rconHost: document.getElementById("settings-rcon-host")?.value || "",
+        rconPort: document.getElementById("settings-rcon-port")?.value || ""
+      });
+    }
+    return;
+  }
+
+  function handleCSharpSettingsSaved(message) {
+    const success = Boolean(message.payload && message.payload.success);
+    showToast(success ? tr("settings.saved") : tr("settings.saveFailed"), success);
+    return;
+  }
+
+  function handleCSharpRconTestResult(message) {
+    const result = document.getElementById("rcon-test-result");
+    if (!result) {
+      return;
+    }
+    const success = Boolean(message.payload && message.payload.success);
+    const text = (message.payload && message.payload.message) || "";
+    result.textContent = success
+      ? tr("settings.testOk")
+      : `${tr("settings.testFail")} ${text}`;
+    result.style.color = success ? "var(--success)" : "var(--error)";
+    return;
+  }
+
+  function handleCSharpFirstStart(message) {
+    const needsLanguage = Boolean(message.payload?.needsLanguage);
+    const needsSettings = Boolean(message.payload?.needsSettings);
+
+    if (needsLanguage) {
+      showLanguageModal(needsSettings);
+    } else if (needsSettings) {
+      switchTab("settings");
+      showToast(tr("settings.welcome"), true, 5000);
+    }
+    return;
+  }
+
+  function handleCSharpModListData(message) {
+    renderModList(message.payload);
+    return;
+  }
+
+  function handleCSharpModListScanStatus(message) {
+    const payload = message.payload || {};
+    const status = document.getElementById("mod-list-scan-status");
+    if (status) {
+      status.textContent = payload.message || "";
+      status.style.color = payload.searching ? "" : "var(--warning)";
+    }
+    return;
+  }
+
+  function handleCSharpModAddStatus(message) {
+    handleModAddStatus(message.payload || {});
+    return;
+  }
+
+  function handleCSharpModAddResult(message) {
+    handleModAddResult(message.payload || {});
+    return;
+  }
+
+  function handleCSharpLanguageSaved(message) {
+    const lang = message.payload?.language;
+    if (lang) {
+      applyUiLanguage(lang);
+    }
+    renderSteamCmdInfo();
+    // Refresh dynamic labels that i18n must not overwrite.
+    updateInfoBanners({
+      zomboidDataPath: document.getElementById("settings-zomboid-path")?.value || "",
+      rconHost: document.getElementById("settings-rcon-host")?.value || "",
+      rconPort: document.getElementById("settings-rcon-port")?.value || ""
+    });
+    requestServerStatus({ includePlayers: currentTabName === "server" });
+    showToast(tr("settings.langSaved"), true);
+    return;
+  }
+
+  function handleCSharpServerConsole(message) {
+    const line = message.payload?.line || message.payload?.message || "";
+    if (line) {
+      appendServerConsoleLine(line);
+    }
+    return;
+  }
+
+  function handleCSharpServerActionResult(message) {
+    const success = Boolean(message.payload?.success);
+    const text = message.payload?.message || "";
+    if (text) {
+      showToast(text, success);
+      appendServerConsoleLine(text);
+    }
+    return;
+  }
+
+  function handleCSharpBackupProgress(message) {
+    setBackupProgressModal(
+      Boolean(message.payload?.active),
+      message.payload?.done || 0,
+      message.payload?.file || "",
+      message.payload?.total || 0,
+      message.payload?.percent
+    );
+    return;
+  }
+
+  function handleCSharpBackupResult(message) {
+    setBackupProgressModal(false, 0, "", 0, 0);
+    const cancelBtn = document.getElementById("backup-progress-cancel");
+    if (cancelBtn) {
+      cancelBtn.disabled = false;
+      cancelBtn.textContent = tr("backup.cancel");
+    }
+    const success = Boolean(message.payload?.success);
+    const cancelled = Boolean(message.payload?.cancelled);
+    const text = message.payload?.message
+      || (cancelled ? tr("backup.cancelled") : (success ? tr("backup.created") : tr("backup.failed")));
+    showToast(text, success);
+    return;
+  }
+
+  function handleCSharpBackupList(message) {
+    renderBackupList(message.payload);
+    return;
+  }
+
+  function handleCSharpBroadcastStatus(message) {
+    renderBroadcastSlots(message.payload);
+    return;
+  }
+
+  function handleCSharpBroadcastSendResult(message) {
+    const success = Boolean(message.payload?.success);
+    const text = message.payload?.message || (success ? tr("broadcast.sendNowOk") : tr("broadcast.sendNowFail"));
+    showToast(text, success);
+    return;
+  }
+
+  function handleCSharpBackupScheduleStatus(message) {
+    applyBackupSchedule(message.payload);
+    return;
+  }
+
+  function handleCSharpHardwareStats(message) {
+    applyHardwareStats(message.payload);
+    return;
+  }
+
+  function handleCSharpStatsHistory(message) {
+    const payload = message.payload || {};
+    // A slow response for a range the user already left must not overwrite the current one.
+    if (payload.range && payload.range !== statsRange) {
+      return;
+    }
+    setStatsLoading(false);
+    applyStatsHistory(payload);
+    return;
+  }
+
+  function handleCSharpStatsSettingsSaved(message) {
+    showToast(tr("stats.saved"), true);
+    return;
+  }
+
+  function handleCSharpAdminCommandsData(message) {
+    applyAdminCommandsData(message.payload || {});
+    return;
+  }
+
+  function handleCSharpLogList(message) {
+    if (message.payload?.success === false) {
+      showToast(message.payload?.message || tr("logViewer.empty"), false);
+    }
+    renderLogFileList(message.payload || {});
+    return;
+  }
+
+  function handleCSharpLogAnalyzeProgress(message) {
+    setLogLoading(true, message.payload?.percent);
+    return;
+  }
+
+  function handleCSharpLogAnalyzeReady(message) {
+    applyLogAnalyzeReady(message.payload || {});
+    return;
+  }
+
+  function handleCSharpLogEntries(message) {
+    if (message.payload?.success === false) {
+      showToast(message.payload?.message || tr("logViewer.readFailed"), false);
+      renderLogTable({ rows: [], total: 0, offset: 0 });
+      return;
+    }
+    renderLogTable(message.payload?.page || {});
+    return;
+  }
+
+  function handleCSharpLogContext(message) {
+    renderLogContext(message.payload || {});
+    return;
+  }
+
+  function handleCSharpLogSystemInfo(message) {
+    renderLogSystemInfo(message.payload || {});
+    return;
+  }
+
+  function handleCSharpLogModInfo(message) {
+    renderLogModInfo(message.payload || {});
+    return;
+  }
+
+  function handleCSharpLogFileSelected(message) {
+    logAnalyzer.path = message.payload?.path || logAnalyzer.path;
+    return;
+  }
+
+  function handleCSharpLogContent(message) {
+    // Legacy tail view — analyzer uses analyze_log instead.
+    return;
+  }
+
+  function handleCSharpPlayerList(message) {
+    const players = message.payload?.players || [];
+    cachedPlayers = players;
+    playerListLoaded = true;
+    renderPlayerRows("players-list", players, true);
+    renderPlayerRows("players-modal-list", players, false);
+    const raw = document.getElementById("players-modal-raw");
+    if (raw) {
+      raw.textContent = message.payload?.raw || message.payload?.message || "";
+    }
+    if (message.payload?.success === false && message.payload?.message) {
+      showToast(message.payload.message, false);
+    }
+    return;
+  }
+
+  function handleCSharpWhitelistData(message) {
+    const payload = message.payload || {};
+    cachedWhitelistUsers = payload.success === false ? [] : (payload.users || []);
+    renderWhitelist(payload);
+    // Access badges and the row menus on the online list come from the whitelist DB.
+    // Before the first player list arrives there is nothing to update, and rendering
+    // an empty list would flash "No players online".
+    if (playerListLoaded) renderPlayerRows("players-list", cachedPlayers, true);
+    syncSelectedPlayer(false);
+    return;
+  }
+
+  function handleCSharpPlayerActionResult(message) {
+    const result = document.getElementById("pm-result");
+    const success = Boolean(message.payload?.success);
+    const text = message.payload?.message || "";
+    if (result) {
+      result.textContent = text;
+      result.style.color = success ? "var(--success)" : "var(--error)";
+    }
+    showToast(text || (success ? tr("common.ok") : tr("common.failed")), success);
+    if (success && String(message.payload?.command || "").startsWith("adduser")) {
+      const pw = document.getElementById("wl-password");
+      if (pw) pw.value = "";
+    }
+    return;
+  }
+
+  function handleCSharpDiscordSettingsSaved(message) {
+    showToast(tr("discord.saved"), true);
+    return;
+  }
+
+  function handleCSharpDiscordTestResult(message) {
+    const el = document.getElementById("discord-result");
+    const success = Boolean(message.payload?.success);
+    const text = message.payload?.message || "";
+    if (el) {
+      el.textContent = text;
+      el.style.color = success ? "var(--success)" : "var(--error)";
+    }
+    showToast(text, success);
+    return;
+  }
+
+  function handleCSharpSandboxLoaded(message) {
+    const payload = message.payload || {};
+    const requestId = payload.requestId ? String(payload.requestId) : "";
+    let pending = null;
+    if (requestId) {
+      if (!sandboxPendingLoad || String(sandboxPendingLoad.requestId) !== requestId) {
+        return;
+      }
+      pending = sandboxPendingLoad;
+      sandboxPendingLoad = null;
+    } else if (payload.success) {
+      // Requestless pushes (profile apply) replace the editor on purpose; a
+      // requestless failure must not cancel a load that is still in flight.
+      sandboxPendingLoad = null;
+    }
+
+    if (!payload.success) {
+      showToast(payload.message || tr("sandbox.noFile"), false);
+      return;
+    }
+
+    const dirty = isConfigDirty("sandbox-categories-container");
+    if (pending?.protectDirty) {
+      const unchanged = pending.snapshot
+        ? configValuesMatch("sandbox-categories-container", pending.snapshot)
+        : !dirty;
+      if (!unchanged) {
+        showToast(tr("config.loadDiscardedDirty"), false);
+        return;
+      }
+    }
+    if (!loadPolicy.shouldApplyLoad({ requestId, pending, dirty })) {
+      return;
+    }
+
+    currentSandboxPath = payload.path || "";
+    const label = document.getElementById("sandbox-file-label");
+    if (label) {
+      label.textContent = currentSandboxPath;
+    }
+    renderIniForm(payload.entries || [], {
+      containerId: "sandbox-categories-container",
+      editorCardId: "",
+      searchId: "sandbox-search"
+    });
+    sandboxRenderedLanguage = payload.language || currentUiLanguage();
+    return;
+  }
+
+  function handleConfigSaveResult(message, containerId, saveState) {
+    const payload = message.payload || {};
+    const requestId = payload.requestId ? String(payload.requestId) : "";
+    const pending = saveState.pending;
+    if (!requestId || !pending || String(pending.requestId) !== requestId) {
+      return;
+    }
+    saveState.pending = null;
+
+    const success = Boolean(payload.success);
+    const text = payload.message || (success ? tr("common.saved") : tr("common.saveFailed"));
+    showToast(text, success);
+    if (success) {
+      clearSavedModifiedMarkers(containerId, pending.values);
+      reloadLocalizedConfigEntries();
+    }
+  }
+
+  function handleCSharpSandboxSaved(message) {
+    handleConfigSaveResult(message, "sandbox-categories-container", sandboxSaveState);
+    return;
+  }
+
+  function handleCSharpFileDialogError(message) {
+    showToast(message.payload?.message || tr("config.error"), false);
+    return;
+  }
+
+  function handleCSharpConfigProfiles(message) {
+    if (message.payload?.success === false) {
+      showToast(message.payload?.message || tr("profiles.empty"), false);
+    }
+    renderConfigProfiles(message.payload || {});
+    return;
+  }
+
+  function handleCSharpConfigProfileSaved(message) {
+    showToast(message.payload?.message || tr("profiles.saved"), Boolean(message.payload?.success));
+    return;
+  }
+
+  function handleCSharpConfigProfileRenamed(message) {
+    showToast(message.payload?.message || tr("profiles.renamed"), Boolean(message.payload?.success));
+    return;
+  }
+
+  function handleCSharpConfigProfileDeleted(message) {
+    showToast(message.payload?.message || tr("profiles.deleted"), Boolean(message.payload?.success));
+    return;
+  }
+
+  function handleCSharpConfigProfileLoaded(message) {
+    handleConfigProfileLoaded(message.payload || {});
+    return;
+  }
+
+  function handleCSharpIniLoaded(message) {
+    const payload = message.payload || {};
+    const requestId = payload.requestId ? String(payload.requestId) : "";
+    let pending = null;
+    if (requestId) {
+      if (!iniPendingLoad || String(iniPendingLoad.requestId) !== requestId) {
+        return;
+      }
+      pending = iniPendingLoad;
+      iniPendingLoad = null;
+    } else if (payload.success !== false) {
+      // Requestless pushes (profile apply) replace the editor on purpose; a
+      // requestless failure must not cancel a load that is still in flight.
+      iniPendingLoad = null;
+    }
+
+    if (payload.success === false) {
+      showToast(payload.message || tr("config.error"), false);
+      return;
+    }
+
+    const container = document.getElementById("config-categories-container");
+    const dirty = isConfigDirty("config-categories-container");
+    if (pending?.protectDirty) {
+      const unchanged = pending.snapshot
+        ? configValuesMatch("config-categories-container", pending.snapshot)
+        : !dirty;
+      if (!unchanged) {
+        showToast(tr("config.loadDiscardedDirty"), false);
+        return;
+      }
+    }
+    if (!loadPolicy.shouldApplyLoad({ requestId, pending, dirty })) {
+      return;
+    }
+
+    const path = payload.path || "";
+    const entries = payload.entries || [];
+    currentIniPath = path;
+    currentIniStamp = String(payload.stamp || "");
+    currentIniEntries = entries;
+    setInputValue("ini-file-path", path);
+    setConfigFileLabel(path);
+    if (container) {
+      container.innerHTML = "";
+    }
+    renderIniForm(entries);
+    iniRenderedLanguage = payload.language || currentUiLanguage();
+    return;
+  }
+
+  function handleCSharpIniSaved(message) {
+    if (message.payload?.success && message.payload?.stamp) {
+      currentIniStamp = String(message.payload.stamp);
+    }
+    handleConfigSaveResult(message, "config-categories-container", iniSaveState);
+  }
+
+  const messageHandlers = new Map([
+    ["server_status", handleCSharpServerStatus],
+    ["settings_data", handleCSharpSettingsData],
+    ["confirm_update", handleCSharpConfirmUpdate],
+    ["confirm_steamcmd_download", handleCSharpConfirmSteamCmdDownload],
+    ["steamcmd_update_status", handleCSharpSteamcmdUpdateStatus],
+    ["steamcmd_download_status", handleCSharpSteamcmdDownloadStatus],
+    ["steamcmd_info", handleCSharpSteamcmdInfo],
+    ["steamcmd_path_saved", handleCSharpSteamcmdPathSaved],
+    ["toast_success", handleCSharpToastSuccess],
+    ["mod_update_restart_status", handleCSharpModUpdateRestartStatus],
+    ["mod_update_check_result", handleCSharpModUpdateCheckResult],
+    ["mod_update_auto_restart_saved", handleCSharpModUpdateAutoRestartSaved],
+    ["restart_warnings_saved", handleCSharpRestartWarningsSaved],
+    ["scheduler_status", handleCSharpSchedulerStatus],
+    ["rcon_response", handleCSharpRconResponse],
+    ["app_info", handleCSharpAppInfo],
+    ["update_result", handleCSharpUpdateResult],
+    ["log", handleCSharpLog],
+    ["ini_file_selected", handleCSharpIniFileSelected],
+    ["sandbox_file_selected", handleCSharpSandboxFileSelected],
+    ["server_folder_selected", handleCSharpServerFolderSelected],
+    ["start_bat_selected", handleCSharpStartBatSelected],
+    ["zomboid_folder_selected", handleCSharpZomboidFolderSelected],
+    ["zomboid_path_info", handleCSharpZomboidPathInfo],
+    ["settings_saved", handleCSharpSettingsSaved],
+    ["rcon_test_result", handleCSharpRconTestResult],
+    ["first_start", handleCSharpFirstStart],
+    ["mod_list_data", handleCSharpModListData],
+    ["mod_list_scan_status", handleCSharpModListScanStatus],
+    ["mod_add_status", handleCSharpModAddStatus],
+    ["mod_add_result", handleCSharpModAddResult],
+    ["language_saved", handleCSharpLanguageSaved],
+    ["server_console", handleCSharpServerConsole],
+    ["server_action_result", handleCSharpServerActionResult],
+    ["backup_progress", handleCSharpBackupProgress],
+    ["backup_result", handleCSharpBackupResult],
+    ["backup_list", handleCSharpBackupList],
+    ["broadcast_status", handleCSharpBroadcastStatus],
+    ["broadcast_send_result", handleCSharpBroadcastSendResult],
+    ["backup_schedule_status", handleCSharpBackupScheduleStatus],
+    ["hardware_stats", handleCSharpHardwareStats],
+    ["stats_history", handleCSharpStatsHistory],
+    ["stats_settings_saved", handleCSharpStatsSettingsSaved],
+    ["admin_commands_data", handleCSharpAdminCommandsData],
+    ["log_list", handleCSharpLogList],
+    ["log_analyze_progress", handleCSharpLogAnalyzeProgress],
+    ["log_analyze_ready", handleCSharpLogAnalyzeReady],
+    ["log_entries", handleCSharpLogEntries],
+    ["log_context", handleCSharpLogContext],
+    ["log_system_info", handleCSharpLogSystemInfo],
+    ["log_mod_info", handleCSharpLogModInfo],
+    ["log_file_selected", handleCSharpLogFileSelected],
+    ["log_content", handleCSharpLogContent],
+    ["player_list", handleCSharpPlayerList],
+    ["whitelist_data", handleCSharpWhitelistData],
+    ["player_action_result", handleCSharpPlayerActionResult],
+    ["discord_settings_saved", handleCSharpDiscordSettingsSaved],
+    ["discord_test_result", handleCSharpDiscordTestResult],
+    ["sandbox_loaded", handleCSharpSandboxLoaded],
+    ["sandbox_saved", handleCSharpSandboxSaved],
+    ["file_dialog_error", handleCSharpFileDialogError],
+    ["config_profiles", handleCSharpConfigProfiles],
+    ["config_profile_saved", handleCSharpConfigProfileSaved],
+    ["config_profile_renamed", handleCSharpConfigProfileRenamed],
+    ["config_profile_deleted", handleCSharpConfigProfileDeleted],
+    ["config_profile_loaded", handleCSharpConfigProfileLoaded],
+    ["ini_loaded", handleCSharpIniLoaded],
+    ["ini_saved", handleCSharpIniSaved],
+  ]);
 
   window.handleCSharpMessage = function handleCSharpMessage(message) {
     console.log(message);
@@ -3466,483 +5520,9 @@
       return;
     }
 
-    if (message.type === "server_status") {
-      applyServerStatus(message.payload);
-      return;
-    }
-
-    if (message.type === "settings_data") {
-      applySettingsData(message.payload);
-      return;
-    }
-
-    if (message.type === "confirm_update") {
-      const msg = (message.payload && message.payload.message) || "Fortfahren?";
-      if (confirm(msg)) {
-        switchTab("server");
-        sendToCSharp("update_server_confirmed");
-      }
-      return;
-    }
-
-    if (message.type === "steamcmd_update_status") {
-      const active = Boolean(message.payload?.active);
-      const label = message.payload?.label || "";
-      setSteamCmdProgressModal(active, label);
-      return;
-    }
-
-    if (message.type === "toast_success") {
-      const text = (message.payload && message.payload.message) || "";
-      showToast(text, true);
-      return;
-    }
-
-    if (message.type === "mod_update_restart_status") {
-      applyModUpdateRestartStatus(message.payload || {});
-      return;
-    }
-
-    if (message.type === "mod_update_check_result") {
-      applyModUpdateCheckResult(message.payload || {});
-      return;
-    }
-
-    if (message.type === "mod_update_auto_restart_saved") {
-      showToast(tr("modRestart.saved"), true);
-      return;
-    }
-
-    if (message.type === "manual_mod_mappings_saved") {
-      const warnings = Array.isArray(message.payload?.warnings) ? message.payload.warnings : [];
-      if (message.payload?.mappings) {
-        applyManualModMappings(message.payload.mappings);
-      }
-      const warnBox = document.getElementById("mod-list-mapping-warnings");
-      if (warnBox) {
-        warnBox.textContent = warnings.join(" ");
-        warnBox.style.color = warnings.length ? "var(--warning)" : "";
-      }
-      showToast(
-        warnings.length ? `${tr("modMapping.saved")} ${warnings[0]}` : tr("modMapping.saved"),
-        warnings.length === 0
-      );
-      return;
-    }
-
-    if (message.type === "scheduler_status") {
-      const active = typeof message.payload === "boolean"
-        ? message.payload
-        : Boolean(message.payload && message.payload.active);
-      applySchedulerButton(active);
-      return;
-    }
-
-    if (message.type === "rcon_response") {
-      const success = Boolean(message.payload && message.payload.success);
-      const response = (message.payload && message.payload.response) || "(empty response)";
-      appendConsoleLine(response, success ? "success" : "error");
-      return;
-    }
-
-    if (message.type === "app_info") {
-      const version = (message.payload && message.payload.version) || "";
-      const el = document.getElementById("app-version");
-      if (el && version) {
-        el.textContent = "Version " + version;
-      }
-      return;
-    }
-
-    if (message.type === "update_result") {
-      const status = (message.payload && message.payload.status) || "";
-      const text = (message.payload && message.payload.text) || "No update information available.";
-      const updateBtn = document.querySelector('button[onclick*="check_updates"]');
-
-      if (status === "checking" || status === "downloading" || status === "applying" || status === "busy") {
-        if (updateBtn) {
-          updateBtn.disabled = true;
-        }
-        showToast(text, true, status === "downloading" ? 1500 : 4000);
-        return;
-      }
-
-      if (updateBtn) {
-        updateBtn.disabled = false;
-      }
-
-      showToast(text, status !== "error", 4500);
-      return;
-    }
-
-    if (message.type === "log") {
-      const text = typeof message.payload === "string"
-        ? message.payload
-        : (message.payload && message.payload.message) || JSON.stringify(message.payload);
-      prependLog(text);
-      return;
-    }
-
-    if (message.type === "ini_file_selected") {
-      const path = message.payload?.path || "";
-      setInputValue("ini-file-path", path);
-      currentIniPath = path;
-      setConfigFileLabel(path);
-      return;
-    }
-
-    if (message.type === "server_folder_selected") {
-      const path = message.payload?.path || "";
-      const startBat = message.payload?.startBat || "";
-      const notice = message.payload?.notice || "";
-      setInputValue("settings-server-path", path);
-      updateInfoBanners({
-        zomboidDataPath: document.getElementById("settings-zomboid-path")?.value || "",
-        rconHost: document.getElementById("settings-rcon-host")?.value || "",
-        rconPort: document.getElementById("settings-rcon-port")?.value || ""
-      });
-      if (startBat) {
-        setInputValue("settings-start-bat", startBat);
-      }
-      if (notice) {
-        showToast(notice, Boolean(startBat));
-      }
-      return;
-    }
-
-    if (message.type === "start_bat_selected") {
-      setInputValue("settings-start-bat", message.payload?.startBat || "");
-      if (message.payload?.serverPath) {
-        setInputValue("settings-server-path", message.payload.serverPath);
-      }
-      showToast(tr("settings.batSelected"), true);
-      return;
-    }
-
-    if (message.type === "zomboid_folder_selected") {
-      setInputValue("settings-zomboid-path", message.payload?.path || "");
-      return;
-    }
-
-    if (message.type === "settings_saved") {
-      const success = Boolean(message.payload && message.payload.success);
-      showToast(success ? tr("settings.saved") : tr("settings.saveFailed"), success);
-      return;
-    }
-
-    if (message.type === "rcon_test_result") {
-      const result = document.getElementById("rcon-test-result");
-      if (!result) {
-        return;
-      }
-      const success = Boolean(message.payload && message.payload.success);
-      const text = (message.payload && message.payload.message) || "";
-      result.textContent = success
-        ? tr("settings.testOk")
-        : `${tr("settings.testFail")} ${text}`;
-      result.style.color = success ? "var(--success)" : "var(--error)";
-      return;
-    }
-
-    if (message.type === "first_start") {
-      const needsLanguage = Boolean(message.payload?.needsLanguage);
-      const needsSettings = Boolean(message.payload?.needsSettings);
-
-      if (needsLanguage) {
-        showLanguageModal(needsSettings);
-      } else if (needsSettings) {
-        switchTab("settings");
-        showToast(tr("settings.welcome"), true, 5000);
-      }
-      return;
-    }
-
-    if (message.type === "mod_list_data") {
-      renderModList(message.payload);
-      return;
-    }
-
-    if (message.type === "language_saved") {
-      const lang = message.payload?.language;
-      if (lang) {
-        applyUiLanguage(lang);
-      }
-      // Refresh dynamic labels that i18n must not overwrite.
-      updateInfoBanners({
-        zomboidDataPath: document.getElementById("settings-zomboid-path")?.value || "",
-        rconHost: document.getElementById("settings-rcon-host")?.value || "",
-        rconPort: document.getElementById("settings-rcon-port")?.value || ""
-      });
-      requestServerStatus({ includePlayers: currentTabName === "server" });
-      showToast(tr("settings.langSaved"), true);
-      return;
-    }
-
-    if (message.type === "server_console") {
-      const line = message.payload?.line || message.payload?.message || "";
-      if (line) {
-        appendServerConsoleLine(line);
-      }
-      return;
-    }
-
-    if (message.type === "server_action_result") {
-      const success = Boolean(message.payload?.success);
-      const text = message.payload?.message || "";
-      if (text) {
-        showToast(text, success);
-        appendServerConsoleLine(text);
-      }
-      return;
-    }
-
-    if (message.type === "backup_progress") {
-      setBackupProgressModal(
-        Boolean(message.payload?.active),
-        message.payload?.done || 0,
-        message.payload?.file || "",
-        message.payload?.total || 0,
-        message.payload?.percent
-      );
-      return;
-    }
-
-    if (message.type === "backup_result") {
-      setBackupProgressModal(false, 0, "", 0, 0);
-      const cancelBtn = document.getElementById("backup-progress-cancel");
-      if (cancelBtn) {
-        cancelBtn.disabled = false;
-        cancelBtn.textContent = tr("backup.cancel");
-      }
-      const success = Boolean(message.payload?.success);
-      const cancelled = Boolean(message.payload?.cancelled);
-      const text = message.payload?.message
-        || (cancelled ? tr("backup.cancelled") : (success ? tr("backup.created") : tr("backup.failed")));
-      showToast(text, success);
-      return;
-    }
-
-    if (message.type === "backup_list") {
-      renderBackupList(message.payload);
-      return;
-    }
-
-    if (message.type === "broadcast_status") {
-      renderBroadcastSlots(message.payload);
-      return;
-    }
-
-    if (message.type === "broadcast_send_result") {
-      const success = Boolean(message.payload?.success);
-      const text = message.payload?.message || (success ? tr("broadcast.sendNowOk") : tr("broadcast.sendNowFail"));
-      showToast(text, success);
-      return;
-    }
-
-    if (message.type === "backup_schedule_status") {
-      applyBackupSchedule(message.payload);
-      return;
-    }
-
-    if (message.type === "hardware_stats") {
-      applyHardwareStats(message.payload);
-      return;
-    }
-
-    if (message.type === "stats_history") {
-      applyStatsHistory(message.payload || {});
-      return;
-    }
-
-    if (message.type === "stats_settings_saved") {
-      showToast(tr("stats.saved"), true);
-      return;
-    }
-
-    if (message.type === "admin_commands_data") {
-      applyAdminCommandsData(message.payload || {});
-      return;
-    }
-
-    if (message.type === "log_list") {
-      if (message.payload?.success === false) {
-        showToast(message.payload?.message || tr("logViewer.empty"), false);
-      }
-      renderLogFileList(message.payload || {});
-      return;
-    }
-
-    if (message.type === "log_analyze_progress") {
-      setLogLoading(true, message.payload?.percent);
-      return;
-    }
-
-    if (message.type === "log_analyze_ready") {
-      applyLogAnalyzeReady(message.payload || {});
-      return;
-    }
-
-    if (message.type === "log_entries") {
-      if (message.payload?.success === false) {
-        showToast(message.payload?.message || tr("logViewer.readFailed"), false);
-        renderLogTable({ rows: [], total: 0, offset: 0 });
-        return;
-      }
-      renderLogTable(message.payload?.page || {});
-      return;
-    }
-
-    if (message.type === "log_context") {
-      renderLogContext(message.payload || {});
-      return;
-    }
-
-    if (message.type === "log_system_info") {
-      renderLogSystemInfo(message.payload || {});
-      return;
-    }
-
-    if (message.type === "log_mod_info") {
-      renderLogModInfo(message.payload || {});
-      return;
-    }
-
-    if (message.type === "log_file_selected") {
-      logAnalyzer.path = message.payload?.path || logAnalyzer.path;
-      return;
-    }
-
-    if (message.type === "log_content") {
-      // Legacy tail view — analyzer uses analyze_log instead.
-      return;
-    }
-
-    if (message.type === "player_list") {
-      const players = message.payload?.players || [];
-      cachedPlayers = players;
-      renderPlayerRows("players-list", players, true);
-      renderPlayerRows("players-modal-list", players, false);
-      const raw = document.getElementById("players-modal-raw");
-      if (raw) {
-        raw.textContent = message.payload?.raw || message.payload?.message || "";
-      }
-      if (message.payload?.success === false && message.payload?.message) {
-        showToast(message.payload.message, false);
-      }
-      return;
-    }
-
-    if (message.type === "whitelist_data") {
-      renderWhitelist(message.payload || {});
-      return;
-    }
-
-    if (message.type === "player_action_result") {
-      const result = document.getElementById("pm-result");
-      const success = Boolean(message.payload?.success);
-      const text = message.payload?.message || "";
-      if (result) {
-        result.textContent = text;
-        result.style.color = success ? "var(--success)" : "var(--error)";
-      }
-      showToast(text || (success ? "OK" : "Failed"), success);
-      if (success && String(message.payload?.command || "").startsWith("adduser")) {
-        const pw = document.getElementById("wl-password");
-        if (pw) pw.value = "";
-      }
-      return;
-    }
-
-    if (message.type === "discord_settings_saved") {
-      showToast(tr("discord.saved"), true);
-      return;
-    }
-
-    if (message.type === "discord_test_result") {
-      const el = document.getElementById("discord-result");
-      const success = Boolean(message.payload?.success);
-      const text = message.payload?.message || "";
-      if (el) {
-        el.textContent = text;
-        el.style.color = success ? "var(--success)" : "var(--error)";
-      }
-      showToast(text, success);
-      return;
-    }
-
-    if (message.type === "sandbox_loaded") {
-      if (!message.payload?.success) {
-        showToast(message.payload?.message || tr("sandbox.noFile"), false);
-        return;
-      }
-      currentSandboxPath = message.payload?.path || "";
-      const label = document.getElementById("sandbox-file-label");
-      if (label) {
-        label.textContent = currentSandboxPath;
-      }
-      renderIniForm(message.payload?.entries || [], {
-        containerId: "sandbox-categories-container",
-        editorCardId: "",
-        searchId: "sandbox-search"
-      });
-      return;
-    }
-
-    if (message.type === "sandbox_saved") {
-      const success = Boolean(message.payload?.success);
-      const text = message.payload?.message || (success ? "Saved." : "Save failed.");
-      showToast(text, success);
-      return;
-    }
-
-    if (message.type === "config_profiles") {
-      if (message.payload?.success === false) {
-        showToast(message.payload?.message || tr("profiles.empty"), false);
-      }
-      renderConfigProfiles(message.payload || {});
-      return;
-    }
-
-    if (message.type === "config_profile_saved") {
-      showToast(message.payload?.message || tr("profiles.saved"), Boolean(message.payload?.success));
-      return;
-    }
-
-    if (message.type === "config_profile_renamed") {
-      showToast(message.payload?.message || tr("profiles.renamed"), Boolean(message.payload?.success));
-      return;
-    }
-
-    if (message.type === "config_profile_deleted") {
-      showToast(message.payload?.message || tr("profiles.deleted"), Boolean(message.payload?.success));
-      return;
-    }
-
-    if (message.type === "config_profile_loaded") {
-      handleConfigProfileLoaded(message.payload || {});
-      return;
-    }
-
-    if (message.type === "ini_loaded") {
-      const path = message.payload?.path || "";
-      const entries = message.payload?.entries || [];
-      currentIniPath = path;
-      currentIniEntries = entries;
-      setInputValue("ini-file-path", path);
-      setConfigFileLabel(path);
-      const container = document.getElementById("config-categories-container");
-      if (container) {
-        container.innerHTML = "";
-      }
-      renderIniForm(entries);
-      applyConfigEditorMode("ini");
-      return;
-    }
-
-    if (message.type === "ini_saved") {
-      const success = Boolean(message.payload && message.payload.success);
-      const text = (message.payload && message.payload.message) || (success ? "Saved." : "Save failed.");
-      showToast(text, success);
+    const handler = messageHandlers.get(message.type);
+    if (handler) {
+      handler(message);
     }
   };
 

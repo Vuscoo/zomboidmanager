@@ -1,0 +1,132 @@
+/* Zomboid Manager - Settings tab (paths, RCON connection, language).
+   Part of the split UI stylesheet. */
+
+#rcon-test-result {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+/* —— Settings tab —— */
+
+#tab-settings {
+  padding: 20px 28px 28px;
+}
+
+.settings-board {
+  --settings-gap: 14px;
+  container: settings / inline-size;
+}
+
+.settings-hero {
+  padding: 14px 20px;
+  background:
+    radial-gradient(560px 220px at 0% 0%, rgba(var(--accent-rgb), 0.14), transparent 70%),
+    var(--bg-card);
+}
+
+.settings-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+}
+
+.settings-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.settings-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.settings-lang-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.settings-lang-label {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settings-hero-actions #save-all-settings-btn {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--settings-gap);
+  align-items: start;
+}
+
+.settings-card {
+  padding: 18px 20px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 40%),
+    var(--bg-card);
+}
+
+.settings-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.settings-paths-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.settings-paths-stack .path-row {
+  margin-bottom: 0;
+}
+
+.settings-paths-stack .path-hint-row {
+  margin-top: 2px;
+  margin-bottom: 0;
+}
+
+.settings-mono-input {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.settings-rcon-card .form-grid {
+  margin-bottom: 0;
+}
+
+.settings-test-strip {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+@container settings (min-width: 1020px) {
+  .settings-grid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .settings-test-strip {
+    margin-top: auto;
+  }
+}
