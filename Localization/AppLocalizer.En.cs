@@ -381,6 +381,19 @@ public static partial class AppLocalizer
                 "Mod ID '{0}' is mapped to Workshop {1} but is not in the configured Mods= list.",
 
             // Server process manager (forwarded)
+            ["tray.open"] = "Open Zomboid Manager",
+            ["tray.exit"] = "Exit",
+            ["tray.hintTitle"] = "Zomboid Manager keeps running",
+            ["tray.hintBody"] = "Schedules and backups stay active. Use the icon next to the clock to open the window or exit the app.",
+            ["notify.onlineTitle"] = "Server is online",
+            ["notify.onlineBody"] = "The server is ready, players can join.",
+            ["notify.crashTitle"] = "Server crashed",
+            ["disk.lowTitle"] = "Low disk space",
+            ["disk.low"] = "These drives are running out of space: {0}. Backups and saves may fail.",
+            ["settings.optionFailed"] = "The setting could not be saved: {0}",
+            ["modList.saved"] = "Mod list saved.",
+            ["modList.saveFailed"] = "The mod list could not be saved: {0}",
+
             ["process.batLaunched"] = "Server .bat launched in a separate console window.",
             ["process.batFile"] = "File: {0}",
             ["process.noJava"] = "No running Java processes found.",

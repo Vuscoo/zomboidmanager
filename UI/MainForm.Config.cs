@@ -817,6 +817,7 @@ public partial class MainForm
             schedulerActive = _config.SchedulerActive,
             nextRestart = BuildNextRestartPayload(),
             restartAfterCrash = _config.RestartAfterCrash,
+            appOptions = BuildAppOptionsPayload(),
             announce10MinBeforeRestart = _config.Announce10MinBeforeRestart,
             announce5MinBeforeRestart = _config.Announce5MinBeforeRestart,
             serverPath = _config.ServerPath ?? string.Empty,

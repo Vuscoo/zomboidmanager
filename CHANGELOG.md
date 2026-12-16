@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.2.2 (unreleased)
+
+### New
+- **Keeps running next to the clock** — closing the window now hides it in the notification area, so scheduled restarts, backups, messages, and the crash restart stay active. Open it again or exit with the icon. Can be switched off in Settings; then the X ends the app as before
+- **Start with Windows** — the manager can start hidden when you sign in to Windows and, if you want, start the server too. Both are off by default, in Settings
+- **Sounds** — a short bell when the server is really online and a low warning tone after a crash. Each one can be switched off in Settings
+- **Windows notifications** — "Server is online", "Server crashed", and low disk space are shown by Windows, also while the window is hidden. Can be switched off in Settings
+- **Low disk space warning** — a notice in the app when a drive with the server, saves, or backups has less than 10 GB free. The limit can be changed or switched off in Settings
+- **Remove and sort mods** — the Mod Manager can remove mods and change the load order by dragging or with the arrow buttons. Nothing is written until you press Save mod list; the server must be stopped and the previous `server.ini` is kept as `.bak`. A Workshop item is removed together with its last mod
+- **Discord messages for players** — new events report who joined and who left, with the number of players online. Off by default, in Discord Events; needs RCON
+
+### Improved
+- **Opening the app twice** — starting the manager while it is already open brings the existing window to the front instead of asking about a second one
+
 ## v1.2.1 — 2026-12-15
 
 This release brings the work of [catgirl3d](https://github.com/catgirl3d)'s fork into the official project and adds crash recovery, backup restore, and flexible restart times on top. It also contains everything listed under v1.1.1 and v1.2.0 below, which were released only in the fork. Many thanks to catgirl3d!

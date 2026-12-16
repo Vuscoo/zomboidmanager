@@ -21,6 +21,25 @@ public class DiscordEventCatalogTests
     }
 
     [Fact]
+    public void PlayerEvents_AreOffUntilTheyAreSwitchedOn()
+    {
+        // An existing configuration does not know the events yet.
+        List<DiscordEventSlot> slots = DiscordEventCatalog.Normalize(
+            [new DiscordEventSlot { EventKey = DiscordEventCatalog.ServerCrashed, Template = "x" }]);
+
+        Assert.False(slots.Single(slot => slot.EventKey == DiscordEventCatalog.PlayerJoined).Enabled);
+        Assert.False(slots.Single(slot => slot.EventKey == DiscordEventCatalog.PlayerLeft).Enabled);
+    }
+
+    [Fact]
+    public void EscapePlayerName_PreventsPingsAndFormatting()
+    {
+        Assert.Equal("Anna 42", DiscordEventCatalog.EscapePlayerName("Anna 42"));
+        Assert.Equal("@\u200Beveryone", DiscordEventCatalog.EscapePlayerName("@everyone"));
+        Assert.Equal("\\<@\u200B123\\> \\*\\*x\\*\\*", DiscordEventCatalog.EscapePlayerName("<@123> **x**"));
+    }
+
+    [Fact]
     public void Normalize_UsesLastDuplicateSlot_AndDropsUnknownKeys()
     {
         List<DiscordEventSlot> slots = DiscordEventCatalog.Normalize(

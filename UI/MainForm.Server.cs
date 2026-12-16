@@ -29,6 +29,9 @@ public partial class MainForm
             ? "steamcmd.alreadyRunning"
             : _backupRestoreInFlight ? "backup.restoreRunning" : fallbackKey);
 
+    private readonly PlayerPresenceTracker _playerPresence = new();
+    private bool _playerPresenceInFlight;
+
     private void WireServerProcessEvents()
     {
         _serverProcessManager.LogReceived += line =>
@@ -699,6 +702,7 @@ public partial class MainForm
             {
                 _lastDiscordReadyLaunchId = current.LaunchId;
                 _ = NotifyDiscordEventAsync(DiscordEventCatalog.ServerRestarted);
+                NotifyServerOnline();
             }
         }
         catch
@@ -775,6 +779,8 @@ public partial class MainForm
         SendToWeb("server_console", new { line = detected });
         if (_config.RestartAfterCrash && !_crashRestartPending)
             _ = RestartAfterCrashAsync();
+        else
+            NotifyServerCrashed(detected);
     }
 
     private async Task RestartAfterCrashAsync()
@@ -787,10 +793,12 @@ public partial class MainForm
 
         if (!_crashRestartPolicy.TryRegister(DateTime.UtcNow))
         {
-            Mirror(Ui(
+            string limitReached = Ui(
                 "crash.limitReached",
                 CrashRestartPolicy.MaxRestarts,
-                (int)CrashRestartPolicy.Window.TotalMinutes));
+                (int)CrashRestartPolicy.Window.TotalMinutes);
+            Mirror(limitReached);
+            NotifyServerCrashed(limitReached);
             _ = NotifyDiscordEventAsync(DiscordEventCatalog.ServerCrashLoop);
             return;
         }
@@ -798,7 +806,9 @@ public partial class MainForm
         _crashRestartPending = true;
         try
         {
-            Mirror(Ui("crash.restarting", 10));
+            string restarting = Ui("crash.restarting", 10);
+            Mirror(restarting);
+            NotifyServerCrashed(restarting);
             _ = NotifyDiscordEventAsync(DiscordEventCatalog.ServerCrashed);
 
             // Gives Windows time to release ports and files, and the user time to step in.
@@ -838,6 +848,61 @@ public partial class MainForm
 
         _statsCollector.NotifyUnexpectedExit();
     }
+
+    /// <summary>Reports joining and leaving players to Discord; asks the server only when that is wanted.</summary>
+    private async Task CheckPlayerPresenceAsync()
+    {
+        if (_playerPresenceInFlight)
+            return;
+
+        bool wanted = _config.DiscordNotifyEnabled
+            && !string.IsNullOrWhiteSpace(_config.DiscordWebhookUrl)
+            && _config.DiscordEvents.Any(slot => slot.Enabled
+                && slot.EventKey is DiscordEventCatalog.PlayerJoined or DiscordEventCatalog.PlayerLeft);
+        if (!wanted || !IsRconConfigured() || _serverBootMonitor.Snapshot.State != ServerBootState.Online)
+        {
+            _playerPresence.Reset();
+            return;
+        }
+
+        _playerPresenceInFlight = true;
+        try
+        {
+            string response = await _rconManager.SendCommandAsync(
+                _config.RconHost,
+                _config.RconPort,
+                _config.RconPassword,
+                "players",
+                TimeSpan.FromSeconds(5));
+
+            // Anything else is an error or a cut-off answer and says nothing about who is online.
+            if (response is null || !response.Contains("Players connected", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            List<PlayerInfo> online = PlayerListParser.Parse(response);
+            (IReadOnlyList<string> joined, IReadOnlyList<string> left) =
+                _playerPresence.Update(online.Select(player => player.Name));
+            await NotifyPlayersAsync(DiscordEventCatalog.PlayerJoined, joined, online.Count);
+            await NotifyPlayersAsync(DiscordEventCatalog.PlayerLeft, left, online.Count);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("Player check for Discord failed: " + ex.Message);
+        }
+        finally
+        {
+            _playerPresenceInFlight = false;
+        }
+    }
+
+    private Task NotifyPlayersAsync(string eventKey, IReadOnlyList<string> players, int onlineCount) =>
+        players.Count == 0
+            ? Task.CompletedTask
+            : NotifyDiscordEventAsync(eventKey, new Dictionary<string, string>
+            {
+                ["count"] = onlineCount.ToString(),
+                ["player"] = string.Join(", ", players.Select(DiscordEventCatalog.EscapePlayerName))
+            });
 
     private static string BootStateToStatus(ServerBootState state) => state switch
     {

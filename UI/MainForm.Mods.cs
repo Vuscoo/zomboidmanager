@@ -116,6 +116,8 @@ public partial class MainForm
             path,
             workshopCount = workshopIds.Count,
             modCount = modIds.Count,
+            workshopIds,
+            modIds,
             linkedCount = presentation.Rows.Count(row =>
                 row.Status is "linked" or "manual"),
             localCount = presentation.Rows.Count(row => row.Status == "local"),
@@ -1194,6 +1196,45 @@ public partial class MainForm
                 Ui("modAdd.failed", ex.Message),
                 requestId: requestId);
         }
+    }
+
+    private void HandleSaveModList(JsonElement data)
+    {
+        string message;
+        bool success = false;
+        try
+        {
+            string iniPath = ReadJsonString(data, "path");
+            if (_modAddInFlight)
+            {
+                message = Ui("modAdd.busy");
+            }
+            else if (!File.Exists(iniPath)
+                || !string.Equals(iniPath, _config.LastIniFilePath, StringComparison.OrdinalIgnoreCase))
+            {
+                message = Ui("modAdd.noIni");
+            }
+            else if (TryEnsureServerStopped(out message))
+            {
+                T Read<T>(string name) => data.GetProperty(name).Deserialize<T>()!;
+                IniModListPatcher.Rearrange(
+                    iniPath,
+                    Read<string[]>("workshopIds"),
+                    Read<string[]>("modIds"),
+                    Read<int[]>("order"),
+                    Read<string[]>("removeWorkshopIds"));
+                success = true;
+                message = Ui("modList.saved");
+            }
+        }
+        catch (Exception ex)
+        {
+            message = Ui("modList.saveFailed", ex.Message);
+        }
+
+        SendToWeb("mod_list_saved", new { success, message });
+        if (success)
+            _ = HandleGetModListAsync();
     }
 
     private bool TryEnsureServerStopped(out string message)

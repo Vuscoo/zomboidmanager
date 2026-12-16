@@ -29,6 +29,47 @@ public class IniModListPatcherTests : IDisposable
     }
 
     [Fact]
+    public void Rearrange_SortsAndRemoves_AndKeepsEverythingElse()
+    {
+        const string original = "# comment\r\nMods=\\A;\\B;\\C\r\nWorkshopItems=111;222\r\nOther=keep\r\n";
+        string path = WriteIni(original);
+
+        string? backup = IniModListPatcher.Rearrange(
+            path, ["111", "222"], ["\\A", "\\B", "\\C"], [2, 0], ["222", "999"]);
+
+        Assert.Equal(
+            "# comment\r\nMods=\\C;\\A\r\nWorkshopItems=111\r\nOther=keep\r\n",
+            File.ReadAllText(path));
+        Assert.NotNull(backup);
+        Assert.Equal(original, File.ReadAllText(backup));
+    }
+
+    [Fact]
+    public void Rearrange_CanRemoveEverything()
+    {
+        string path = WriteIni("Mods=A\nWorkshopItems=111");
+
+        IniModListPatcher.Rearrange(path, ["111"], ["A"], [], ["111"]);
+
+        Assert.Equal("Mods=\nWorkshopItems=", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Rearrange_DoesNotWrite_WhenNothingChangesOrTheListIsOutdated()
+    {
+        string path = WriteIni("Mods=A;B\nWorkshopItems=111\n");
+
+        Assert.Null(IniModListPatcher.Rearrange(path, ["111"], ["A", "B"], [0, 1], []));
+        Assert.Throws<InvalidOperationException>(() =>
+            IniModListPatcher.Rearrange(path, ["111"], ["A"], [0], []));
+        Assert.Throws<ArgumentException>(() =>
+            IniModListPatcher.Rearrange(path, ["111"], ["A", "B"], [0, 0], []));
+
+        Assert.Equal("Mods=A;B\nWorkshopItems=111\n", File.ReadAllText(path));
+        Assert.False(File.Exists(path + ".bak"));
+    }
+
+    [Fact]
     public void AppendMissing_AddsOnlyMissingIdsAndPreservesEverythingElse()
     {
         string path = WriteIni(

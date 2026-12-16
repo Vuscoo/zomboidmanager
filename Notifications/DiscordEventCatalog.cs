@@ -31,6 +31,8 @@ public static class DiscordEventCatalog
     public const string ServerCrashLoop = "server_crash_loop";
     public const string ServerRestarted = "server_restarted";
     public const string ModsUpdated = "mods_updated";
+    public const string PlayerJoined = "player_joined";
+    public const string PlayerLeft = "player_left";
 
     // Legacy keys — kept so old call sites / configs compile; no longer in Definitions.
     public const string RestartRoutineStarted = "restart_routine_started";
@@ -120,6 +122,24 @@ public static class DiscordEventCatalog
             DefaultTemplate = "🔔 **Game Server** – Mod Update: {mods}",
             Placeholders = new[] { "time", "date", "datetime", "mods" },
             PlaceholderHelp = "{time}, {date}, {datetime}, {mods} — only sent when Workshop mods changed"
+        },
+        new()
+        {
+            EventKey = PlayerJoined,
+            DisplayName = "Player joined",
+            DefaultTemplate = "👋 **Game Server** – {player} joined ({count} online)",
+            Placeholders = new[] { "time", "date", "datetime", "player", "count" },
+            PlaceholderHelp = "{time}, {date}, {datetime}, {player}, {count} — needs RCON; checked every 30 seconds",
+            DefaultEnabled = false
+        },
+        new()
+        {
+            EventKey = PlayerLeft,
+            DisplayName = "Player left",
+            DefaultTemplate = "🚪 **Game Server** – {player} left ({count} online)",
+            Placeholders = new[] { "time", "date", "datetime", "player", "count" },
+            PlaceholderHelp = "{time}, {date}, {datetime}, {player}, {count} — needs RCON; checked every 30 seconds",
+            DefaultEnabled = false
         }
     };
 
@@ -188,6 +208,25 @@ public static class DiscordEventCatalog
         }
 
         return result.Trim();
+    }
+
+    /// <summary>
+    /// Players choose their own names, so a name must not be able to ping the Discord server
+    /// or change the formatting of the message.
+    /// </summary>
+    public static string EscapePlayerName(string name)
+    {
+        var result = new System.Text.StringBuilder(name.Length);
+        foreach (char character in name)
+        {
+            if (character is '\\' or '*' or '_' or '~' or '`' or '|' or '>' or '<' or '[' or ']' or '#')
+                result.Append('\\');
+            result.Append(character);
+            if (character == '@')
+                result.Append('\u200B');
+        }
+
+        return result.ToString();
     }
 
     public static object BuildUiPayload(IEnumerable<DiscordEventSlot>? slots, string? legacyCustomMessage = null)

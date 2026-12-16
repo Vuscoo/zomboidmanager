@@ -232,6 +232,19 @@
   border: 1px solid var(--border);
 }
 
+.low-disk-banner:not(.hidden) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-color: var(--warning);
+  color: var(--text-primary);
+}
+
+.low-disk-banner .icon {
+  flex: none;
+  color: var(--warning);
+}
+
 .info-banner a {
   text-decoration: none;
   font-weight: 600;

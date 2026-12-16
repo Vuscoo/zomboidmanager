@@ -60,6 +60,62 @@
     renderNextRestart();
     renderBackupSelection();
     renderNextBackup();
+    renderLowDiskBanner();
+    if (lastModListPayload) {
+      renderModList(lastModListPayload);
+    }
+  }
+
+  let lowDiskDrives = [];
+
+  function renderLowDiskBanner() {
+    const banner = document.getElementById("low-disk-banner");
+    banner?.classList.toggle("hidden", !lowDiskDrives.length);
+    if (lowDiskDrives.length) {
+      document.getElementById("low-disk-text").textContent =
+        fillTemplate("disk.lowBanner", { drives: lowDiskDrives.join(", ") });
+    }
+  }
+
+  function handleCSharpLowDisk(message) {
+    lowDiskDrives = Array.isArray(message.payload?.drives) ? message.payload.drives : [];
+    renderLowDiskBanner();
+  }
+
+  function applyAppOptions(options) {
+    if (!options) {
+      return;
+    }
+    document.querySelectorAll("[data-app-option]").forEach((input) => {
+      const value = options[input.dataset.appOption];
+      if (input.type === "checkbox") {
+        input.checked = Boolean(value);
+        return;
+      }
+      // config.json may hold a limit that is not in the list.
+      if (![...input.options].some((option) => option.value === String(value))) {
+        input.add(new Option(`< ${value} GB`, String(value)));
+      }
+      input.value = String(value);
+    });
+    document.querySelector("[data-app-option='startServerWithWindows']").disabled = !options.startWithWindows;
+  }
+
+  function handleCSharpAppOptions(message) {
+    const payload = message.payload || {};
+    applyAppOptions(payload.options);
+    showToast(payload.error || tr("settings.saved"), !payload.error);
+  }
+
+  function setupAppOptions() {
+    document.querySelectorAll("[data-app-option]").forEach((input) => {
+      input.addEventListener("change", () => {
+        sendToCSharp("save_app_option", {
+          name: input.dataset.appOption,
+          value: input.type === "checkbox" ? input.checked : Number(input.value)
+        });
+      });
+    });
   }
 
   let closeOptionsDialog = null;
@@ -650,6 +706,10 @@
       sendToCSharp("download_steamcmd");
     });
     box.querySelector("#mod-add-apply")?.addEventListener("click", (event) => {
+      if (hasModListChanges()) {
+        showToast(tr("modList.saveFirst"), false);
+        return;
+      }
       const manualValue = document.getElementById("mod-add-manual")?.value || "";
       const modIds = ZMModManager.collectSelectedModIds(modAddPreview, manualValue);
       event.currentTarget.disabled = true;
@@ -2744,6 +2804,7 @@
 
   let modViewMode = "list";
   let lastModListPayload = null;
+  let modListDraft = null;
 
   window.openModListTool = function openModListTool() {
     ensureLazySetup("modList", setupModListControls);
@@ -4083,6 +4144,8 @@
       datetime: now.toLocaleString(),
       hour,
       minutes: "5",
+      player: "Alex",
+      count: "3",
       mods: modsSample
     };
   }
@@ -4418,8 +4481,167 @@
     }
   }
 
+  function svgIcon(name) {
+    return `<svg class="icon" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+  }
+
+  function editModListDraft(edit) {
+    modListDraft = modListDraft || ZMModManager.createListDraft(lastModListPayload);
+    edit(modListDraft);
+    renderModList(lastModListPayload);
+  }
+
+  function moveMod(from, to) {
+    editModListDraft((draft) => ZMModManager.moveDraftEntry(draft, from, to));
+  }
+
+  function hasModListChanges() {
+    if (!modListDraft) {
+      return false;
+    }
+    const changes = ZMModManager.draftChanges(modListDraft);
+    return changes.removed > 0 || changes.removedWorkshops > 0 || changes.reordered;
+  }
+
+  function renderModDraftBar() {
+    const changed = hasModListChanges();
+    document.getElementById("mod-draft-bar")?.classList.toggle("hidden", !changed);
+    if (!changed) {
+      modListDraft = null;
+      return;
+    }
+    const { removed, removedWorkshops, reordered } = ZMModManager.draftChanges(modListDraft);
+    document.getElementById("mod-draft-summary").textContent = [
+      removed + removedWorkshops > 0
+        ? fillTemplate("modList.removedCount", { count: removed + removedWorkshops })
+        : "",
+      reordered ? tr("modList.orderChanged") : ""
+    ].filter(Boolean).join(" · ");
+  }
+
+  function saveModListDraft() {
+    if (!hasModListChanges()) {
+      return;
+    }
+    document.getElementById("mod-draft-save").disabled = true;
+    sendToCSharp("save_mod_list", {
+      path: lastModListPayload.path,
+      workshopIds: modListDraft.workshopIds,
+      modIds: modListDraft.modIds,
+      order: modListDraft.order,
+      removeWorkshopIds: ZMModManager.workshopIdsToRemove(modListDraft, lastModListPayload.mods || [])
+    });
+  }
+
+  function handleCSharpModListSaved(message) {
+    const payload = message.payload || {};
+    document.getElementById("mod-draft-save").disabled = false;
+    showToast(payload.message || "", Boolean(payload.success));
+    if (!payload.success) {
+      return;
+    }
+    modListDraft = null;
+    document.getElementById("mod-draft-bar")?.classList.add("hidden");
+    if (currentIniPath && !isConfigDirty("config-categories-container")) {
+      requestIniLoad(currentIniPath, true);
+    }
+  }
+
+  function modRowTools(position, count, title) {
+    const name = escapeHtml(title);
+    return `
+      <span class="mod-row-tools">
+        <button type="button" class="mod-tool" data-mod-move="-1" ${position === 0 ? "disabled" : ""}
+                title="${tr("modList.up")}" aria-label="${tr("modList.up")}: ${name}">${svgIcon("chevron-up")}</button>
+        <button type="button" class="mod-tool" data-mod-move="1" ${position === count - 1 ? "disabled" : ""}
+                title="${tr("modList.down")}" aria-label="${tr("modList.down")}: ${name}">${svgIcon("chevron-down")}</button>
+        ${modRemoveButton(title)}
+      </span>`;
+  }
+
+  function modRemoveButton(title) {
+    return `<button type="button" class="mod-tool mod-tool-remove" data-mod-remove
+              title="${tr("modList.remove")}" aria-label="${tr("modList.remove")}: ${escapeHtml(title)}">${svgIcon("trash")}</button>`;
+  }
+
+  function wireModRemove(element, position) {
+    element.querySelector("[data-mod-remove]")?.addEventListener("click", () => {
+      editModListDraft((draft) => draft.order.splice(position, 1));
+    });
+  }
+
+  function wireModRow(row, position) {
+    wireModRemove(row, position);
+    row.querySelectorAll("[data-mod-move]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const target = position + Number(button.dataset.modMove);
+        moveMod(position, target);
+        // Keep the keyboard on the moved mod so it can be moved several steps.
+        const moved = document.querySelectorAll("#mod-list-container > .mod-row")[target];
+        const same = moved?.querySelector(`[data-mod-move="${button.dataset.modMove}"]`);
+        (same?.disabled ? moved.querySelector("[data-mod-move]:not(:disabled)") : same)?.focus({ preventScroll: true });
+        moved?.scrollIntoView({ block: "nearest" });
+      });
+    });
+
+    row.draggable = true;
+    row.addEventListener("dragstart", (event) => {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", String(position));
+      draggedModPosition = position;
+      row.classList.add("is-dragging");
+    });
+    row.addEventListener("dragend", () => {
+      draggedModPosition = null;
+      row.classList.remove("is-dragging");
+    });
+    const dropsBelow = (event) => {
+      const box = row.getBoundingClientRect();
+      return event.clientY > box.top + box.height / 2;
+    };
+    const clearMarks = () => row.classList.remove("drop-above", "drop-below");
+    row.addEventListener("dragover", (event) => {
+      if (draggedModPosition === null) {
+        return;
+      }
+      event.preventDefault();
+      clearMarks();
+      row.classList.add(dropsBelow(event) ? "drop-below" : "drop-above");
+    });
+    row.addEventListener("dragleave", clearMarks);
+    row.addEventListener("drop", (event) => {
+      clearMarks();
+      if (draggedModPosition === null) {
+        return;
+      }
+      event.preventDefault();
+      const from = draggedModPosition;
+      draggedModPosition = null;
+      const gap = position + (dropsBelow(event) ? 1 : 0);
+      moveMod(from, gap > from ? gap - 1 : gap);
+    });
+  }
+
+  let draggedModPosition = null;
+  let workshopOnlyOpen = false;
+
+  // Rebuilding the list would jump back to its start.
   function renderModList(payload) {
+    const scroll = document.getElementById("mod-list-scroll");
+    const top = scroll?.scrollTop || 0;
+    renderModListContent(payload);
+    if (scroll) {
+      scroll.scrollTop = top;
+    }
+  }
+
+  function renderModListContent(payload) {
     lastModListPayload = payload;
+    if (modListDraft && payload?.success !== false && !ZMModManager.draftMatches(modListDraft, payload)) {
+      modListDraft = null;
+      showToast(tr("modList.draftDropped"), false);
+    }
+    renderModDraftBar();
     const container = document.getElementById("mod-list-container");
     const stats = document.getElementById("mod-list-stats");
     const source = document.getElementById("mod-list-source");
@@ -4469,7 +4691,10 @@
     container.className = isList ? "mod-tiles list-mode compact" : "mod-tiles tiles-mode";
     container.innerHTML = "";
 
-    const mods = Array.isArray(payload.mods) ? payload.mods : [];
+    const allMods = Array.isArray(payload.mods) ? payload.mods : [];
+    const mods = modListDraft
+      ? modListDraft.order.map((index) => allMods[index]).filter(Boolean)
+      : allMods;
     if (!mods.length) {
       const empty = document.createElement("p");
       empty.className = "muted";
@@ -4477,7 +4702,7 @@
       container.appendChild(empty);
     }
 
-    mods.forEach((mod) => {
+    mods.forEach((mod, position) => {
       const title = mod.name || mod.modId || mod.workshopId || tr("mod.unknown");
       const modId = String(mod.modId || "");
       const badge = mod.manualMapping
@@ -4509,10 +4734,11 @@
         const steamCell = `${statusNote}${steamLink || `<span class="muted mod-row-steam">${linkLabel}</span>`}`;
         row.innerHTML = `
           <div class="mod-row-main">
-            <span class="mod-row-index">#${mod.index}</span>
+            <span class="mod-row-index">${svgIcon("grip-vertical")}#${position + 1}</span>
             <span class="mod-row-title">${escapeHtml(title)}${badge}</span>
             <span class="mod-row-workshop muted"><code>${escapeHtml(mod.workshopId || "–")}</code></span>
-            ${steamCell}
+            <span class="mod-row-link">${steamCell}</span>
+            ${modRowTools(position, mods.length, title)}
           </div>
           <div class="mod-row-ids muted">${tr("mod.modId")}: <code>${escapeHtml(modId)}</code></div>
         `;
@@ -4523,6 +4749,7 @@
             sendToCSharp("open_url", { url: mod.steamUrl });
           });
         }
+        wireModRow(row, position);
         container.appendChild(row);
         return;
       }
@@ -4536,10 +4763,10 @@
         ? `<a href="#" class="steam-link">${tr("mod.openSteam")}</a>`
         : `<span class='muted'>${linkLabel}</span>`}`;
       card.innerHTML = `
-        <h4>#${mod.index} ${escapeHtml(title)}${badge}</h4>
+        <h4>#${position + 1} ${escapeHtml(title)}${badge}</h4>
         <div class="muted mod-card-meta">${tr("mod.modId")}: <code>${escapeHtml(modId)}</code></div>
         <div class="muted mod-card-meta">${tr("mod.workshopId")}: <code>${escapeHtml(mod.workshopId || "–")}</code></div>
-        <div class="mod-card-actions">${steam}</div>
+        <div class="mod-card-actions"><span>${steam}</span>${modRemoveButton(title)}</div>
       `;
       const cardLink = card.querySelector(".steam-link");
       if (cardLink) {
@@ -4548,14 +4775,18 @@
           sendToCSharp("open_url", { url: mod.steamUrl });
         });
       }
+      wireModRemove(card, position);
       container.appendChild(card);
     });
 
-    const workshopOnly = Array.isArray(payload.workshopOnly) ? payload.workshopOnly : [];
+    const workshopOnly = (Array.isArray(payload.workshopOnly) ? payload.workshopOnly : [])
+      .filter((item) => !modListDraft?.removedWorkshopIds.includes(item.workshopId));
     if (workshopOnly.length) {
       const details = document.createElement("details");
       details.className = "mod-workshop-only";
       const summary = document.createElement("summary");
+      details.open = workshopOnlyOpen;
+      details.addEventListener("toggle", () => { workshopOnlyOpen = details.open; });
       summary.textContent = `${tr("mod.workshopOnly")} (${workshopOnly.length}) — ${tr("mod.workshopOnlyHint")}`;
       details.appendChild(summary);
 
@@ -4567,9 +4798,13 @@
             <span class="mod-row-index">–</span>
             <span class="mod-row-title">${escapeHtml(item.name || item.workshopId)}</span>
             <span class="mod-row-workshop muted"><code>${escapeHtml(item.workshopId)}</code></span>
-            <a href="#" class="mod-row-steam steam-link">${tr("mod.openSteam")}</a>
+            <span class="mod-row-link"><a href="#" class="mod-row-steam steam-link">${tr("mod.openSteam")}</a></span>
+            <span class="mod-row-tools">${modRemoveButton(item.name || item.workshopId)}</span>
           </div>
         `;
+        row.querySelector("[data-mod-remove]").addEventListener("click", () => {
+          editModListDraft((draft) => draft.removedWorkshopIds.push(item.workshopId));
+        });
         row.querySelector(".steam-link")?.addEventListener("click", (e) => {
           e.preventDefault();
           sendToCSharp("open_url", { url: item.steamUrl });
@@ -4672,6 +4907,11 @@
     }
     document.getElementById("mod-locate-workshop")?.addEventListener("click", () => {
       sendToCSharp("select_workshop_folder");
+    });
+    document.getElementById("mod-draft-save")?.addEventListener("click", saveModListDraft);
+    document.getElementById("mod-draft-discard")?.addEventListener("click", () => {
+      modListDraft = null;
+      renderModList(lastModListPayload);
     });
     setupModAddControls();
   }
@@ -4937,6 +5177,7 @@
     if (crashRestart) {
       crashRestart.checked = Boolean(payload.restartAfterCrash);
     }
+    applyAppOptions(payload.appOptions);
     applyRestartWarnings(payload);
     applyModUpdateAutoRestart(payload);
 
@@ -5778,6 +6019,9 @@
     ["rcon_test_result", handleCSharpRconTestResult],
     ["first_start", handleCSharpFirstStart],
     ["mod_list_data", handleCSharpModListData],
+    ["mod_list_saved", handleCSharpModListSaved],
+    ["app_options", handleCSharpAppOptions],
+    ["low_disk", handleCSharpLowDisk],
     ["mod_list_loading", handleCSharpModListLoading],
     ["mod_list_scan_status", handleCSharpModListScanStatus],
     ["mod_add_status", handleCSharpModAddStatus],
@@ -5874,6 +6118,7 @@
     setupBackupScheduleControls();
     setupBackupProgressControls();
     setupStatsControls();
+    setupAppOptions();
     setupCSharpBridge();
     applyConfigEditorMode("ini");
     requestSettings();

@@ -78,7 +78,58 @@
     return Boolean(preview && preview.workshopId && preview.previewId);
   }
 
+  function createListDraft(payload) {
+    return {
+      workshopIds: [...(payload?.workshopIds || [])],
+      modIds: [...(payload?.modIds || [])],
+      // Positions in modIds, so duplicate IDs stay separate entries.
+      order: (payload?.modIds || []).map((_, index) => index),
+      removedWorkshopIds: []
+    };
+  }
+
+  function sameList(a, b) {
+    return a.length === b.length && a.every((value, index) => value === b[index]);
+  }
+
+  function draftMatches(draft, payload) {
+    return sameList(draft.modIds, payload?.modIds || [])
+      && sameList(draft.workshopIds, payload?.workshopIds || []);
+  }
+
+  function draftChanges(draft) {
+    return {
+      removed: draft.modIds.length - draft.order.length,
+      removedWorkshops: draft.removedWorkshopIds.length,
+      reordered: draft.order.some((value, index) => index > 0 && value < draft.order[index - 1])
+    };
+  }
+
+  function moveDraftEntry(draft, from, to) {
+    if (from === to || from < 0 || to < 0 || from >= draft.order.length || to >= draft.order.length) {
+      return false;
+    }
+    draft.order.splice(to, 0, ...draft.order.splice(from, 1));
+    return true;
+  }
+
+  // A Workshop item goes with the last of its mods; it stays while another mod still needs it.
+  function workshopIdsToRemove(draft, mods) {
+    const kept = new Set(draft.order.map((index) => mods[index]?.workshopId).filter(Boolean));
+    const keptIndexes = new Set(draft.order);
+    const orphaned = mods
+      .filter((mod, index) => !keptIndexes.has(index) && mod.workshopId && !kept.has(mod.workshopId))
+      .map((mod) => mod.workshopId);
+    return [...new Set([...orphaned, ...draft.removedWorkshopIds])]
+      .filter((id) => draft.workshopIds.includes(id));
+  }
+
   return {
+    createListDraft,
+    draftMatches,
+    draftChanges,
+    moveDraftEntry,
+    workshopIdsToRemove,
     normalizeAddPreview,
     collectSelectedModIds,
     canApply,

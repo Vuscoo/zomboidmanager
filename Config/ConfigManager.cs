@@ -22,6 +22,18 @@ public class AppConfig
     public bool UpdateStartAfter { get; set; } = true;
     public bool RestoreStartAfter { get; set; }
 
+    public bool SoundOnServerOnline { get; set; } = true;
+    public bool SoundOnServerCrash { get; set; } = true;
+    public bool WindowsNotifications { get; set; } = true;
+    /// <summary>The close button hides the window in the notification area instead of ending the app.</summary>
+    public bool CloseToTray { get; set; } = true;
+    /// <summary>The explanation that the app keeps running was shown once.</summary>
+    public bool TrayHintShown { get; set; }
+    /// <summary>Start the server when Windows started the app (see <see cref="WindowsAutostart"/>).</summary>
+    public bool StartServerOnAutostart { get; set; }
+    /// <summary>Warn when a used drive has less free space. 0 turns the warning off.</summary>
+    public int LowDiskWarnGb { get; set; } = 10;
+
     public string ServerPath { get; set; } = string.Empty;
     public string SteamCmdPath { get; set; } = "C:\\steamcmd\\steamcmd.exe";
     /// <summary>Steam beta branch for app_update. Empty or "public" = B42 Stable (default since 42.20).</summary>

@@ -367,6 +367,19 @@ public static partial class AppLocalizer
             ["modMapping.notInList"] =
                 "Mod-ID '{0}' ist der Workshop-ID {1} zugeordnet, aber nicht in der Mods=-Liste.",
 
+            ["tray.open"] = "Zomboid Manager öffnen",
+            ["tray.exit"] = "Beenden",
+            ["tray.hintTitle"] = "Zomboid Manager läuft weiter",
+            ["tray.hintBody"] = "Zeitpläne und Backups bleiben aktiv. Über das Symbol neben der Uhr kannst du das Fenster öffnen oder das Programm beenden.",
+            ["notify.onlineTitle"] = "Server ist online",
+            ["notify.onlineBody"] = "Der Server ist bereit, Spieler können beitreten.",
+            ["notify.crashTitle"] = "Server abgestürzt",
+            ["disk.lowTitle"] = "Wenig Speicherplatz",
+            ["disk.low"] = "Auf diesen Laufwerken ist nur noch wenig Platz frei: {0}. Backups und Spielstände können dadurch fehlschlagen.",
+            ["settings.optionFailed"] = "Einstellung konnte nicht gespeichert werden: {0}",
+            ["modList.saved"] = "Mod-Liste gespeichert.",
+            ["modList.saveFailed"] = "Mod-Liste konnte nicht gespeichert werden: {0}",
+
             ["process.batLaunched"] = "Server-.bat in separatem Konsolenfenster gestartet.",
             ["process.batFile"] = "Datei: {0}",
             ["process.noJava"] = "Keine laufenden Java-Prozesse gefunden.",

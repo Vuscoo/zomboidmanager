@@ -193,6 +193,7 @@ public partial class MainForm
         {
             _closeAfterSteamCmdInstall = false;
             // Not _allowClose: the regular close checks, such as the running-server prompt, still apply.
+            _exitRequested = true;
             BeginInvoke(Close);
             return;
         }

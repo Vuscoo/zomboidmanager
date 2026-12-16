@@ -34,6 +34,13 @@ public partial class MainForm
             {
                 if (IsDisposed)
                     return;
+                if (!Visible)
+                {
+                    // Ask once the window is opened instead of popping up out of nowhere.
+                    _startupUpdatePromptDeferred = true;
+                    return;
+                }
+
                 string display = tag.StartsWith("v", StringComparison.OrdinalIgnoreCase)
                     ? tag
                     : "v" + normalized;
@@ -155,6 +162,7 @@ public partial class MainForm
                     // ignore
                 }
 
+                _allowClose = true;
                 Close();
                 Application.Exit();
                 Environment.Exit(0);

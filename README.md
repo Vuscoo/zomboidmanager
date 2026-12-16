@@ -53,6 +53,8 @@
 - In-game warnings 10, 5, and 1 minute before a restart
 - Optional restart after a crash, limited to 3 restarts within 60 minutes (off by default)
 - Optional restart when Workshop mods were updated, right away or once the server is empty
+- Keeps running next to the clock after closing, and can start with Windows together with the server
+- Sounds and Windows notifications when the server is online or has crashed, and a warning when disk space runs low
 
 ![Restart schedule with a free restart time on Fridays](.github/assets/02-restarts.png)
 
@@ -68,6 +70,7 @@
 ### Mods and configuration
 
 - Add mods by Workshop link or ID. The app finds the Mod IDs and downloads the mod with SteamCMD when needed
+- Remove mods and change the load order by dragging
 - Edit `server.ini` and `SandboxVars.lua` by category, with search
 - Save complete setups as profiles and switch between them
 - Update the dedicated server with SteamCMD, with an optional backup and player warning first
@@ -82,7 +85,7 @@
 - Manage the whitelist
 - Up to 5 scheduled in-game messages
 - Full RCON console and a searchable reference of Build 42 admin commands
-- Discord messages for restarts, crashes, server updates, and mod updates, with your own texts
+- Discord messages for restarts, crashes, server updates, mod updates, and players who join or leave, with your own texts
 
 ### Logs and statistics
 
@@ -96,7 +99,7 @@ The app is available in English, German, and Ukrainian and can update itself.
 
 ## Good to know
 
-- Schedules, crash restarts, and messages only work while the manager is open.
+- Schedules, crash restarts, and messages only work while the manager is running. By default it keeps running next to the clock when you close the window.
 - Settings are stored in `%LocalAppData%\ZomboidManager\`, so updates do not delete them. Backups are stored in a `Backups` folder next to the EXE.
 - The EXE is not code-signed, so Windows may show a SmartScreen warning at the first start.
 - Coming from the fork builds v1.1.1 or v1.2.0? Download this version manually once. After that, updates work from inside the app.

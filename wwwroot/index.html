@@ -66,6 +66,10 @@
     <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M12 19h8"/><path d="m4 17 6-6-6-6"/></symbol>
     <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
     <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-grip-vertical" viewBox="0 0 24 24"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
   </svg>
   <div class="app-shell">
@@ -127,6 +131,10 @@
       </header>
 
       <section class="content">
+        <div id="low-disk-banner" class="info-banner low-disk-banner hidden" role="status">
+          <svg class="icon" aria-hidden="true"><use href="#i-hard-drive"></use></svg>
+          <span id="low-disk-text"></span>
+        </div>
         <div id="tab-server" class="tab-content">
           <div class="server-dashboard">
             <section id="server-hero" class="dash-hero" data-status="offline">
@@ -940,6 +948,19 @@
             <div id="mod-list-stats" class="muted mod-list-stats"></div>
             <div id="mod-list-warnings" class="mod-list-warnings"></div>
             <div id="mod-list-scan-status" class="muted mod-list-scan-status"></div>
+            <div id="mod-draft-bar" class="mod-draft-bar hidden">
+              <div>
+                <strong id="mod-draft-summary"></strong>
+                <div class="muted" data-i18n="modList.draftHint">The server must be stopped to save. Removing mods from an existing world can delete their items and vehicles, so create a backup first.</div>
+              </div>
+              <div class="button-row" style="margin:0">
+                <button class="btn" type="button" id="mod-draft-save">
+                  <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+                  <span data-i18n="modList.save">Save mod list</span>
+                </button>
+                <button class="btn secondary" type="button" id="mod-draft-discard" data-i18n="modList.discard">Discard</button>
+              </div>
+            </div>
             <div id="mod-list-scroll" class="mod-list-scroll">
               <div id="mod-list-container" class="mod-tiles list-mode compact"></div>
             </div>
@@ -1497,6 +1518,56 @@
                     <span data-i18n="settings.testBtn">Test connection</span>
                   </button>
                   <span id="rcon-test-result"></span>
+                </div>
+              </section>
+
+              <section id="app-options" class="settings-card settings-options-card">
+                <div class="settings-card-head">
+                  <div class="dash-tile-head">
+                    <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-bell"></use></svg></span>
+                    <h4 class="settings-card-title" data-i18n="options.title">Notifications &amp; startup</h4>
+                  </div>
+                  <span class="muted settings-options-note" data-i18n="options.autoSave">Changes are saved at once</span>
+                </div>
+                <div class="settings-options-grid">
+                  <div class="settings-options-group">
+                    <label class="settings-option">
+                      <input type="checkbox" data-app-option="soundOnline" />
+                      <span><strong data-i18n="options.soundOnline">Sound when the server is online</strong><small data-i18n="options.soundOnlineHint">A short bell as soon as players can join</small></span>
+                    </label>
+                    <label class="settings-option">
+                      <input type="checkbox" data-app-option="soundCrash" />
+                      <span><strong data-i18n="options.soundCrash">Warning sound after a crash</strong><small data-i18n="options.soundCrashHint">Two low tones when the server ends unexpectedly</small></span>
+                    </label>
+                    <label class="settings-option">
+                      <input type="checkbox" data-app-option="windowsNotifications" />
+                      <span><strong data-i18n="options.windows">Windows notifications</strong><small data-i18n="options.windowsHint">Server online, server crashed, and low disk space, also in the background</small></span>
+                    </label>
+                    <label class="settings-option settings-option-select">
+                      <span><strong data-i18n="options.lowDisk">Low disk space warning</strong><small data-i18n="options.lowDiskHint">Checks the drives with the server, saves, and backups</small></span>
+                      <select class="select-sm" data-app-option="lowDiskWarnGb">
+                        <option value="0" data-i18n="options.off">Off</option>
+                        <option value="5">&lt; 5 GB</option>
+                        <option value="10">&lt; 10 GB</option>
+                        <option value="20">&lt; 20 GB</option>
+                        <option value="50">&lt; 50 GB</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="settings-options-group">
+                    <label class="settings-option">
+                      <input type="checkbox" data-app-option="closeToTray" />
+                      <span><strong data-i18n="options.tray">Keep running after closing</strong><small data-i18n="options.trayHint">The X hides the window next to the clock, so schedules and backups stay active. Right-click the icon to exit</small></span>
+                    </label>
+                    <label class="settings-option">
+                      <input type="checkbox" data-app-option="startWithWindows" />
+                      <span><strong data-i18n="options.autostart">Start with Windows</strong><small data-i18n="options.autostartHint">Starts hidden next to the clock when you sign in</small></span>
+                    </label>
+                    <label class="settings-option settings-option-child">
+                      <input type="checkbox" data-app-option="startServerWithWindows" />
+                      <span><strong data-i18n="options.autostartServer">Start the server too</strong><small data-i18n="options.autostartServerHint">Only together with Start with Windows</small></span>
+                    </label>
+                  </div>
                 </div>
               </section>
             </div>

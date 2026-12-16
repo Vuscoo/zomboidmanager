@@ -9,8 +9,8 @@ public sealed record IniModListPatchResult(
     string? BackupPath);
 
 /// <summary>
-/// Appends missing Workshop/Mod IDs to an existing server.ini without reordering or
-/// normalizing the configured lists. Only the two target lines are rewritten.
+/// Changes the Workshop/Mod lists of an existing server.ini. Adding IDs neither reorders nor
+/// normalizes the configured lists. Only the two target lines are rewritten.
 /// </summary>
 public static class IniModListPatcher
 {
@@ -107,9 +107,85 @@ public static class IniModListPatcher
                 BackupPath: null);
         }
 
-        string updatedText = JoinLines(lines);
-        byte[] updatedBytes = format.Encode(updatedText);
+        string backupPath = WriteLines(iniPath, lines, format, originalStamp);
 
+        return new IniModListPatchResult(
+            Changed: true,
+            AddedWorkshopIds: addedWorkshops,
+            AddedModIds: addedMods,
+            BackupPath: backupPath);
+    }
+
+    /// <summary>
+    /// Writes the Mods= entries in a new order, leaving out entries that are not part of it, and
+    /// removes Workshop items. The expected lists are what the user edited; when the file no
+    /// longer matches them, nothing is written.
+    /// </summary>
+    /// <param name="order">Indexes into <paramref name="expectedModIds"/> in the new order.</param>
+    /// <returns>The backup path, or null when there was nothing to change.</returns>
+    public static string? Rearrange(
+        string iniPath,
+        IReadOnlyList<string> expectedWorkshopIds,
+        IReadOnlyList<string> expectedModIds,
+        IReadOnlyList<int> order,
+        IReadOnlyCollection<string> removeWorkshopIds)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(iniPath);
+        if (order.Distinct().Count() != order.Count
+            || order.Any(index => index < 0 || index >= expectedModIds.Count))
+        {
+            throw new ArgumentException("The new mod order is invalid.", nameof(order));
+        }
+
+        lock (WriteGate)
+        {
+            (byte[] originalBytes, FileStamp originalStamp) = ReadSnapshot(iniPath);
+            TextFileFormat format = TextFileFormat.Detect(originalBytes);
+            List<IniLine> lines = SplitLines(format.Decode(originalBytes), out _, out _);
+            int workshopLine = FindUniqueLine(lines, WorkshopItemsKey);
+            int modsLine = FindUniqueLine(lines, ModsKey);
+            List<string> workshops = ReadTokens(lines, workshopLine);
+            List<string> mods = ReadTokens(lines, modsLine);
+            if (!workshops.SequenceEqual(expectedWorkshopIds, StringComparer.Ordinal)
+                || !mods.SequenceEqual(expectedModIds, StringComparer.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "The mod list in the INI file changed in the meantime. Nothing was written; refresh and try again.");
+            }
+
+            List<string> newMods = order.Select(index => mods[index]).ToList();
+            List<string> newWorkshops = workshops.Where(id => !removeWorkshopIds.Contains(id)).ToList();
+            bool modsChanged = !newMods.SequenceEqual(mods, StringComparer.Ordinal);
+            bool workshopsChanged = newWorkshops.Count != workshops.Count;
+            if (!modsChanged && !workshopsChanged)
+                return null;
+
+            if (modsChanged)
+                ReplaceTokens(lines[modsLine], newMods);
+            if (workshopsChanged)
+                ReplaceTokens(lines[workshopLine], newWorkshops);
+            return WriteLines(iniPath, lines, format, originalStamp);
+        }
+    }
+
+    private static List<string> ReadTokens(IReadOnlyList<IniLine> lines, int index) =>
+        index < 0
+            ? []
+            : lines[index].Text[(lines[index].Text.IndexOf('=') + 1)..]
+                .Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToList();
+
+    private static void ReplaceTokens(IniLine line, IEnumerable<string> tokens) =>
+        line.Text = line.Text[..(line.Text.IndexOf('=') + 1)] + string.Join(';', tokens);
+
+    /// <summary>Replaces the file unless it changed since it was read. Returns the backup path.</summary>
+    private static string WriteLines(
+        string iniPath,
+        IEnumerable<IniLine> lines,
+        TextFileFormat format,
+        FileStamp originalStamp)
+    {
+        byte[] updatedBytes = format.Encode(JoinLines(lines));
         string backupPath = iniPath + ".bak";
         string tempPath = iniPath + ".tmp-" + Guid.NewGuid().ToString("N");
         try
@@ -142,11 +218,7 @@ public static class IniModListPatcher
                 File.Delete(tempPath);
         }
 
-        return new IniModListPatchResult(
-            Changed: true,
-            AddedWorkshopIds: addedWorkshops,
-            AddedModIds: addedMods,
-            BackupPath: backupPath);
+        return backupPath;
     }
 
     private static void CopyAndMoveFallback(

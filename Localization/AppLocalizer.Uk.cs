@@ -369,6 +369,19 @@ public static partial class AppLocalizer
             ["modMapping.notInList"] =
                 "Mod ID «{0}» зіставлено з Workshop {1}, але його немає в налаштованому списку Mods=.",
 
+            ["tray.open"] = "Відкрити Zomboid Manager",
+            ["tray.exit"] = "Вийти",
+            ["tray.hintTitle"] = "Zomboid Manager продовжує працювати",
+            ["tray.hintBody"] = "Розклади та резервні копії залишаються активними. За допомогою значка біля годинника можна відкрити вікно або вийти з програми.",
+            ["notify.onlineTitle"] = "Сервер онлайн",
+            ["notify.onlineBody"] = "Сервер готовий, гравці можуть приєднуватися.",
+            ["notify.crashTitle"] = "Збій сервера",
+            ["disk.lowTitle"] = "Мало місця на диску",
+            ["disk.low"] = "На цих дисках закінчується місце: {0}. Резервні копії та збереження можуть не вдатися.",
+            ["settings.optionFailed"] = "Не вдалося зберегти налаштування: {0}",
+            ["modList.saved"] = "Список модів збережено.",
+            ["modList.saveFailed"] = "Не вдалося зберегти список модів: {0}",
+
             ["process.batLaunched"] = "Файл .bat сервера запущено в окремому вікні консолі.",
             ["process.batFile"] = "Файл: {0}",
             ["process.noJava"] = "Запущених процесів Java не знайдено.",

@@ -16,9 +16,9 @@
     <Authors>Vusco</Authors>
     <Description>Project Zomboid Dedicated Server Management Tool</Description>
     <Copyright>© 2026 Vusco</Copyright>
-    <Version>1.2.1</Version>
-    <FileVersion>1.2.1.0</FileVersion>
-    <InformationalVersion>1.2.1</InformationalVersion>
+    <Version>1.2.2</Version>
+    <FileVersion>1.2.2.0</FileVersion>
+    <InformationalVersion>1.2.2</InformationalVersion>
   </PropertyGroup>
 
   <!--

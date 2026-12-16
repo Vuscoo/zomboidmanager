@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 
 namespace ZomboidManager;
 
@@ -95,6 +96,21 @@ static class Program
         using var instance = new Mutex(initiallyOwned: true, @"Local\ZomboidManager.Window", out bool isFirst);
         if (!isFirst)
         {
+            if (WindowsAutostart.IsAutostartLaunch(args))
+                return;
+
+            if (EventWaitHandle.TryOpenExisting(MainForm.ShowWindowEventName, out EventWaitHandle? showWindow))
+            {
+                using (showWindow)
+                {
+                    // Windows only lets the open window come to the front when this process allows it.
+                    AllowSetForegroundWindow(AnyProcess);
+                    showWindow.Set();
+                }
+
+                return;
+            }
+
             string language = ConfigManager.Load().UiLanguage;
             DialogResult answer = MessageBox.Show(
                 AppLocalizer.Get(language, "app.alreadyOpen"),
@@ -108,6 +124,12 @@ static class Program
 
         Application.Run(new MainForm());
     }
+
+    private const int AnyProcess = -1;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AllowSetForegroundWindow(int processId);
 
     private static void DebugLog(string message) => AppLog.Write(message);
 }

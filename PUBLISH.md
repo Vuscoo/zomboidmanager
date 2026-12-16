@@ -15,9 +15,9 @@ Releases are built and published by the **Publish Windows release** workflow. It
 1. Bump all three version fields in `ZomboidManager.csproj`:
 
    ```xml
-   <Version>1.2.1</Version>
-   <FileVersion>1.2.1.0</FileVersion>
-   <InformationalVersion>1.2.1</InformationalVersion>
+   <Version>1.2.2</Version>
+   <FileVersion>1.2.2.0</FileVersion>
+   <InformationalVersion>1.2.2</InformationalVersion>
    ```
 
    Use a stable `major.minor.patch` version. The in-app updater compares the assembly version (from `<Version>`).
@@ -25,7 +25,7 @@ Releases are built and published by the **Publish Windows release** workflow. It
 2. Add or update the newest `## vX.Y.Z (unreleased)` section at the top of `CHANGELOG.md`:
 
    ```markdown
-   ## v1.2.1 (unreleased)
+   ## v1.2.2 (unreleased)
 
    ### New
    - ...

@@ -34,6 +34,8 @@ public partial class MainForm : Form
     private readonly System.Windows.Forms.Timer _hardwareTimer;
     private readonly System.Windows.Forms.Timer _modUpdatePollTimer;
     private readonly System.Windows.Forms.Timer _modUpdateStatusTimer;
+    private readonly System.Windows.Forms.Timer _lowDiskTimer;
+    private readonly System.Windows.Forms.Timer _playerPresenceTimer;
     private bool _hardwarePollingActive;
     private bool _deferredServicesStarted;
     private List<object> _cachedHardwarePorts = new();
@@ -125,6 +127,9 @@ public partial class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = AppTheme.BackgroundDark;
         ApplyAppIcon();
+        InitializeTray();
+        _startHidden = WindowsAutostart.IsAutostartLaunch(Environment.GetCommandLineArgs());
+        WindowsAutostart.RepairMovedExe();
 
         _serverProcessManager.SetServerContext(_config.ServerPath, _config.StartBat);
         _serverBootMonitor = new ServerBootMonitor(
@@ -154,7 +159,7 @@ public partial class MainForm : Form
         _hardwareTimer = new System.Windows.Forms.Timer { Interval = 3000 };
         _hardwareTimer.Tick += (_, _) =>
         {
-            if (_hardwarePollingActive)
+            if (_hardwarePollingActive && Visible)
                 PushHardwareStats();
         };
 
@@ -169,6 +174,12 @@ public partial class MainForm : Form
             else
                 _modUpdateStatusTimer.Stop();
         };
+
+        _lowDiskTimer = new System.Windows.Forms.Timer { Interval = 5 * 60 * 1000 };
+        _lowDiskTimer.Tick += (_, _) => _ = CheckLowDiskAsync();
+
+        _playerPresenceTimer = new System.Windows.Forms.Timer { Interval = 30 * 1000 };
+        _playerPresenceTimer.Tick += (_, _) => _ = CheckPlayerPresenceAsync();
 
         ApplyModUpdatePollTimer();
 
@@ -228,6 +239,10 @@ public partial class MainForm : Form
         StartSchedulerHeartbeat();
         _statsCollector.Start();
         _serverBootMonitor.Start();
+        _lowDiskTimer.Start();
+        _ = CheckLowDiskAsync();
+        _playerPresenceTimer.Start();
+        _ = StartServerAfterAutostartAsync();
 
         Debug.WriteLine(
             $"[startup] deferred services started at {_startupWatch.ElapsedMilliseconds} ms " +
@@ -340,6 +355,10 @@ public partial class MainForm : Form
 
                 case "save_crash_restart":
                     HandleSaveCrashRestart(message.Data);
+                    break;
+
+                case "save_app_option":
+                    HandleSaveAppOption(message.Data);
                     break;
 
                 case "save_restart_warnings":
@@ -456,6 +475,10 @@ public partial class MainForm : Form
 
                 case "select_workshop_folder":
                     HandleSelectWorkshopFolder();
+                    break;
+
+                case "save_mod_list":
+                    HandleSaveModList(message.Data);
                     break;
 
                 case "preview_add_mod":
@@ -659,7 +682,7 @@ public partial class MainForm : Form
     {
         Version? asm = Assembly.GetExecutingAssembly().GetName().Version;
         if (asm is null)
-            return "1.2.1";
+            return "1.2.2";
         return $"{asm.Major}.{asm.Minor}.{asm.Build}";
     }
 
@@ -789,10 +812,20 @@ public partial class MainForm : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         bool userClosing = e.CloseReason == CloseReason.UserClosing;
+        bool exitRequested = _exitRequested;
+        _exitRequested = false;
+        if (userClosing && _config.CloseToTray && !exitRequested && !_allowClose)
+        {
+            e.Cancel = true;
+            HideToTray();
+            return;
+        }
+
         bool maintenanceActive = IsServerMaintenanceActiveForClose;
         if (_steamCmdDownloadInFlight && userClosing && !_allowClose && !maintenanceActive)
         {
             e.Cancel = true;
+            ShowFromTray();
             PromptCancelSteamCmdInstallAndClose();
             return;
         }
@@ -811,6 +844,7 @@ public partial class MainForm : Form
         if (closeDecision == ServerCloseDecision.BlockMaintenance)
         {
             e.Cancel = true;
+            ShowFromTray();
             ShowCloseBlockedByMaintenance();
             return;
         }
@@ -818,12 +852,14 @@ public partial class MainForm : Form
         if (closeDecision == ServerCloseDecision.PromptServerRunning)
         {
             e.Cancel = true;
+            ShowFromTray();
             PromptCloseWhileServerRunning();
             return;
         }
 
         // First and on its own: a failure in the teardown below must not leave steamcmd.exe running.
         try { StopSteamCmdInstallForShutdown(); } catch { /* ignore */ }
+        try { DisposeTray(); } catch { /* ignore */ }
 
         try
         {
@@ -833,6 +869,8 @@ public partial class MainForm : Form
             _hardwareTimer.Dispose();
             _modUpdatePollTimer.Dispose();
             _modUpdateStatusTimer.Dispose();
+            _lowDiskTimer.Dispose();
+            _playerPresenceTimer.Dispose();
             _schedulerHeartbeat.Dispose();
             try { _modUpdateRestartFlow.TryCancel(); } catch { /* ignore */ }
             try { CancelServerStartedDiscordWatch(); } catch { /* ignore */ }
