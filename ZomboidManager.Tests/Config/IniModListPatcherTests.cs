@@ -241,4 +241,14 @@ public class IniModListPatcherTests : IDisposable
         Assert.Contains("WorkshopItems = 111 ; 222 \n", text);
         Assert.Contains("Mods= A ;B;C\n", text);
     }
+
+    [Fact]
+    public void RemoveDuplicates_KeepsTheFirstEntryAndTheOrder()
+    {
+        string path = WriteIni("Mods=\\B;\\A;B;\\a\nWorkshopItems=2;1;2\nOther=keep\n");
+
+        Assert.NotNull(IniModListPatcher.RemoveDuplicates(path));
+        Assert.Equal("Mods=\\B;\\A\nWorkshopItems=2;1\nOther=keep\n", File.ReadAllText(path));
+        Assert.Null(IniModListPatcher.RemoveDuplicates(path));
+    }
 }

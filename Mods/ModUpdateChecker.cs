@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace ZomboidManager;
 
@@ -291,7 +292,47 @@ public static class ModUpdateChecker
         }
     }
 
-    private static async Task<List<WorkshopFileDetails>> FetchDetailsAsync(IReadOnlyList<string> ids)
+    /// <summary>Items that Steam no longer offers. Throws when Steam cannot be asked.</summary>
+    public static async Task<IReadOnlyList<string>> GetUnavailableWorkshopIdsAsync(IReadOnlyList<string> workshopIds)
+    {
+        const int steamFileNotFound = 9;
+        List<string> ids = workshopIds.Where(ModWorkshopScanner.IsNumericWorkshopId).Distinct().ToList();
+        return (await FetchAllDetailsAsync(ids))
+            .Where(detail => detail.Result == steamFileNotFound || detail.Banned != 0)
+            .Select(detail => detail.PublishedFileId ?? "")
+            .Where(id => id.Length > 0)
+            .ToList();
+    }
+
+    /// <summary>
+    /// The "Required items" of a Workshop page. The public API does not contain them.
+    /// Returns nothing when the page cannot be read.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> GetRequiredWorkshopIdsAsync(string workshopId)
+    {
+        try
+        {
+            return ParseRequiredItems(await Http.GetStringAsync(ManualModMappingHelper.SteamUrl(workshopId)));
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    internal static IReadOnlyList<string> ParseRequiredItems(string html) => Regex
+        .Matches(html, @"filedetails/\?id=(\d+).[^>]*>\s*<div class=.requiredItem.>")
+        .Select(match => match.Groups[1].Value)
+        .Distinct()
+        .ToList();
+
+    /// <summary>Only items that Steam returned without an error.</summary>
+    private static async Task<List<WorkshopFileDetails>> FetchDetailsAsync(IReadOnlyList<string> ids) =>
+        (await FetchAllDetailsAsync(ids))
+            .Where(detail => detail.Result == 1 && !string.IsNullOrWhiteSpace(detail.PublishedFileId))
+            .ToList();
+
+    private static async Task<List<WorkshopFileDetails>> FetchAllDetailsAsync(IReadOnlyList<string> ids)
     {
         var results = new List<WorkshopFileDetails>();
 
@@ -312,18 +353,7 @@ public static class ModUpdateChecker
                 throw new InvalidOperationException($"HTTP {(int)response.StatusCode}: {body}");
 
             SteamApiRoot? root = JsonSerializer.Deserialize<SteamApiRoot>(body, JsonOptions);
-            IEnumerable<WorkshopFileDetails> batchDetails =
-                root?.Response?.PublishedFileDetails ?? Enumerable.Empty<WorkshopFileDetails>();
-
-            foreach (WorkshopFileDetails detail in batchDetails)
-            {
-                // Steam result == 1 means OK for that file.
-                if (detail.Result != 1)
-                    continue;
-                if (string.IsNullOrWhiteSpace(detail.PublishedFileId))
-                    continue;
-                results.Add(detail);
-            }
+            results.AddRange(root?.Response?.PublishedFileDetails ?? []);
         }
 
         return results;
@@ -394,10 +424,12 @@ public static class ModUpdateChecker
 
         public string? Title { get; set; }
 
-        [JsonPropertyName("file_description")]
+        [JsonPropertyName("description")]
         public string? FileDescription { get; set; }
 
         [JsonPropertyName("time_updated")]
         public long TimeUpdated { get; set; }
+
+        public int Banned { get; set; }
     }
 }

@@ -196,6 +196,23 @@
               </dl>
             </section>
 
+            <section id="crash-report" class="crash-report hidden" role="status">
+              <div class="crash-report-head">
+                <div class="dash-tile-head">
+                  <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-server-crash"></use></svg></span>
+                  <div>
+                    <h4 data-i18n="crashReport.title">Last crash</h4>
+                    <div id="crash-report-meta" class="muted"></div>
+                  </div>
+                </div>
+                <div class="button-row">
+                  <button class="btn secondary btn-sm" type="button" id="crash-report-log" data-i18n="crashReport.openLog">Open log</button>
+                  <button class="btn secondary btn-sm" type="button" id="crash-report-dismiss" data-i18n="crashReport.dismiss">Dismiss</button>
+                </div>
+              </div>
+              <div id="crash-report-body"></div>
+            </section>
+
             <div class="dash-tiles">
               <section class="dash-tile" id="tile-players">
                 <div class="dash-tile-head">
@@ -863,6 +880,14 @@
               <h3 data-i18n="tools.broadcaster">Server Broadcaster</h3>
               <p data-i18n="tools.broadcasterDesc">Schedule up to 5 automatic chat messages via RCON</p>
             </div>
+            <div class="tool-card" onclick="openCommandsTool()">
+              <div class="tool-card-top">
+                <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg></span>
+                <span class="tool-card-arrow" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+              </div>
+              <h3 data-i18n="tools.commands">Scheduled commands</h3>
+              <p data-i18n="tools.commandsDesc">Run RCON commands at fixed times or when players join</p>
+            </div>
             <div class="tool-card" onclick="openPlayersTool()">
               <div class="tool-card-top">
                 <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg></span>
@@ -945,6 +970,7 @@
               <div id="mod-add-status" class="muted mod-add-status"></div>
               <div id="mod-add-preview" class="mod-add-preview hidden"></div>
             </div>
+            <div id="mod-check" class="mod-check hidden" role="status"></div>
             <div id="mod-list-stats" class="muted mod-list-stats"></div>
             <div id="mod-list-warnings" class="mod-list-warnings"></div>
             <div id="mod-list-scan-status" class="muted mod-list-scan-status"></div>
@@ -1091,6 +1117,34 @@
             <div id="broadcast-slots" class="broadcast-slots" style="margin-top:16px"></div>
           </div>
 
+          <div id="commands-panel" class="card hidden">
+            <div class="button-row" style="justify-content: space-between; align-items: center;">
+              <div style="flex:1 1 420px">
+                <h3 style="margin:0">
+                  <svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg>
+                  <span data-i18n="tools.commands">Scheduled commands</span>
+                </h3>
+                <p class="muted" style="margin:4px 0 0" data-i18n="commands.hint">Commands only run while the manager is open and the server is online. {player} becomes the name of the joining player, {count} the number of players online. Joins are noticed within 30 seconds.</p>
+              </div>
+              <div class="button-row" style="margin:0">
+                <button class="btn" type="button" id="commands-save">
+                  <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
+                  <span data-i18n="commands.save">Save</span>
+                </button>
+                <button class="btn secondary" type="button" onclick="closeCommandsTool()">
+                  <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                  <span data-i18n="broadcast.close">Close</span>
+                </button>
+              </div>
+            </div>
+            <div id="commands-list" class="commands-list"></div>
+            <div class="button-row" style="margin-top:12px">
+              <button class="btn secondary btn-sm" type="button" id="commands-add" data-i18n="commands.add">Add command</button>
+              <button class="btn secondary btn-sm" type="button" id="commands-add-greeting" data-i18n="commands.addGreeting">Add greeting</button>
+            </div>
+            <div id="commands-result" class="muted" style="margin-top:8px"></div>
+          </div>
+
           <div id="players-panel" class="card hidden">
             <div class="button-row" style="justify-content: space-between; align-items: center;">
               <div>
@@ -1101,7 +1155,7 @@
                 <p class="muted" style="margin:4px 0 0" data-i18n="players.hint">Actions use local RCON only.</p>
               </div>
               <div class="button-row" style="margin:0">
-                <button class="btn secondary" type="button" onclick="sendToCSharp('get_player_list'); sendToCSharp('get_whitelist')">
+                <button class="btn secondary" type="button" onclick="sendToCSharp('get_player_list'); sendToCSharp('get_whitelist'); sendToCSharp('get_player_history')">
                   <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
                   <span data-i18n="players.refresh">Refresh</span>
                 </button>
@@ -1111,7 +1165,7 @@
                 </button>
               </div>
             </div>
-            <label class="form-field" style="margin-top:12px;max-width:360px">
+            <label class="form-field" style="margin-top:12px;width:100%;max-width:360px">
               <span data-i18n="players.search">Search player</span>
               <input id="pm-search" type="search" autocomplete="off" placeholder="Filter by name…" data-i18n-placeholder="players.searchPlaceholder" />
             </label>
@@ -1128,7 +1182,21 @@
                 <section class="pm-group">
                   <h5 data-i18n="players.groupModeration">Moderation</h5>
                   <label class="form-field"><span data-i18n="players.reason">Reason (optional)</span><input id="pm-reason" type="text" autocomplete="off" /></label>
+                  <label class="form-field">
+                    <span data-i18n="players.banDuration">Ban duration</span>
+                    <select id="pm-ban-duration">
+                      <option value="0" data-i18n="players.permanent">Permanent</option>
+                      <option value="60" data-i18n="players.hour1">1 hour</option>
+                      <option value="360" data-i18n="players.hours6">6 hours</option>
+                      <option value="1440" data-i18n="players.day1">1 day</option>
+                      <option value="4320" data-i18n="players.days3">3 days</option>
+                      <option value="10080" data-i18n="players.days7">7 days</option>
+                      <option value="43200" data-i18n="players.days30">30 days</option>
+                    </select>
+                    <small id="pm-ban-duration-hint" class="muted hidden" data-i18n="players.banDurationHint">The manager lifts temporary bans itself as soon as it runs and the server is online.</small>
+                  </label>
                   <div class="button-row">
+                    <button class="btn warn dash-soft btn-sm" type="button" id="pm-warn" data-i18n="players.warn">Warn</button>
                     <button class="btn danger btn-sm" type="button" id="pm-kick" data-i18n="players.kick">Kick</button>
                     <button class="btn danger btn-sm" type="button" id="pm-ban" data-i18n="players.ban">Ban</button>
                     <button class="btn secondary btn-sm" type="button" id="pm-unban" data-i18n="players.unban">Unban</button>
@@ -1236,6 +1304,21 @@
               </div>
             </div>
 
+            <div class="card" id="player-history-card" style="margin-top:16px">
+              <div class="pm-card-head">
+                <div>
+                  <h4 style="margin:0" data-i18n="history.title">Player history</h4>
+                  <p class="muted" style="margin:4px 0 0" data-i18n="history.hint">Recorded every 30 seconds while the manager is running and RCON is connected.</p>
+                </div>
+                <div class="button-row" style="margin:0">
+                  <button class="btn secondary btn-sm" type="button" data-history-view="players" aria-pressed="true" data-i18n="history.tabPlayers">Players</button>
+                  <button class="btn secondary btn-sm" type="button" data-history-view="punishments" aria-pressed="false" data-i18n="history.tabPunishments">Punishments</button>
+                </div>
+              </div>
+              <input id="history-search" type="search" autocomplete="off" style="margin-top:12px;width:100%;max-width:360px" placeholder="Search player or reason…" data-i18n-placeholder="history.search" aria-label="Search player or reason…" data-i18n-aria-label="history.search" />
+              <div id="history-list" class="players-list history-list" style="margin-top:12px"></div>
+            </div>
+
             <div class="card" id="whitelist-card" style="margin-top:16px">
               <div class="pm-card-head">
                 <div>
@@ -1288,6 +1371,12 @@
               <input id="discord-notify-enabled" type="checkbox" />
               <span data-i18n="discord.notifyEnabled">Master switch: enable Discord webhook notifications</span>
             </label>
+            <h4 style="margin:16px 0 8px" data-i18n="discord.statusTitle">Live server status</h4>
+            <label class="checkbox-row">
+              <input id="discord-status-enabled" type="checkbox" />
+              <span data-i18n="discord.statusEnabled">Show the server status in one message that updates itself</span>
+            </label>
+            <p class="muted" style="margin:6px 0 0" data-i18n="discord.statusHint">Shows online/offline, players, and the next scheduled restart. Needs the master switch above. Tip: pin the message. Switching this off deletes it.</p>
             <h4 style="margin:16px 0 8px" data-i18n="discord.eventsTitle">Event notifications</h4>
             <p class="muted" style="margin:0 0 10px" data-i18n="discord.eventsHint">Each event can be enabled separately and uses its own message template. Placeholders are listed inside each slot.</p>
             <div id="discord-events" class="broadcast-slots"></div>
@@ -1567,6 +1656,33 @@
                       <input type="checkbox" data-app-option="startServerWithWindows" />
                       <span><strong data-i18n="options.autostartServer">Start the server too</strong><small data-i18n="options.autostartServerHint">Only together with Start with Windows</small></span>
                     </label>
+                  </div>
+                </div>
+              </section>
+
+              <section id="cpu-options" class="settings-card settings-options-card">
+                <div class="settings-card-head">
+                  <div class="dash-tile-head">
+                    <span class="dash-tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-cpu"></use></svg></span>
+                    <h4 class="settings-card-title" data-i18n="cpu.title">Server performance</h4>
+                  </div>
+                  <span class="muted settings-options-note" data-i18n="options.autoSave">Changes are saved at once</span>
+                </div>
+                <div class="settings-options-grid">
+                  <label class="settings-option settings-option-select cpu-priority">
+                    <span><strong data-i18n="cpu.priority">CPU priority</strong><small data-i18n="cpu.priorityHint">Gives the server preference when other programs need the CPU too</small></span>
+                    <select class="select-sm" data-app-option="cpuPriority">
+                      <option value="normal" data-i18n="cpu.normal">Normal</option>
+                      <option value="aboveNormal" data-i18n="cpu.aboveNormal">Above normal</option>
+                      <option value="high" data-i18n="cpu.high">High</option>
+                    </select>
+                  </label>
+                  <div class="settings-options-group cpu-cores-group">
+                    <div class="settings-option cpu-cores-head">
+                      <span><strong data-i18n="cpu.cores">CPU cores for the server</strong><small data-i18n="cpu.coresHint">Select the cores the server may use. Without a selection it uses all of them, which is best in most cases</small></span>
+                      <button class="btn secondary btn-sm" type="button" id="cpu-all-cores" data-i18n="cpu.allCores">Use all cores</button>
+                    </div>
+                    <div id="cpu-cores" class="cpu-cores"></div>
                   </div>
                 </div>
               </section>

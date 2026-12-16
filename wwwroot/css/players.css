@@ -135,3 +135,79 @@
 .pm-inline > .btn {
   flex-shrink: 0;
 }
+
+.history-list {
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.history-row {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.history-row .player-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.history-note-preview {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-style: italic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  padding: 12px;
+}
+
+.history-details > .player-row {
+  grid-column: 1 / -1;
+}
+
+.history-details h5 {
+  margin: 8px 0 4px;
+}
+
+.history-details p,
+.history-details ul {
+  margin: 0;
+}
+
+.history-details ul {
+  max-height: 150px;
+  padding-left: 18px;
+  overflow-y: auto;
+}
+
+.history-details textarea {
+  resize: vertical;
+}
+
+.history-details .btn {
+  margin-top: 8px;
+}
+
+.access-badge.is-online {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.access-badge.is-punished {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+#player-history-card [aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}

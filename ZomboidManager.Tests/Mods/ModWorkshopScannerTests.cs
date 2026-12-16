@@ -570,4 +570,17 @@ public class ModWorkshopScannerTests : IDisposable
         Assert.Empty(ModWorkshopScanner.ParseModIdSuggestions(null));
         Assert.Empty(ModWorkshopScanner.ParseModIdSuggestions("Workshop ID: 3811483602"));
     }
+
+    [Fact]
+    public void Requires_ComesFromTheNewestGameVersionFolder()
+    {
+        string mod = Path.Combine(AddWorkshopItem("111"), "mods", "Car");
+        foreach ((string folder, string require) in new[] { ("42.13", @"\New, \Other"), ("42", @"\Old"), ("common", "Never") })
+        {
+            WriteModInfo(Path.Combine(mod, folder), "Car", "Car");
+            File.AppendAllText(Path.Combine(mod, folder, "mod.info"), $"require={require}\n");
+        }
+
+        Assert.Equal(["New", "Other"], Assert.Single(Scan().Find("Car")).Requires);
+    }
 }

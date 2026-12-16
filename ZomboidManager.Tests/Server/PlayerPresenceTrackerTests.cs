@@ -27,4 +27,19 @@ public class PlayerPresenceTrackerTests
         Assert.Empty(joined);
         Assert.Empty(left);
     }
+
+    [Fact]
+    public void CountAndOnlineState_FollowTheLatestList()
+    {
+        var tracker = new PlayerPresenceTracker();
+        Assert.Null(tracker.Count);
+        Assert.False(tracker.IsOnline("Anna"));
+
+        tracker.Update(["Anna", "Ben"]);
+        Assert.Equal(2, tracker.Count);
+        Assert.True(tracker.IsOnline("anna"));
+
+        tracker.Reset();
+        Assert.Null(tracker.Count);
+    }
 }

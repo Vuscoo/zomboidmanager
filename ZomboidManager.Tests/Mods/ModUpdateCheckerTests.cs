@@ -53,4 +53,21 @@ public class ModUpdateCheckerTests : IDisposable
         var freshStore = new ModUpdateStateStore(_statePath);
         Assert.Equal(200, freshStore.Load()["1"]);
     }
+
+    [Fact]
+    public void RequiredItems_AreReadFromTheWorkshopPage()
+    {
+        const string html = """
+            <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=999">Other</a>
+            <div class="requiredItemsContainer" id="RequiredItems">
+              <a href="https://steamcommunity.com/workshop/filedetails/?id=111" target="_blank">
+                <div class="requiredItem">One</div></a>
+              <a href="https://steamcommunity.com/workshop/filedetails/?id=222" target="_blank">
+                <div class="requiredItem">Two</div></a>
+            </div>
+            """;
+
+        Assert.Equal(["111", "222"], ModUpdateChecker.ParseRequiredItems(html));
+        Assert.Empty(ModUpdateChecker.ParseRequiredItems("<html></html>"));
+    }
 }

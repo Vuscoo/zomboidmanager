@@ -16,7 +16,11 @@ public sealed record ModWorkshopCandidate(
     string? WorkshopId,
     string DisplayName,
     ModMetadataSource Source,
-    string SourcePath);
+    string SourcePath)
+{
+    /// <summary>IDs of the mods this one needs, without the Build 42 backslash.</summary>
+    public IReadOnlyList<string> Requires { get; init; } = [];
+}
 
 /// <summary>
 /// Mod metadata read from installed Workshop items and local mod folders.
@@ -402,16 +406,7 @@ public static class ModWorkshopScanner
         ICollection<string>? warnings = null)
     {
         var candidates = new List<ModWorkshopCandidate>();
-        var parsedMods = new List<(string Id, string Name, string ModInfoPath)>();
-
-        foreach (string modInfoPath in SafeEnumerateModInfoFiles(bundleRoot, warnings))
-        {
-            (string? id, string? name) = ParseModInfo(modInfoPath);
-            if (string.IsNullOrWhiteSpace(id))
-                continue;
-
-            parsedMods.Add((id, string.IsNullOrWhiteSpace(name) ? id : name, modInfoPath));
-        }
+        List<ModInfoFile> parsedMods = ReadModInfoFiles(bundleRoot, warnings);
 
         if (parsedMods.Count == 0)
         {
@@ -439,7 +434,7 @@ public static class ModWorkshopScanner
             return candidates;
         }
 
-        foreach ((string id, string name, string modInfoPath) in parsedMods)
+        foreach ((string id, string name, _, string modInfoPath) in parsedMods)
         {
             (HashSet<string> workshopIds, HashSet<string> declaredModIds) =
                 ReadNearestWorkshopTxt(modInfoPath, bundleRoot, warnings);
@@ -456,7 +451,10 @@ public static class ModWorkshopScanner
                 workshopId is null
                     ? ModMetadataSource.LocalMod
                     : ModMetadataSource.LocalWorkshopTxt,
-                modInfoPath));
+                modInfoPath)
+            {
+                Requires = NewestRequires(parsedMods, id)
+            });
         }
 
         return candidates;
@@ -659,26 +657,58 @@ public static class ModWorkshopScanner
         ModMetadataSource source,
         ICollection<string>? warnings)
     {
-        var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string modInfoPath in SafeEnumerateModInfoFiles(modDirectory, warnings))
+        List<ModInfoFile> files = ReadModInfoFiles(modDirectory, warnings);
+        foreach (ModInfoFile file in files.DistinctBy(file => file.Id, StringComparer.OrdinalIgnoreCase))
         {
-            (string? id, string? name) = ParseModInfo(modInfoPath);
-            if (string.IsNullOrWhiteSpace(id) || !found.Add(id))
-                continue;
-
             yield return new ModWorkshopCandidate(
-                id,
+                file.Id,
                 workshopId,
-                string.IsNullOrWhiteSpace(name) ? id : name,
+                file.Name,
                 source,
-                modInfoPath);
+                file.Path)
+            {
+                Requires = NewestRequires(files, file.Id)
+            };
         }
     }
 
-    private static (string? Id, string? Name) ParseModInfo(string path)
+    private sealed record ModInfoFile(string Id, string Name, IReadOnlyList<string> Requires, string Path);
+
+    private static List<ModInfoFile> ReadModInfoFiles(string root, ICollection<string>? warnings)
+    {
+        var files = new List<ModInfoFile>();
+        foreach (string path in SafeEnumerateModInfoFiles(root, warnings))
+        {
+            (string? id, string? name, IReadOnlyList<string> requires) = ParseModInfo(path);
+            if (!string.IsNullOrWhiteSpace(id))
+                files.Add(new ModInfoFile(id, string.IsNullOrWhiteSpace(name) ? id : name, requires, path));
+        }
+
+        return files;
+    }
+
+    /// <summary>Build 42 mods have one mod.info per game version ("42", "42.13"); the newest one counts.</summary>
+    private static IReadOnlyList<string> NewestRequires(IEnumerable<ModInfoFile> files, string id)
+    {
+        static Version FolderVersion(string path)
+        {
+            string folder = Path.GetFileName(Path.GetDirectoryName(path)) ?? "";
+            return Version.TryParse(folder.Contains('.') ? folder : folder + ".0", out Version? version)
+                ? version
+                : new Version(0, 0);
+        }
+
+        return files
+            .Where(file => string.Equals(file.Id, id, StringComparison.OrdinalIgnoreCase))
+            .MaxBy(file => FolderVersion(file.Path))!
+            .Requires;
+    }
+
+    private static (string? Id, string? Name, IReadOnlyList<string> Requires) ParseModInfo(string path)
     {
         string? id = null;
         string? name = null;
+        IReadOnlyList<string> requires = [];
         try
         {
             foreach (string rawLine in File.ReadLines(path))
@@ -697,16 +727,25 @@ public static class ModWorkshopScanner
                     id = value;
                 else if (string.Equals(key, "name", StringComparison.OrdinalIgnoreCase))
                     name = value;
+                else if (string.Equals(key, "require", StringComparison.OrdinalIgnoreCase))
+                {
+                    requires = value
+                        .Split([',', ';'], StringSplitOptions.TrimEntries)
+                        .Select(ModListChecker.PlainId)
+                        .Where(required => required.Length > 0)
+                        .ToList();
+                }
             }
         }
         catch
         {
-            return (null, null);
+            return (null, null, []);
         }
 
         return (
             string.IsNullOrWhiteSpace(id) ? null : id,
-            string.IsNullOrWhiteSpace(name) ? null : name);
+            string.IsNullOrWhiteSpace(name) ? null : name,
+            requires);
     }
 
     private static (HashSet<string> WorkshopIds, HashSet<string> ModIds) ParseWorkshopTxt(string path)

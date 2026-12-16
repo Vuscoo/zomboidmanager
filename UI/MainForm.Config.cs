@@ -834,6 +834,7 @@ public partial class MainForm
             uiLanguage = _config.UiLanguage ?? string.Empty,
             discordWebhookUrl = _config.DiscordWebhookUrl ?? string.Empty,
             discordNotifyEnabled = _config.DiscordNotifyEnabled,
+            discordStatusEnabled = _config.DiscordStatusEnabled,
             discordCustomMessage = _config.DiscordCustomMessage ?? string.Empty,
             discordCustomHours = _config.DiscordCustomHours ?? new List<int>(),
             discordEvents = DiscordEventCatalog.BuildUiPayload(_config.DiscordEvents, _config.DiscordCustomMessage),

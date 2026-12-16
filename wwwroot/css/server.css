@@ -569,3 +569,59 @@
 }
 
 
+
+.crash-report {
+  padding: 16px;
+  border: 1px solid var(--error);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.crash-report-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.crash-report h4,
+.crash-report h5,
+.crash-report .button-row {
+  margin: 0;
+}
+
+.crash-report-cause {
+  margin: 12px 0 0;
+}
+
+.crash-report h5 {
+  margin-top: 12px;
+}
+
+.crash-report-suspects {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.crash-report details {
+  margin-top: 12px;
+}
+
+.crash-report summary {
+  cursor: pointer;
+}
+
+.crash-report pre {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.crash-report a {
+  color: var(--accent-hover);
+}

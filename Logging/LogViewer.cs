@@ -83,23 +83,21 @@ public static class LogViewer
                 return (false, "Log file not found.", string.Empty, false);
 
             string full = Path.GetFullPath(path);
-            if (!IsUnderAllowedRoot(full, config))
+            if (!IsAllowedLogPath(full, config))
                 return (false, "Path is outside configured log folders.", string.Empty, false);
             if (!IsImportantLogFile(full))
                 return (false, "This file is not an allowed log type.", string.Empty, false);
 
             var info = new FileInfo(full);
-            if (info.Length <= MaxReadBytes)
-            {
-                string text = File.ReadAllText(full, Encoding.UTF8);
-                return (true, "OK", text, false);
-            }
-
+            // The server may still have the file open for writing.
             using FileStream stream = new(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             long start = Math.Max(0, stream.Length - MaxReadBytes);
             stream.Seek(start, SeekOrigin.Begin);
             using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
             string tail = reader.ReadToEnd();
+            if (start == 0)
+                return (true, "OK", tail, false);
+
             string header = $"[Showing last {MaxReadBytes / 1024} KB of {info.Length / 1024} KB]\n\n";
             return (true, "OK", header + tail, true);
         }

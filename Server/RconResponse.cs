@@ -8,7 +8,11 @@ public static class RconResponse
 {
     public static bool IsSuccess(string? response) =>
         !string.IsNullOrWhiteSpace(response)
-        && !response.StartsWith("RCON error", StringComparison.OrdinalIgnoreCase);
+        && !IsError(response);
+
+    /// <summary>Some commands answer with nothing, which is not a failure.</summary>
+    public static bool IsError(string response) =>
+        response.StartsWith("RCON error", StringComparison.OrdinalIgnoreCase);
 
     public static bool IsSaveConfirmed(string? response)
     {

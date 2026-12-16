@@ -52,8 +52,10 @@
 - Restart on full hours or at any time such as 04:30, daily or only on chosen weekdays
 - In-game warnings 10, 5, and 1 minute before a restart
 - Optional restart after a crash, limited to 3 restarts within 60 minutes (off by default)
+- Crash report with the last errors, known causes, and the mods named in them
 - Optional restart when Workshop mods were updated, right away or once the server is empty
 - Keeps running next to the clock after closing, and can start with Windows together with the server
+- CPU priority and CPU cores for the server
 - Sounds and Windows notifications when the server is online or has crashed, and a warning when disk space runs low
 
 ![Restart schedule with a free restart time on Fridays](.github/assets/02-restarts.png)
@@ -71,6 +73,7 @@
 
 - Add mods by Workshop link or ID. The app finds the Mod IDs and downloads the mod with SteamCMD when needed
 - Remove mods and change the load order by dragging
+- Check for missing dependencies, duplicate entries, and mods deleted from the Workshop
 - Edit `server.ini` and `SandboxVars.lua` by category, with search
 - Save complete setups as profiles and switch between them
 - Update the dedicated server with SteamCMD, with an optional backup and player warning first
@@ -82,10 +85,13 @@
 ### Players and messages
 
 - Kick, ban, teleport, give items or XP, and set access levels
+- Warnings and temporary bans that end by themselves, with a list of all punishments
+- Player history with playtime, last visit, and your own notes
 - Manage the whitelist
-- Up to 5 scheduled in-game messages
+- Up to 5 scheduled in-game messages, and RCON commands at fixed times or when a player joins
 - Full RCON console and a searchable reference of Build 42 admin commands
 - Discord messages for restarts, crashes, server updates, mod updates, and players who join or leave, with your own texts
+- Live server status in Discord as one message that updates itself
 
 ### Logs and statistics
 

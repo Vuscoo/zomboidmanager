@@ -37,6 +37,7 @@ public partial class MainForm
 
         _config.DiscordWebhookUrl = GetString("discordWebhookUrl", _config.DiscordWebhookUrl).Trim();
         _config.DiscordNotifyEnabled = GetBool("discordNotifyEnabled", _config.DiscordNotifyEnabled);
+        _config.DiscordStatusEnabled = GetBool("discordStatusEnabled", _config.DiscordStatusEnabled);
 
         if (data.ValueKind == JsonValueKind.Object
             && data.TryGetProperty("discordEvents", out JsonElement eventsEl)
@@ -108,6 +109,7 @@ public partial class MainForm
         }
 
         ConfigManager.Save(_config);
+        _ = SyncDiscordStatusAsync();
         SendToWeb("discord_settings_saved", new { success = true });
         HandleGetSettings();
     }

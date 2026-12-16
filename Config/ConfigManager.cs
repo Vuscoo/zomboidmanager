@@ -34,6 +34,11 @@ public class AppConfig
     /// <summary>Warn when a used drive has less free space. 0 turns the warning off.</summary>
     public int LowDiskWarnGb { get; set; } = 10;
 
+    /// <summary>"normal", "aboveNormal" or "high" (see <see cref="ServerCpuSettings"/>).</summary>
+    public string ServerCpuPriority { get; set; } = ServerCpuSettings.Normal;
+    /// <summary>Cores the server may use, counted from 0. Empty means all.</summary>
+    public List<int> ServerCpuCores { get; set; } = new();
+
     public string ServerPath { get; set; } = string.Empty;
     public string SteamCmdPath { get; set; } = "C:\\steamcmd\\steamcmd.exe";
     /// <summary>Steam beta branch for app_update. Empty or "public" = B42 Stable (default since 42.20).</summary>
@@ -62,9 +67,17 @@ public class AppConfig
     public List<int> DiscordCustomHours { get; set; } = new();
     /// <summary>Per-event Discord notification templates (enable + message text).</summary>
     public List<DiscordEventSlot> DiscordEvents { get; set; } = new();
+    /// <summary>Keep one Discord message up to date with the server status.</summary>
+    public bool DiscordStatusEnabled { get; set; }
+    /// <summary>The status message and the webhook that created it; only that one can change it.</summary>
+    public string DiscordStatusMessageId { get; set; } = string.Empty;
+    public string DiscordStatusWebhookUrl { get; set; } = string.Empty;
 
     /// <summary>Up to 5 scheduled server chat broadcast slots.</summary>
     public List<BroadcastMessageSlot> BroadcastMessages { get; set; } = new();
+
+    /// <summary>RCON commands that run at fixed times or on events (see <see cref="CommandScheduler"/>).</summary>
+    public List<ScheduledCommand> ScheduledCommands { get; set; } = new();
 
     public BackupScheduleConfig BackupSchedule { get; set; } = new();
 
@@ -91,6 +104,19 @@ public class RestartTimeSlot
     public string Time { get; set; } = string.Empty;
     /// <summary>DayOfWeek ints: 0=Sunday … 6=Saturday. Empty means every day.</summary>
     public List<int> Days { get; set; } = new();
+}
+
+public class ScheduledCommand
+{
+    public bool Enabled { get; set; } = true;
+    /// <summary>One of <see cref="CommandTriggers"/>.</summary>
+    public string Trigger { get; set; } = CommandTriggers.Time;
+    /// <summary>HH:mm local time for the "time" trigger.</summary>
+    public string Time { get; set; } = "12:00";
+    /// <summary>DayOfWeek ints: 0=Sunday … 6=Saturday. Empty means every day.</summary>
+    public List<int> Days { get; set; } = new();
+    public int IntervalMinutes { get; set; } = 60;
+    public string Command { get; set; } = string.Empty;
 }
 
 public class ManualModMapping

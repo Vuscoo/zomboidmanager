@@ -61,6 +61,11 @@
     renderBackupSelection();
     renderNextBackup();
     renderLowDiskBanner();
+    renderCrashReport();
+    renderCpuCores();
+    renderPlayerHistory();
+    renderModCheck();
+    renderScheduledCommands(collectScheduledCommands());
     if (lastModListPayload) {
       renderModList(lastModListPayload);
     }
@@ -99,6 +104,91 @@
       input.value = String(value);
     });
     document.querySelector("[data-app-option='startServerWithWindows']").disabled = !options.startWithWindows;
+    cpuCoreCount = options.cpuCoreCount || 0;
+    cpuSelectedCores = options.cpuCores || [];
+    renderCpuCores();
+  }
+
+  let cpuCoreCount = 0;
+  let cpuSelectedCores = [];
+
+  function saveCpuCores(cores) {
+    sendToCSharp("save_app_option", { name: "cpuCores", value: cores });
+  }
+
+  function renderCpuCores() {
+    document.getElementById("cpu-cores")?.replaceChildren(...Array.from({ length: cpuCoreCount }, (_, core) => {
+      const button = document.createElement("button");
+      const selected = cpuSelectedCores.includes(core);
+      button.type = "button";
+      button.className = "restart-day";
+      button.textContent = String(core + 1);
+      button.setAttribute("aria-label", fillTemplate("cpu.core", { number: core + 1 }));
+      button.setAttribute("aria-pressed", String(selected));
+      button.addEventListener("click", () => {
+        saveCpuCores(selected
+          ? cpuSelectedCores.filter((other) => other !== core)
+          : [...cpuSelectedCores, core]);
+      });
+      return button;
+    }));
+  }
+
+  let crashReport = null;
+
+  function formatDateTime(value) {
+    return new Date(value).toLocaleString(currentUiLanguage(), { dateStyle: "short", timeStyle: "short" });
+  }
+
+  function handleCSharpCrashReport(message) {
+    crashReport = message.payload?.report || null;
+    renderCrashReport();
+  }
+
+  function renderCrashReport() {
+    document.getElementById("crash-report")?.classList.toggle("hidden", !crashReport);
+    if (!crashReport) {
+      return;
+    }
+    document.getElementById("crash-report-meta").textContent =
+      `${formatDateTime(crashReport.time)} · ${tr("crashReport.exitCode")}: ${crashReport.exitCode ?? "?"}`;
+    document.getElementById("crash-report-log").disabled = !crashReport.logPath;
+
+    const cause = { memory: "crashReport.causeMemory", port: "crashReport.causePort", java: "crashReport.causeJava" }[crashReport.cause];
+    const errors = crashReport.errors || [];
+    const suspects = crashReport.suspects || [];
+    const body = document.getElementById("crash-report-body");
+    body.innerHTML = `
+      ${cause ? `<p class="crash-report-cause">${escapeHtml(tr(cause))}</p>` : ""}
+      ${suspects.length ? `
+        <h5>${escapeHtml(tr("crashReport.suspects"))}</h5>
+        <ul class="crash-report-suspects">${suspects.map((mod) => `
+          <li><strong>${escapeHtml(mod.name)}</strong>
+            <span class="muted">${escapeHtml(fillTemplate("crashReport.errorCount", { count: mod.errors }))}</span>
+            ${mod.steamUrl ? `<a href="#" class="steam-link">${escapeHtml(tr("mod.openSteam"))}</a>` : ""}</li>`).join("")}
+        </ul>` : errors.length ? `<p class="muted">${escapeHtml(tr("crashReport.noSuspects"))}</p>` : ""}
+      <details${suspects.length || cause ? "" : " open"}>
+        <summary>${escapeHtml(tr("crashReport.errors"))} (${errors.length})</summary>
+        ${errors.length
+          ? errors.map((text) => `<pre>${escapeHtml(text)}</pre>`).join("")
+          : `<p class="muted">${escapeHtml(tr("crashReport.noErrors"))}</p>`}
+      </details>`;
+    const linked = suspects.filter((mod) => mod.steamUrl);
+    body.querySelectorAll(".steam-link").forEach((link, index) => {
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        sendToCSharp("open_url", { url: linked[index].steamUrl });
+      });
+    });
+  }
+
+  function setupCrashReport() {
+    document.getElementById("crash-report-dismiss").addEventListener("click", () => sendToCSharp("dismiss_crash_report"));
+    document.getElementById("crash-report-log").addEventListener("click", () => {
+      window.openLogViewerTool();
+      setLogLoading(true, 0);
+      sendToCSharp("analyze_log", { path: crashReport.logPath });
+    });
   }
 
   function handleCSharpAppOptions(message) {
@@ -110,12 +200,14 @@
   function setupAppOptions() {
     document.querySelectorAll("[data-app-option]").forEach((input) => {
       input.addEventListener("change", () => {
+        const number = Number(input.value);
         sendToCSharp("save_app_option", {
           name: input.dataset.appOption,
-          value: input.type === "checkbox" ? input.checked : Number(input.value)
+          value: input.type === "checkbox" ? input.checked : Number.isNaN(number) ? input.value : number
         });
       });
     });
+    document.getElementById("cpu-all-cores").addEventListener("click", () => saveCpuCores([]));
   }
 
   let closeOptionsDialog = null;
@@ -183,9 +275,28 @@
   function collectRestartTimes() {
     return Array.from(document.querySelectorAll("#restart-times-list .restart-time-row")).map((row) => ({
       time: row.querySelector("input[type='time']").value,
-      days: Array.from(row.querySelectorAll(".restart-day[aria-pressed='true']"))
-        .map((button) => Number(button.dataset.day))
+      days: collectDays(row)
     }));
+  }
+
+  function createDayButtons(selectedDays) {
+    return [1, 2, 3, 4, 5, 6, 0].map((day) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "restart-day";
+      button.dataset.day = String(day);
+      button.textContent = weekdayShort(day);
+      button.setAttribute("aria-pressed", String((selectedDays || []).includes(day)));
+      button.addEventListener("click", () => {
+        button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+      });
+      return button;
+    });
+  }
+
+  function collectDays(row) {
+    return Array.from(row.querySelectorAll(".restart-day[aria-pressed='true']"))
+      .map((button) => Number(button.dataset.day));
   }
 
   function renderRestartTimes(times) {
@@ -201,19 +312,7 @@
       input.required = true;
       input.value = slot.time || "";
       input.setAttribute("aria-label", tr("restarts.timeLabel"));
-      row.append(input);
-      [1, 2, 3, 4, 5, 6, 0].forEach((day) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "restart-day";
-        button.dataset.day = String(day);
-        button.textContent = weekdayShort(day);
-        button.setAttribute("aria-pressed", String((slot.days || []).includes(day)));
-        button.addEventListener("click", () => {
-          button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
-        });
-        row.append(button);
-      });
+      row.append(input, ...createDayButtons(slot.days));
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "btn secondary btn-sm";
@@ -2447,9 +2546,11 @@
     });
   }
 
+  const TOOLS_PANELS = ["mod-list-panel", "backup-panel", "broadcast-panel", "commands-panel", "players-panel", "discord-panel", "admin-commands-panel", "log-viewer-panel"];
+
   function hideToolsPanels() {
     hideLogRowMenu();
-    ["mod-list-panel", "backup-panel", "broadcast-panel", "players-panel", "discord-panel", "admin-commands-panel", "log-viewer-panel"].forEach((id) => {
+    TOOLS_PANELS.forEach((id) => {
       document.getElementById(id)?.classList.add("hidden");
     });
     document.getElementById("tools-grid")?.classList.remove("hidden");
@@ -2464,7 +2565,7 @@
 
     switchTab("tools");
     document.getElementById("tools-grid")?.classList.add("hidden");
-    ["mod-list-panel", "backup-panel", "broadcast-panel", "players-panel", "discord-panel", "admin-commands-panel", "log-viewer-panel"].forEach((id) => {
+    TOOLS_PANELS.forEach((id) => {
       document.getElementById(id)?.classList.add("hidden");
     });
     document.getElementById(panelId)?.classList.remove("hidden");
@@ -2809,6 +2910,8 @@
   window.openModListTool = function openModListTool() {
     ensureLazySetup("modList", setupModListControls);
     showToolsPanel("mod-list-panel");
+    modCheck = null;
+    renderModCheck();
     sendToCSharp("get_mod_list");
   };
 
@@ -3129,9 +3232,20 @@
     hideToolsPanels();
   };
 
+  window.openCommandsTool = function openCommandsTool() {
+    ensureLazySetup("commands", setupCommandControls);
+    showToolsPanel("commands-panel");
+    sendToCSharp("get_scheduled_commands");
+  };
+
+  window.closeCommandsTool = function closeCommandsTool() {
+    hideToolsPanels();
+  };
+
   window.openPlayersTool = function openPlayersTool() {
     ensureLazySetup("playersDiscord", setupPlayersAndDiscordControls);
     showToolsPanel("players-panel");
+    sendToCSharp("get_player_history");
     sendToCSharp("get_player_list");
     sendToCSharp("get_whitelist");
   };
@@ -4012,6 +4126,8 @@
     if (input && !sameName(input.value, name)) {
       const reason = document.getElementById("pm-reason");
       if (reason) reason.value = "";
+      setInputValue("pm-ban-duration", "0");
+      showBanDurationHint();
     }
     if (input) input.value = name || "";
     const steam = document.getElementById("pm-steamid");
@@ -4047,6 +4163,187 @@
     showToast(tr("players.completeBelow"), true);
   }
 
+  let playerHistory = { players: [], punishments: [] };
+  let historyView = "players";
+  let historyOpenPlayer = "";
+  let historySessions = [];
+  const MAX_HISTORY_ROWS = 200;
+
+  function handleCSharpPlayerHistory(message) {
+    const payload = message.payload || {};
+    if (payload.success === false) {
+      showToast(payload.message || tr("common.failed"), false);
+      return;
+    }
+    playerHistory = { players: payload.players || [], punishments: payload.punishments || [] };
+    renderPlayerHistory();
+  }
+
+  function handleCSharpPlayerSessions(message) {
+    if (!sameName(message.payload?.name, historyOpenPlayer)) {
+      return;
+    }
+    historySessions = message.payload.sessions || [];
+    renderPlayerHistory();
+  }
+
+  function formatDuration(minutes) {
+    const hours = Math.floor(minutes / 60);
+    const rest = `${minutes % 60} ${tr("history.minutes")}`;
+    return hours ? `${hours} ${tr("history.hours")} ${rest}` : rest;
+  }
+
+  function renderPlayerHistory() {
+    const list = document.getElementById("history-list");
+    if (!list) {
+      return;
+    }
+    document.querySelectorAll("[data-history-view]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.historyView === historyView));
+    });
+    const needle = (document.getElementById("history-search")?.value || "").trim().toLowerCase();
+    const matches = (...values) => values.some((value) => String(value || "").toLowerCase().includes(needle));
+    const showPlayers = historyView === "players";
+    const rows = showPlayers
+      ? playerHistory.players.filter((player) => matches(player.name, player.note))
+      : playerHistory.punishments.filter((entry) => matches(entry.player, entry.steamId, entry.reason));
+
+    // A new list must not throw away a note that is being written.
+    const openNote = list.querySelector("textarea");
+    const typedNote = openNote && openNote.value !== openNote.defaultValue
+      ? { player: openNote.dataset.player, text: openNote.value }
+      : null;
+    list.replaceChildren(...rows.slice(0, MAX_HISTORY_ROWS)
+      .map((row) => (showPlayers ? historyPlayerRow(row) : punishmentRow(row))));
+    if (!rows.length) {
+      list.innerHTML = `<p class="muted">${escapeHtml(tr(showPlayers ? "history.emptyPlayers" : "history.emptyPunishments"))}</p>`;
+    }
+    const note = list.querySelector("textarea");
+    if (typedNote && note?.dataset.player === typedNote.player) {
+      note.value = typedNote.text;
+    }
+  }
+
+  function historyPlayerRow(player) {
+    const open = sameName(player.name, historyOpenPlayer);
+    const punishments = playerHistory.punishments.filter((entry) => sameName(entry.player, player.name));
+    const facts = player.lastSeen
+      ? [
+          player.online ? "" : `${tr("history.lastSeen")}: ${formatDateTime(player.lastSeen)}`,
+          `${tr("history.playtime")}: ${formatDuration(player.playMinutes)}`,
+          `${tr("history.visits")}: ${player.sessions}`
+        ]
+      : [tr("history.never")];
+    const entry = document.createElement("div");
+    entry.className = "history-entry";
+    entry.innerHTML = `
+      <button type="button" class="player-row history-row" aria-expanded="${open}">
+        <span class="player-row-main">
+          <strong>${escapeHtml(player.name)}</strong>
+          <span class="muted">${escapeHtml(facts.filter(Boolean).join(" · "))}</span>
+          ${player.note && !open ? `<span class="history-note-preview">${escapeHtml(player.note)}</span>` : ""}
+        </span>
+        <span class="player-row-side">
+          ${player.online ? `<span class="access-badge is-online">${escapeHtml(tr("history.online"))}</span>` : ""}
+          ${punishments.length ? `<span class="access-badge is-punished">${escapeHtml(tr("history.tabPunishments"))}: ${punishments.length}</span>` : ""}
+          ${svgIcon(open ? "chevron-up" : "chevron-down")}
+        </span>
+      </button>`;
+    entry.querySelector(".history-row").addEventListener("click", () => {
+      historyOpenPlayer = open ? "" : player.name;
+      historySessions = [];
+      renderPlayerHistory();
+      if (!open) {
+        selectPlayer(player.name, "");
+        sendToCSharp("get_player_sessions", { name: player.name });
+      }
+    });
+    if (open) {
+      entry.append(historyPlayerDetails(player, punishments));
+    }
+    return entry;
+  }
+
+  function historyPlayerDetails(player, punishments) {
+    const details = document.createElement("div");
+    details.className = "history-details";
+    details.innerHTML = `
+      <div>
+        ${player.firstSeen ? `<p class="muted">${escapeHtml(tr("history.firstSeen"))}: ${escapeHtml(formatDateTime(player.firstSeen))}</p>` : ""}
+        ${historySessions.length ? `<h5>${escapeHtml(tr("history.sessions"))}</h5>
+          <ul>${historySessions.map((session) => {
+            const minutes = Math.round((new Date(session.end) - new Date(session.start)) / 60000);
+            return `<li>${escapeHtml(formatDateTime(session.start))} <span class="muted">${escapeHtml(formatDuration(minutes))}</span></li>`;
+          }).join("")}</ul>` : ""}
+      </div>
+      <div>
+        <label class="form-field"><span>${escapeHtml(tr("history.note"))}</span><textarea rows="3" maxlength="2000"></textarea></label>
+        <button type="button" class="btn btn-sm">${escapeHtml(tr("history.saveNote"))}</button>
+      </div>`;
+    const note = details.querySelector("textarea");
+    note.defaultValue = player.note;
+    note.dataset.player = player.name;
+    details.querySelector("button").addEventListener("click", () => {
+      sendToCSharp("save_player_note", { name: player.name, note: note.value });
+    });
+    details.append(...punishments.map(punishmentRow));
+    return details;
+  }
+
+  function punishmentRow(entry) {
+    const activeBan = (entry.kind === "ban" || entry.kind === "banid") && !entry.ended;
+    const kinds = { warn: "history.kindWarn", kick: "history.kindKick", ban: "history.kindBan", banid: "history.kindBanid" };
+    const state = entry.ended
+      ? fillTemplate("history.ended", { time: formatDateTime(entry.ended) })
+      : entry.expires
+        ? fillTemplate("history.activeUntil", { time: formatDateTime(entry.expires) })
+        : activeBan ? tr("players.permanent") : "";
+    const row = document.createElement("div");
+    row.className = "player-row is-static";
+    row.innerHTML = `
+      <div class="player-row-main">
+        <strong>${escapeHtml(entry.player || entry.steamId)}</strong>
+        <span class="access-badge${activeBan ? " is-punished" : ""}">${escapeHtml(tr(kinds[entry.kind] || entry.kind))}</span>
+        <div>${escapeHtml(entry.reason || tr("history.noReason"))}</div>
+        <div class="muted">${escapeHtml([formatDateTime(entry.time), state].filter(Boolean).join(" · "))}</div>
+      </div>
+      <div class="player-row-side">
+        ${activeBan ? `<button type="button" class="btn secondary btn-sm">${escapeHtml(tr("history.lift"))}</button>` : ""}
+      </div>`;
+    row.querySelector("button")?.addEventListener("click", () => {
+      sendToCSharp("player_action", {
+        action: entry.kind === "banid" ? "unbanid" : "unban",
+        player: entry.player,
+        steamId: entry.steamId
+      });
+    });
+    return row;
+  }
+
+  function handleCSharpPlayerNoteSaved(message) {
+    if (message.payload?.success) {
+      // The saved text is no longer an unsaved change that has to be kept.
+      const note = document.querySelector("#history-list textarea");
+      if (note) note.defaultValue = note.value;
+    }
+    showToast(message.payload?.message || "", Boolean(message.payload?.success));
+  }
+
+  function selectedBanMinutes() {
+    return Number(document.getElementById("pm-ban-duration")?.value || 0);
+  }
+
+  function banQuestion() {
+    const select = document.getElementById("pm-ban-duration");
+    return selectedBanMinutes()
+      ? fillTemplate("players.confirmBanFor", { duration: select.selectedOptions[0].textContent })
+      : tr("players.confirmBan");
+  }
+
+  function showBanDurationHint() {
+    document.getElementById("pm-ban-duration-hint")?.classList.toggle("hidden", !selectedBanMinutes());
+  }
+
   function runPlayerMenuAction(action, player) {
     const name = player?.name || "";
     const steamId = player?.steamId || "";
@@ -4058,6 +4355,7 @@
         player: name,
         steamId,
         reason: document.getElementById("pm-reason")?.value?.trim() || "",
+        banMinutes: selectedBanMinutes(),
         ...extra
       });
     };
@@ -4076,14 +4374,14 @@
         if (confirm(tr("players.confirmKick"))) send("kick");
         return;
       case "ban":
-        if (confirm(tr("players.confirmBan"))) send("ban");
+        if (confirm(banQuestion())) send("ban");
         return;
       case "banid":
         if (!steamId) {
           showToast(tr("players.noSteamId"), false);
           return;
         }
-        if (confirm(tr("players.confirmBan"))) send("banid");
+        if (confirm(banQuestion())) send("banid");
         return;
       case "god_on":
         send("godmode", { flag: "-true" });
@@ -4119,6 +4417,10 @@
     const enabled = document.getElementById("discord-notify-enabled");
     if (enabled) {
       enabled.checked = Boolean(payload.discordNotifyEnabled);
+    }
+    const status = document.getElementById("discord-status-enabled");
+    if (status) {
+      status.checked = Boolean(payload.discordStatusEnabled);
     }
     const selected = new Set((payload.discordCustomHours || []).map((h) => Number(h)));
     document.querySelectorAll("#discord-hours-grid .hour-tile").forEach((tile) => {
@@ -4277,7 +4579,7 @@
     });
 
     const fieldValue = (id) => document.getElementById(id)?.value?.trim() || "";
-    const PLAYER_ACTIONS = new Set(["kick", "ban", "unban", "setaccess", "godmode", "invisible", "teleport_to", "additem", "addxp"]);
+    const PLAYER_ACTIONS = new Set(["warn", "kick", "ban", "unban", "setaccess", "godmode", "invisible", "teleport_to", "additem", "addxp"]);
     const STEAM_ID_ACTIONS = new Set(["banid", "unbanid"]);
 
     const sendAction = (action, extra = {}) => {
@@ -4285,6 +4587,7 @@
         action,
         player: fieldValue("pm-player"),
         reason: fieldValue("pm-reason"),
+        banMinutes: selectedBanMinutes(),
         level: document.getElementById("pm-level")?.value || "",
         steamId: fieldValue("pm-steamid"),
         targetPlayer: fieldValue("pm-target"),
@@ -4302,6 +4605,11 @@
       if (STEAM_ID_ACTIONS.has(action) && !payload.steamId) {
         showToast(tr("players.noSteamId"), false);
         document.getElementById("pm-steamid")?.focus();
+        return false;
+      }
+      if (action === "warn" && !payload.reason) {
+        showToast(tr("players.warnNeedsReason"), false);
+        document.getElementById("pm-reason")?.focus();
         return false;
       }
       if (action === "setaccess" && !payload.level) {
@@ -4325,14 +4633,23 @@
     });
 
     // Ask for confirmation only when the action can actually be sent; otherwise sendAction explains what is missing.
-    const confirmThenSend = (action, questionKey, requiredFieldId) => {
-      if (fieldValue(requiredFieldId) && !confirm(tr(questionKey))) return;
+    const confirmThenSend = (action, question, ...requiredFieldIds) => {
+      if (requiredFieldIds.every(fieldValue) && !confirm(question)) return;
       sendAction(action);
     };
 
-    document.getElementById("pm-kick")?.addEventListener("click", () => confirmThenSend("kick", "players.confirmKick", "pm-player"));
-    document.getElementById("pm-ban")?.addEventListener("click", () => confirmThenSend("ban", "players.confirmBan", "pm-player"));
-    document.getElementById("pm-banid")?.addEventListener("click", () => confirmThenSend("banid", "players.confirmBan", "pm-steamid"));
+    document.getElementById("pm-warn")?.addEventListener("click", () => confirmThenSend("warn", tr("players.confirmWarn"), "pm-player", "pm-reason"));
+    document.getElementById("pm-kick")?.addEventListener("click", () => confirmThenSend("kick", tr("players.confirmKick"), "pm-player"));
+    document.getElementById("pm-ban")?.addEventListener("click", () => confirmThenSend("ban", banQuestion(), "pm-player"));
+    document.getElementById("pm-banid")?.addEventListener("click", () => confirmThenSend("banid", banQuestion(), "pm-steamid"));
+    document.getElementById("pm-ban-duration")?.addEventListener("change", showBanDurationHint);
+    document.getElementById("history-search")?.addEventListener("input", renderPlayerHistory);
+    document.querySelectorAll("[data-history-view]").forEach((button) => {
+      button.addEventListener("click", () => {
+        historyView = button.dataset.historyView;
+        renderPlayerHistory();
+      });
+    });
     document.getElementById("pm-unban")?.addEventListener("click", () => sendAction("unban"));
     document.getElementById("pm-unbanid")?.addEventListener("click", () => sendAction("unbanid"));
     document.getElementById("pm-access")?.addEventListener("click", () => sendAction("setaccess"));
@@ -4381,6 +4698,7 @@
       sendToCSharp("save_discord_settings", {
         discordWebhookUrl: document.getElementById("discord-webhook-url")?.value || "",
         discordNotifyEnabled: Boolean(document.getElementById("discord-notify-enabled")?.checked),
+        discordStatusEnabled: Boolean(document.getElementById("discord-status-enabled")?.checked),
         discordCustomHours: hours,
         discordEvents: collectDiscordEventsFromDom()
       });
@@ -4531,6 +4849,201 @@
       order: modListDraft.order,
       removeWorkshopIds: ZMModManager.workshopIdsToRemove(modListDraft, lastModListPayload.mods || [])
     });
+  }
+
+  let modCheck = null;
+
+  function handleCSharpModCheck(message) {
+    modCheck = message.payload || null;
+    renderModCheck();
+  }
+
+  function modCheckButton(label, action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn secondary btn-sm";
+    button.textContent = label;
+    button.addEventListener("click", action);
+    return button;
+  }
+
+  /** The fixes write server.ini at once and would drop unsaved changes to the list. */
+  function changeCheckedMods(action, data) {
+    if (modListDraft) {
+      showToast(tr("modCheck.draftFirst"), false);
+      return;
+    }
+    sendToCSharp(action, { path: modCheck.path, ...data });
+  }
+
+  function addMissingMods(mods) {
+    changeCheckedMods("add_missing_mods", {
+      mods: mods.map((mod) => ({ modId: mod.modId, workshopId: mod.workshopId || "" }))
+    });
+  }
+
+  function modCheckRow(text, button) {
+    const row = document.createElement("div");
+    row.className = "mod-check-row";
+    const label = document.createElement("span");
+    label.textContent = text;
+    row.append(label, button);
+    return row;
+  }
+
+  function missingModRow(mod) {
+    const button = mod.installed
+      ? modCheckButton(tr("modCheck.add"), () => addMissingMods([mod]))
+      : mod.workshopId
+        ? modCheckButton(tr("modCheck.download"), () => {
+            setInputValue("mod-add-input", mod.workshopId);
+            document.getElementById("mod-add-check").click();
+            document.getElementById("mod-add-input").scrollIntoView({ behavior: "smooth", block: "center" });
+          })
+        : modCheckButton(tr("modCheck.search"), () => sendToCSharp("open_url", {
+            url: `https://steamcommunity.com/workshop/browse/?appid=108600&searchtext=${encodeURIComponent(mod.modId)}`
+          }));
+    return modCheckRow(fillTemplate("modCheck.missing", { name: mod.name, mods: mod.requiredBy.join(", ") }), button);
+  }
+
+  function renderModCheck() {
+    const box = document.getElementById("mod-check");
+    box?.classList.toggle("hidden", !modCheck);
+    if (!box || !modCheck) {
+      return;
+    }
+    const missing = modCheck.missing || [];
+    const duplicates = [...(modCheck.duplicateMods || []), ...(modCheck.duplicateWorkshopIds || [])];
+    const rows = missing.map(missingModRow);
+    if (duplicates.length) {
+      rows.push(modCheckRow(
+        fillTemplate("modCheck.duplicates", { ids: duplicates.join(", ") }),
+        modCheckButton(tr("modCheck.removeDuplicates"), () => changeCheckedMods("remove_duplicate_mods"))));
+    }
+    (modCheck.unavailable || []).forEach((mod) => rows.push(modCheckRow(
+      fillTemplate("modCheck.unavailable", { name: mod.name || mod.workshopId }),
+      modCheckButton(tr("mod.openSteam"), () => sendToCSharp("open_url", { url: mod.steamUrl })))));
+    box.classList.toggle("has-problems", rows.length > 0);
+
+    const head = document.createElement("div");
+    head.className = "mod-check-head";
+    const title = document.createElement("strong");
+    title.textContent = tr("modCheck.title");
+    const state = document.createElement("span");
+    state.className = "muted";
+    state.textContent = modCheck.checking
+      ? tr("modCheck.checking")
+      : modCheck.steamFailed
+        ? tr("modCheck.steamFailed")
+        : rows.length ? "" : tr("modCheck.ok");
+    head.append(title, state);
+    const installed = missing.filter((mod) => mod.installed);
+    if (installed.length > 1) {
+      head.append(modCheckButton(tr("modCheck.addAll"), () => addMissingMods(installed)));
+    }
+    box.replaceChildren(head, ...rows);
+  }
+
+  function collectScheduledCommands() {
+    return Array.from(document.querySelectorAll("#commands-list .command-row")).map((row) => ({
+      enabled: row.querySelector("[data-command-enabled]").checked,
+      trigger: row.querySelector("select").value,
+      time: row.querySelector("input[type='time']").value,
+      days: collectDays(row),
+      intervalMinutes: Number(row.querySelector("input[type='number']").value) || 60,
+      command: row.querySelector("input[type='text']").value.trim()
+    }));
+  }
+
+  function renderScheduledCommands(commands) {
+    const list = document.getElementById("commands-list");
+    if (!list) {
+      return;
+    }
+    list.replaceChildren(...commands.map(commandRow));
+    if (!commands.length) {
+      list.innerHTML = `<p class="muted">${escapeHtml(tr("commands.empty"))}</p>`;
+    }
+  }
+
+  function commandRow(command) {
+    const row = document.createElement("div");
+    row.className = "command-row";
+    row.innerHTML = `
+      <div class="command-row-when">
+        <label class="checkbox-row"><input type="checkbox" data-command-enabled /><span>${escapeHtml(tr("commands.enabled"))}</span></label>
+        <select class="select-sm" aria-label="${escapeHtml(tr("commands.trigger"))}">
+          <option value="time">${escapeHtml(tr("commands.triggerTime"))}</option>
+          <option value="interval">${escapeHtml(tr("commands.triggerInterval"))}</option>
+          <option value="join">${escapeHtml(tr("commands.triggerJoin"))}</option>
+          <option value="online">${escapeHtml(tr("commands.triggerOnline"))}</option>
+        </select>
+        <span class="command-row-time"><input type="time" required aria-label="${escapeHtml(tr("commands.time"))}" /></span>
+        <input type="number" min="1" max="1440" step="1" aria-label="${escapeHtml(tr("commands.minutes"))}" />
+      </div>
+      <div class="command-row-text">
+        <input type="text" maxlength="500" autocomplete="off" spellcheck="false" aria-label="${escapeHtml(tr("commands.command"))}" placeholder='servermsg "..."' />
+        <button type="button" class="btn secondary btn-sm" data-command-test>${escapeHtml(tr("commands.test"))}</button>
+        <button type="button" class="btn secondary btn-sm" data-command-remove>${escapeHtml(tr("commands.remove"))}</button>
+      </div>`;
+    const trigger = row.querySelector("select");
+    const times = row.querySelector(".command-row-time");
+    const interval = row.querySelector("input[type='number']");
+    const text = row.querySelector("input[type='text']");
+    row.querySelector("[data-command-enabled]").checked = command.enabled;
+    trigger.value = command.trigger;
+    times.querySelector("input").value = command.time;
+    times.append(...createDayButtons(command.days));
+    interval.value = command.intervalMinutes;
+    text.value = command.command;
+    const showFields = () => {
+      times.classList.toggle("hidden", trigger.value !== "time");
+      interval.classList.toggle("hidden", trigger.value !== "interval");
+    };
+    trigger.addEventListener("change", showFields);
+    showFields();
+    row.querySelector("[data-command-test]").addEventListener("click", () => {
+      const value = text.value.trim();
+      if (value && confirm(fillTemplate("commands.confirmTest", { command: value }))) {
+        sendToCSharp("test_scheduled_command", { command: value });
+      }
+    });
+    row.querySelector("[data-command-remove]").addEventListener("click", () => {
+      row.remove();
+      renderScheduledCommands(collectScheduledCommands());
+    });
+    return row;
+  }
+
+  function setupCommandControls() {
+    const add = (values) => {
+      renderScheduledCommands([
+        ...collectScheduledCommands(),
+        { enabled: true, trigger: "time", time: "12:00", days: [], intervalMinutes: 60, command: "", ...values }
+      ]);
+      document.querySelector("#commands-list .command-row:last-child input[type='text']").focus();
+    };
+    document.getElementById("commands-add").addEventListener("click", () => add({}));
+    document.getElementById("commands-add-greeting").addEventListener("click", () => add({
+      trigger: "join",
+      command: `servermsg "${tr("commands.greeting")}"`
+    }));
+    document.getElementById("commands-save").addEventListener("click", () => {
+      sendToCSharp("save_scheduled_commands", { commands: collectScheduledCommands() });
+    });
+  }
+
+  function handleCSharpScheduledCommands(message) {
+    renderScheduledCommands(message.payload?.commands || []);
+    if (message.payload?.message) {
+      showToast(message.payload.message, true);
+    }
+  }
+
+  function handleCSharpScheduledCommandResult(message) {
+    const result = document.getElementById("commands-result");
+    result.textContent = message.payload?.message || "";
+    result.style.color = message.payload?.success ? "var(--success)" : "var(--error)";
   }
 
   function handleCSharpModListSaved(message) {
@@ -6022,6 +6535,10 @@
     ["mod_list_saved", handleCSharpModListSaved],
     ["app_options", handleCSharpAppOptions],
     ["low_disk", handleCSharpLowDisk],
+    ["crash_report", handleCSharpCrashReport],
+    ["mod_check", handleCSharpModCheck],
+    ["scheduled_commands", handleCSharpScheduledCommands],
+    ["scheduled_command_result", handleCSharpScheduledCommandResult],
     ["mod_list_loading", handleCSharpModListLoading],
     ["mod_list_scan_status", handleCSharpModListScanStatus],
     ["mod_add_status", handleCSharpModAddStatus],
@@ -6049,6 +6566,9 @@
     ["log_file_selected", handleCSharpLogFileSelected],
     ["log_content", handleCSharpLogContent],
     ["player_list", handleCSharpPlayerList],
+    ["player_history", handleCSharpPlayerHistory],
+    ["player_sessions", handleCSharpPlayerSessions],
+    ["player_note_saved", handleCSharpPlayerNoteSaved],
     ["whitelist_data", handleCSharpWhitelistData],
     ["player_action_result", handleCSharpPlayerActionResult],
     ["discord_settings_saved", handleCSharpDiscordSettingsSaved],
@@ -6119,9 +6639,11 @@
     setupBackupProgressControls();
     setupStatsControls();
     setupAppOptions();
+    setupCrashReport();
     setupCSharpBridge();
     applyConfigEditorMode("ini");
     requestSettings();
+    sendToCSharp("get_crash_report");
     // Deferred until first open of the matching Tools panel:
     // setupAdminCommandsControls, wireLogAnalyzerUi, setupModListControls,
     // setupPlayersAndDiscordControls (players/whitelist + Discord).

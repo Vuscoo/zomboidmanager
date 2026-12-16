@@ -1,8 +1,15 @@
 # Changelog
 
-## v1.2.2 (unreleased)
+## v1.2.2 — 2026-12-16
 
 ### New
+- **Player history** — Player Management shows who played when, the total playtime, and the last visit, and you can write your own note for every player. It is recorded every 30 seconds while the manager is running and RCON is connected, and stays on your PC
+- **Warnings, kicks, and bans with history** — every warning, kick, and ban made in Player Management is listed with reason and date. Bans can be limited to 1 hour up to 30 days; the manager lifts them by itself when the time is over, or at the next opportunity if it was closed or the server was offline. Warnings are shown in the game chat, so all players can see them
+- **Live server status in Discord** — one message shows online or offline, the number of players, and the next scheduled restart, and updates itself. It uses the existing webhook, no bot needed. Off by default, in Discord Events
+- **Mod check** — the Mod Manager reports required mods that are missing, entries that are listed twice, and mods that were deleted from the Workshop or hidden. Missing mods that are already on your PC are added with one click, also all at once; the others can be searched and downloaded
+- **Crash report** — after a crash, the Server tab shows the last errors from the log, known causes such as too little memory or a port in use, and the mods that are named in the errors
+- **Scheduled commands** — run any RCON command at a fixed time, every few minutes, after the server has started, or when a player joins, for example to greet them by name. Up to 20 commands, in Tools
+- **CPU priority and cores** — Windows can prefer the server over other programs, and you can choose which CPU cores it may use. Applies at once and again after every server start, in Settings
 - **Keeps running next to the clock** — closing the window now hides it in the notification area, so scheduled restarts, backups, messages, and the crash restart stay active. Open it again or exit with the icon. Can be switched off in Settings; then the X ends the app as before
 - **Start with Windows** — the manager can start hidden when you sign in to Windows and, if you want, start the server too. Both are off by default, in Settings
 - **Sounds** — a short bell when the server is really online and a low warning tone after a crash. Each one can be switched off in Settings
@@ -13,6 +20,9 @@
 
 ### Improved
 - **Opening the app twice** — starting the manager while it is already open brings the existing window to the front instead of asking about a second one
+
+### Fixed
+- **Mod IDs from the Workshop description** — the manager did not read the description that Steam sends, so it could not suggest Mod IDs for mods that are not installed yet. It does now
 
 ## v1.2.1 — 2026-12-15
 

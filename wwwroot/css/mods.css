@@ -371,3 +371,40 @@
   font-size: 11px;
   min-height: 14px;
 }
+
+.mod-check {
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+
+.mod-check.has-problems {
+  border-color: var(--warning);
+}
+
+.mod-check-head,
+.mod-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mod-check-head .btn {
+  margin-left: auto;
+}
+
+.mod-check-row {
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.mod-check-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mod-check-row .btn {
+  flex: none;
+}

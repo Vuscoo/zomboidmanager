@@ -68,15 +68,28 @@ public partial class MainForm
                 return;
 
             SendModListPayload(path, workshopIds, modIds, mappings, scan);
-            _ = EnrichModListAsync(
-                path,
-                iniLength,
-                iniWriteTime,
-                workshopIds,
-                modIds,
-                mappings,
-                scan,
-                generation);
+            _ = EnrichAndCheckAsync();
+
+            async Task EnrichAndCheckAsync()
+            {
+                ModWorkshopScanResult installed = await EnrichModListAsync(
+                    path,
+                    iniLength,
+                    iniWriteTime,
+                    workshopIds,
+                    modIds,
+                    mappings,
+                    scan,
+                    generation);
+                await CheckModListAsync(
+                    path,
+                    iniLength,
+                    iniWriteTime,
+                    workshopIds,
+                    modIds,
+                    installed,
+                    generation);
+            }
         }
         catch (Exception ex)
         {
@@ -133,7 +146,8 @@ public partial class MainForm
         });
     }
 
-    private async Task EnrichModListAsync(
+    /// <returns>The installed mods, including those in an automatically found Workshop folder.</returns>
+    private async Task<ModWorkshopScanResult> EnrichModListAsync(
         string path,
         long iniLength,
         DateTime iniWriteTimeUtc,
@@ -198,7 +212,7 @@ public partial class MainForm
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
             if (unresolved.Count == 0)
-                return;
+                return scan;
 
             var details = new List<WorkshopFileInfo>();
             var toFetch = new List<string>();
@@ -225,14 +239,14 @@ public partial class MainForm
             }
 
             if (details.Count == 0)
-                return;
+                return scan;
 
             ModWorkshopScanResult enriched =
                 ModWorkshopScanner.MergeSteamDescriptionCandidates(scan, details, modIds);
             if (enriched.All.Count == scan.All.Count)
-                return;
+                return scan;
             if (!IsCurrentModListState(path, iniLength, iniWriteTimeUtc, generation))
-                return;
+                return scan;
 
             SendModListPayload(path, workshopIds, modIds, mappings, enriched);
         }
@@ -240,6 +254,8 @@ public partial class MainForm
         {
             // Auto-discovery and Steam metadata are fallbacks; keep the local list.
         }
+
+        return scan;
     }
 
     private bool IsCurrentModListState(
@@ -1198,7 +1214,19 @@ public partial class MainForm
         }
     }
 
-    private void HandleSaveModList(JsonElement data)
+    private void HandleSaveModList(JsonElement data) => ChangeModList(data, iniPath =>
+    {
+        T Read<T>(string name) => data.GetProperty(name).Deserialize<T>()!;
+        IniModListPatcher.Rearrange(
+            iniPath,
+            Read<string[]>("workshopIds"),
+            Read<string[]>("modIds"),
+            Read<int[]>("order"),
+            Read<string[]>("removeWorkshopIds"));
+    });
+
+    /// <summary>Runs a change of the server.ini mod lists that the page asked for and reloads the list.</summary>
+    private void ChangeModList(JsonElement data, Action<string> change)
     {
         string message;
         bool success = false;
@@ -1216,13 +1244,7 @@ public partial class MainForm
             }
             else if (TryEnsureServerStopped(out message))
             {
-                T Read<T>(string name) => data.GetProperty(name).Deserialize<T>()!;
-                IniModListPatcher.Rearrange(
-                    iniPath,
-                    Read<string[]>("workshopIds"),
-                    Read<string[]>("modIds"),
-                    Read<int[]>("order"),
-                    Read<string[]>("removeWorkshopIds"));
+                change(iniPath);
                 success = true;
                 message = Ui("modList.saved");
             }

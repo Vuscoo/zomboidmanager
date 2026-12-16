@@ -14,6 +14,7 @@ public partial class MainForm
         _schedulerHeartbeat.Register(() => _backupScheduler.Tick());
         _schedulerHeartbeat.Register(() => _broadcastManager.Tick());
         _schedulerHeartbeat.Register(TickDiscordCustomHourly);
+        _schedulerHeartbeat.Register(TickScheduledCommands);
         _schedulerHeartbeat.Start();
     }
 

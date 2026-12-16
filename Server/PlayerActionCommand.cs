@@ -17,6 +17,8 @@ public sealed record PlayerActionRequest
     public string XpAmount { get; init; } = "";
     public string TargetPlayer { get; init; } = "";
     public string Flag { get; init; } = "";
+    /// <summary>Length of a temporary ban; 0 bans permanently. Only the manager knows about it.</summary>
+    public int BanMinutes { get; init; }
 }
 
 /// <summary>
@@ -81,10 +83,18 @@ public static class PlayerActionCommand
             "whitelist_add" when player.Length > 0 && password.Length > 0 && password == (request.Password ?? "").Trim() =>
                 $"adduser \"{player}\" \"{password}\"",
             "whitelist_remove" when player.Length > 0 => $"removeuserfromwhitelist \"{player}\"",
+            // The game has no private RCON message, so a warning is shown in the chat.
+            "warn" when player.Length > 0 && reason.Length > 0 && message.Length > 0 => $"servermsg \"{message}\"",
             "servermsg" when message.Length > 0 => $"servermsg \"{message}\"",
             _ => string.Empty
         };
     }
+
+    /// <summary>The server answers a command for a player it does not know with a normal text.</summary>
+    public static bool IsUnknownPlayer(string? response) =>
+        response is not null
+        && (response.Contains("doesn't exist", StringComparison.OrdinalIgnoreCase)
+            || response.Contains("does not exist", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Hides the password of an adduser command before it is shown or logged.</summary>
     public static string MaskSecrets(string command)

@@ -152,6 +152,7 @@ public partial class MainForm : Form
         WireModUpdateRestartEvents();
         RestoreSchedulerFromConfig();
         RestoreBroadcastFromConfig();
+        RestoreScheduledCommandsFromConfig();
         RestoreBackupScheduleFromConfig();
         // SchedulerHeartbeat + StatsCollector start after WebView is interactive
         // (see StartDeferredBackgroundServices) so ctor stays light.
@@ -179,7 +180,7 @@ public partial class MainForm : Form
         _lowDiskTimer.Tick += (_, _) => _ = CheckLowDiskAsync();
 
         _playerPresenceTimer = new System.Windows.Forms.Timer { Interval = 30 * 1000 };
-        _playerPresenceTimer.Tick += (_, _) => _ = CheckPlayerPresenceAsync();
+        _playerPresenceTimer.Tick += (_, _) => _ = CheckPlayersAsync();
 
         ApplyModUpdatePollTimer();
 
@@ -401,6 +402,26 @@ public partial class MainForm : Form
                     _ = HandleSendBroadcastNowAsync(message.Data);
                     break;
 
+                case "get_scheduled_commands":
+                    SendScheduledCommands();
+                    break;
+
+                case "save_scheduled_commands":
+                    HandleSaveScheduledCommands(message.Data);
+                    break;
+
+                case "test_scheduled_command":
+                    _ = HandleTestScheduledCommandAsync(message.Data);
+                    break;
+
+                case "get_crash_report":
+                    HandleGetCrashReport();
+                    break;
+
+                case "dismiss_crash_report":
+                    HandleDismissCrashReport();
+                    break;
+
                 case "send_rcon_command":
                     _ = HandleSendRconCommandAsync(message.Data);
                     break;
@@ -479,6 +500,14 @@ public partial class MainForm : Form
 
                 case "save_mod_list":
                     HandleSaveModList(message.Data);
+                    break;
+
+                case "add_missing_mods":
+                    HandleAddMissingMods(message.Data);
+                    break;
+
+                case "remove_duplicate_mods":
+                    HandleRemoveDuplicateMods(message.Data);
                     break;
 
                 case "preview_add_mod":
@@ -649,6 +678,18 @@ public partial class MainForm : Form
 
                 case "get_player_list":
                     _ = HandleGetPlayerListAsync();
+                    break;
+
+                case "get_player_history":
+                    SendPlayerHistory();
+                    break;
+
+                case "get_player_sessions":
+                    HandleGetPlayerSessions(message.Data);
+                    break;
+
+                case "save_player_note":
+                    HandleSavePlayerNote(message.Data);
                     break;
 
                 case "get_whitelist":
@@ -881,6 +922,7 @@ public partial class MainForm : Form
             ConfigManager.DisposeDebounceTimer();
             _statsCollector.Dispose();
             _statsHistory.Dispose();
+            _playerHistory.Dispose();
             _hardwareMonitor.Dispose();
             ClearLogAnalyzeSession();
             _rconManager.Dispose();

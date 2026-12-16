@@ -168,6 +168,32 @@ public static class IniModListPatcher
         }
     }
 
+    /// <summary>Keeps only the first of every repeated entry. Returns the backup path, or null without duplicates.</summary>
+    public static string? RemoveDuplicates(string iniPath)
+    {
+        lock (WriteGate)
+        {
+            (byte[] originalBytes, FileStamp originalStamp) = ReadSnapshot(iniPath);
+            TextFileFormat format = TextFileFormat.Detect(originalBytes);
+            List<IniLine> lines = SplitLines(format.Decode(originalBytes), out _, out _);
+            bool changed = false;
+            foreach (string key in new[] { WorkshopItemsKey, ModsKey })
+            {
+                int index = FindUniqueLine(lines, key);
+                List<string> tokens = ReadTokens(lines, index);
+                List<string> unique = tokens
+                    .DistinctBy(ModListChecker.PlainId, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                if (unique.Count == tokens.Count)
+                    continue;
+                ReplaceTokens(lines[index], unique);
+                changed = true;
+            }
+
+            return changed ? WriteLines(iniPath, lines, format, originalStamp) : null;
+        }
+    }
+
     private static List<string> ReadTokens(IReadOnlyList<IniLine> lines, int index) =>
         index < 0
             ? []

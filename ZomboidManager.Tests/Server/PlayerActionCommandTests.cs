@@ -219,4 +219,35 @@ public class PlayerActionCommandTests
         Assert.Equal(string.Empty, PlayerActionCommand.Build(new PlayerActionRequest { Action = "explode", Player = "Alice" }));
         Assert.Equal(string.Empty, PlayerActionCommand.Build(new PlayerActionRequest { Action = "kick", Player = " \" " }));
     }
+
+    [Fact]
+    public void Warn_IsShownInTheChat_AndNeedsAReason()
+    {
+        var warning = new PlayerActionRequest
+        {
+            Action = "warn",
+            Player = "Anna",
+            Reason = "Spam",
+            Message = "Warning for Anna: Spam"
+        };
+
+        Assert.Equal("servermsg \"Warning for Anna: Spam\"", PlayerActionCommand.Build(warning));
+        Assert.Equal("", PlayerActionCommand.Build(warning with { Reason = " " }));
+        Assert.Equal("", PlayerActionCommand.Build(warning with { Player = "" }));
+    }
+
+    [Fact]
+    public void BanMinutes_DoNotChangeTheServerCommand()
+    {
+        var ban = new PlayerActionRequest { Action = "ban", Player = "Anna", Reason = "Spam", BanMinutes = 60 };
+        Assert.Equal("banuser \"Anna\" -r \"Spam\"", PlayerActionCommand.Build(ban));
+    }
+
+    [Theory]
+    [InlineData("User Anna doesn't exist.", true)]
+    [InlineData("User Anna kicked.", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void UnknownPlayer_IsRecognizedInTheAnswer(string? response, bool unknown) =>
+        Assert.Equal(unknown, PlayerActionCommand.IsUnknownPlayer(response));
 }

@@ -10,6 +10,11 @@ public sealed class PlayerPresenceTracker
 
     public void Reset() => _known = null;
 
+    /// <summary>Null until the first list after a reset.</summary>
+    public int? Count => _known?.Count;
+
+    public bool IsOnline(string name) => _known?.Contains(name) == true;
+
     public (IReadOnlyList<string> Joined, IReadOnlyList<string> Left) Update(IEnumerable<string> online)
     {
         var current = new HashSet<string>(online, StringComparer.OrdinalIgnoreCase);

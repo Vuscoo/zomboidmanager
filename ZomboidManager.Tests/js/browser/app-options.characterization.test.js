@@ -9,7 +9,10 @@ const options = {
   closeToTray: true,
   startWithWindows: false,
   startServerWithWindows: false,
-  lowDiskWarnGb: 10
+  lowDiskWarnGb: 10,
+  cpuPriority: "normal",
+  cpuCores: [1],
+  cpuCoreCount: 4
 };
 
 describe("notification and startup options", () => {
@@ -53,6 +56,23 @@ describe("notification and startup options", () => {
     await app.send({ type: "app_options", payload: { options, error: "No access" } });
     assert.equal(await input("startWithWindows").isChecked(), false);
     assert.equal(await app.text("#toast"), "No access");
+  });
+
+  test("CPU priority and cores are saved", async () => {
+    assert.equal(await input("cpuPriority").inputValue(), "normal");
+    await input("cpuPriority").selectOption("high");
+    const cores = app.page.locator("#cpu-cores button");
+    assert.equal(await cores.count(), 4);
+    assert.equal(await cores.nth(1).getAttribute("aria-pressed"), "true");
+    await cores.nth(3).click();
+    await cores.nth(1).click();
+    await app.click("#cpu-all-cores");
+    assert.deepEqual((await app.sent()).map((message) => message.data), [
+      { name: "cpuPriority", value: "high" },
+      { name: "cpuCores", value: [1, 3] },
+      { name: "cpuCores", value: [] },
+      { name: "cpuCores", value: [] }
+    ]);
   });
 
   test("the disk notice appears, follows the language, and disappears", async () => {

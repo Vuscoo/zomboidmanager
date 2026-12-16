@@ -207,3 +207,22 @@
     margin-top: auto;
   }
 }
+
+.cpu-priority {
+  align-items: flex-start;
+  padding-left: 0;
+}
+
+.cpu-cores-head {
+  cursor: default;
+}
+
+.cpu-cores-head .btn {
+  flex: none;
+}
+
+.cpu-cores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

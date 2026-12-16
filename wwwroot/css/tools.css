@@ -349,3 +349,42 @@
 #backup-picker .backup-item {
   margin-top: 10px;
 }
+
+.commands-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.command-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.command-row-when,
+.command-row-time,
+.command-row-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.command-row-when select {
+  width: auto;
+}
+
+.command-row input[type="time"],
+.command-row input[type="number"] {
+  width: 110px;
+}
+
+.command-row-text input {
+  flex: 1 1 280px;
+  font-family: Consolas, monospace;
+}
