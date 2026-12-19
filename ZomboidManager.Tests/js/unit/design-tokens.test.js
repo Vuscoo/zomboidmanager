@@ -28,7 +28,7 @@ test("every custom property in use is defined", () => {
 
 test("the C# palette matches tokens.css", () => {
   const cssColors = [...tokens.matchAll(/: (#[0-9a-f]{6});/g)].map((match) => match[1]);
-  const csColors = [...read(path.join(ROOT, "UI", "VuscoColors.cs")).matchAll(/FromArgb\((\d+), (\d+), (\d+)\)/g)]
+  const csColors = [...read(path.join(ROOT, "UI", "AppColors.cs")).matchAll(/FromArgb\((\d+), (\d+), (\d+)\)/g)]
     .map((match) => "#" + match.slice(1).map((part) => Number(part).toString(16).padStart(2, "0")).join(""));
   assert.deepEqual(csColors, cssColors);
 });

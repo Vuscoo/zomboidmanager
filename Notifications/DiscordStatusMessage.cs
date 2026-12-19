@@ -1,4 +1,4 @@
-using Vusco.Library;
+using DesignStandards;
 
 namespace ZomboidManager;
 
@@ -15,9 +15,9 @@ public sealed record DiscordStatusInfo(
 public static class DiscordStatusMessage
 {
     // Discord expects 0xRRGGBB without the alpha channel.
-    private static readonly int Green = VuscoColors.DiscordGreen.ToArgb() & 0xFFFFFF;
-    private static readonly int Yellow = VuscoColors.DiscordYellow.ToArgb() & 0xFFFFFF;
-    private static readonly int Red = VuscoColors.DiscordRed.ToArgb() & 0xFFFFFF;
+    private static readonly int Green = AppColors.DiscordGreen.ToArgb() & 0xFFFFFF;
+    private static readonly int Yellow = AppColors.DiscordYellow.ToArgb() & 0xFFFFFF;
+    private static readonly int Red = AppColors.DiscordRed.ToArgb() & 0xFFFFFF;
 
     public static object BuildPayload(DiscordStatusInfo info, string language, DateTime now)
     {

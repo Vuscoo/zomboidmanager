@@ -1,10 +1,10 @@
-// Vusco Library - colors for WinForms.
-// Generated from tokens.json (v1.1.0) by build.mjs. Do not edit by hand.
+// Design standards - colors for WinForms.
+// Generated file (v1.1.0). Do not edit by hand.
 using System.Drawing;
 
-namespace Vusco.Library;
+namespace DesignStandards;
 
-public static class VuscoColors
+public static class AppColors
 {
     // Backgrounds
     public static readonly Color BackgroundConsole = Color.FromArgb(15, 12, 22); // #0f0c16

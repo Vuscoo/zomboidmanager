@@ -1,21 +1,21 @@
-using Vusco.Library;
+using DesignStandards;
 
 namespace ZomboidManager;
 
 public static class AppTheme
 {
-    public static readonly Color BackgroundDark = VuscoColors.BackgroundDark;
-    public static readonly Color BackgroundPanel = VuscoColors.BackgroundPanel;
-    public static readonly Color BackgroundInput = VuscoColors.BackgroundInput;
-    public static readonly Color AccentPurple = VuscoColors.Accent;
-    public static readonly Color AccentPurpleHover = VuscoColors.AccentHover;
-    public static readonly Color AccentPurpleDark = VuscoColors.AccentDark;
-    public static readonly Color TextPrimary = VuscoColors.TextPrimary;
-    public static readonly Color TextSecondary = VuscoColors.TextSecondary;
-    public static readonly Color SuccessGreen = VuscoColors.Success;
-    public static readonly Color ErrorRed = VuscoColors.Error;
-    public static readonly Color WarningYellow = VuscoColors.Warning;
-    public static readonly Color BorderColor = VuscoColors.BorderColor;
+    public static readonly Color BackgroundDark = AppColors.BackgroundDark;
+    public static readonly Color BackgroundPanel = AppColors.BackgroundPanel;
+    public static readonly Color BackgroundInput = AppColors.BackgroundInput;
+    public static readonly Color AccentPurple = AppColors.Accent;
+    public static readonly Color AccentPurpleHover = AppColors.AccentHover;
+    public static readonly Color AccentPurpleDark = AppColors.AccentDark;
+    public static readonly Color TextPrimary = AppColors.TextPrimary;
+    public static readonly Color TextSecondary = AppColors.TextSecondary;
+    public static readonly Color SuccessGreen = AppColors.Success;
+    public static readonly Color ErrorRed = AppColors.Error;
+    public static readonly Color WarningYellow = AppColors.Warning;
+    public static readonly Color BorderColor = AppColors.BorderColor;
 
     private static readonly Font UiFont = new("Segoe UI", 9.5f);
     private static readonly Font UiFontBold = new("Segoe UI", 9.5f, FontStyle.Bold);
