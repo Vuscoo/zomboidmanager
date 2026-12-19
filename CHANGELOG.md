@@ -1,6 +1,8 @@
 # Changelog
 
-## v1.2.2 — 2026-12-16
+## v1.2.2 — 2026-12-19
+
+Know who plays on your server, find the cause of a crash, and let the manager work in the background.
 
 ### New
 - **Player history** — Player Management shows who played when, the total playtime, and the last visit, and you can write your own note for every player. It is recorded every 30 seconds while the manager is running and RCON is connected, and stays on your PC
@@ -26,7 +28,7 @@
 
 ## v1.2.1 — 2026-12-15
 
-This release brings the work of [catgirl3d](https://github.com/catgirl3d)'s fork into the official project and adds crash recovery, backup restore, and flexible restart times on top. It also contains everything listed under v1.1.1 and v1.2.0 below, which were released only in the fork. Many thanks to catgirl3d!
+This release adds crash recovery, backup restore, and flexible restart times. It also contains everything listed under v1.1.1 and v1.2.0 below, developed together with [catgirl3d](https://github.com/catgirl3d).
 
 ### Highlights since v1.1.0
 - **Restart after a crash** — the manager can bring a crashed server back by itself and tell your Discord

@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>Run your Project Zomboid dedicated server from one Windows app.</b><br>
-  Crash recovery, scheduled restarts, backups you can restore, mods, config, players, and Discord. Free and open source.
+  Crash recovery, scheduled restarts, backups you can restore, mods, config, player history, and Discord. Free and open source.
 </p>
 
 <p align="center">
@@ -19,9 +19,10 @@
 
 ## Why Zomboid Manager?
 
-- **It keeps the server running.** If the server crashes, the manager can start it again and tell your Discord.
+- **It keeps the server running.** If the server crashes, the manager can start it again, tell your Discord, and show you what went wrong. It keeps working next to the clock when you close the window.
 - **It protects your world.** Scheduled backups include the world, configuration, and player accounts, and you can restore them from inside the app.
-- **It saves you the file digging.** Edit `server.ini` and `SandboxVars.lua` in a searchable editor, and add mods by pasting a Workshop link.
+- **It saves you the file digging.** Edit `server.ini` and `SandboxVars.lua` in a searchable editor, and add mods by pasting a Workshop link. The mod check finds missing dependencies and deleted mods.
+- **It knows your players.** See who played when, keep notes, and hand out bans that end by themselves.
 - **It stays on your PC.** One EXE, no installer, no account, no public web panel.
 
 ## Getting started
@@ -122,7 +123,7 @@ Want to build it yourself? See [BUILD.md](BUILD.md).
 
 ## Credits
 
-Created by Vusco as a personal hobby project, built with AI-assisted development. [catgirl3d](https://github.com/catgirl3d) contributed many features and fixes, including safer stop and restart, adding mods, SteamCMD setup, the Ukrainian translation, the redesigned interface, and the test suite.
+Created and maintained by Vusco as a personal hobby project, built with AI-assisted development. [catgirl3d](https://github.com/catgirl3d) is a major contributor to the app.
 
 ## License
 
