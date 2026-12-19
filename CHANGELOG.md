@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.3 (unreleased)
+
+### Improved
+- **More consistent look** — colors, font sizes, corners, and shadows now follow one shared standard on every tab. Text on green buttons and messages is dark and easier to read, very small text is slightly larger, and the window title bar has the same color as the app
+
 ## v1.2.2 — 2026-12-19
 
 Know who plays on your server, find the cause of a crash, and let the manager work in the background.

@@ -14,4 +14,5 @@
 - Zomboid Manager is a .NET 10 WinForms app with an embedded WebView2 UI. The UI is packed into the EXE; runtime settings live under `%LocalAppData%\ZomboidManager\`.
 - Main project: `ZomboidManager.csproj`. Tests: `ZomboidManager.Tests/ZomboidManager.Tests.csproj`.
 - Build: `dotnet build ZomboidManager.csproj`. Test: `dotnet test`. Release: follow `PUBLISH.md`; releases are published by the **Publish Windows release** workflow.
+- `wwwroot/css/tokens.css` and `UI/VuscoColors.cs` are generated copies from the shared Vusco Library. Do not edit them here; use their names instead of literal colors, font sizes, or shadows.
 - Keep changes surgical and follow the existing code and naming conventions. Do not commit plans, drafts, or internal working notes.

@@ -21,7 +21,7 @@ partial class MainForm
         SuspendLayout();
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
-        BackColor = Color.FromArgb(24, 20, 32);
+        BackColor = AppTheme.BackgroundDark;
         ClientSize = new Size(1100, 750);
         Font = new Font("Segoe UI", 9.5f);
         MinimumSize = new Size(900, 600);

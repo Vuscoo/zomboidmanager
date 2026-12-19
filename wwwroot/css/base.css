@@ -1,35 +1,5 @@
-/* Zomboid Manager - Tokens, reset, scrollbars and small utilities.
+/* Zomboid Manager - Reset, scrollbars and small utilities.
    Part of the split UI stylesheet. */
-
-:root {
-  --bg-dark: #14111c;
-  --bg-panel: #1e1a2b;
-  --bg-card: #241f35;
-  --bg-input: #2a2440;
-  --bg-console: #0f0c16;
-  --accent: #8a5cf6;
-  --accent-hover: #a073ff;
-  --accent-rgb: 138, 92, 246;
-  --accent-soft: rgba(var(--accent-rgb), 0.15);
-  --text-primary: #f0eef5;
-  --text-secondary: #9a94ac;
-  --success: #46c882;
-  --success-rgb: 70, 200, 130;
-  --error: #e6505a;
-  --error-rgb: 230, 80, 90;
-  --warning: #f0b43c;
-  --warning-rgb: 240, 180, 60;
-  --border: #322c47;
-  --border-hover: #463d63;
-  --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
-  --radius-hero: 16px;
-  --radius-card: 14px;
-  --radius: 12px;
-  --radius-md: 10px;
-  --radius-sm: 8px;
-  --radius-xs: 6px;
-  --radius-pill: 999px;
-}
 
 * {
   box-sizing: border-box;
@@ -44,7 +14,7 @@ body {
   height: 100vh;
   overflow: hidden;
   display: flex;
-  font-family: "Segoe UI", sans-serif;
+  font-family: var(--font-ui);
   background: var(--bg-dark);
   color: var(--text-primary);
 }

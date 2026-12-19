@@ -34,7 +34,7 @@
 
 .restarts-card-title {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-lg);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -42,7 +42,7 @@
 .restarts-hint {
   margin: 6px 0 0;
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: var(--text-md);
   line-height: 1.4;
 }
 
@@ -70,8 +70,8 @@
   padding: 8px 4px;
   text-align: center;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
-  font-size: 12.5px;
+  transition: border-color var(--motion-fast), background var(--motion-fast), box-shadow var(--motion-fast);
+  font-size: var(--text-md);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   user-select: none;
@@ -85,7 +85,7 @@
 .hour-tile.selected {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: 0 4px 14px -4px rgba(var(--accent-rgb), 0.7);
 }
 
@@ -106,17 +106,17 @@
 .restarts-schedule-bar #hours-save {
   height: 34px;
   padding: 0 14px;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 .restarts-warnings-strip {
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--divider-soft);
 }
 
 .restarts-warnings-title {
-  font-size: 11.5px;
+  font-size: var(--text-sm);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -127,7 +127,7 @@
 .restarts-card {
   padding: 18px 20px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 40%),
+    linear-gradient(180deg, var(--surface-tint), transparent 40%),
     var(--bg-card);
 }
 
@@ -151,7 +151,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--divider-soft);
   background: var(--bg-card);
 }
 
@@ -160,7 +160,7 @@
   max-height: 220px;
   overflow-y: auto;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--text-md);
   line-height: 1.55;
   padding: 10px 16px;
 }
@@ -198,15 +198,15 @@
   padding: 4px 10px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--surface-tint);
   color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
 .mod-restart-check-result {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .mod-restart-checks {
@@ -220,16 +220,16 @@
   padding: 10px 12px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-tint);
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--text-md);
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition: border-color var(--motion-fast), background var(--motion-fast);
 }
 
 .mod-check-tile:hover {
   border-color: var(--border-hover);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--surface-tint);
 }
 
 .mod-restart-body {
@@ -250,7 +250,7 @@
 
 .mod-restart-placeholder {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .mod-restart-numbers {
@@ -271,7 +271,7 @@
   gap: 10px;
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--divider-soft);
 }
 
 .mod-restart-actions-main {
@@ -284,7 +284,7 @@
 .mod-restart-actions .btn {
   height: 36px;
   padding: 0 14px;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 @container restarts (max-width: 740px) {
@@ -311,8 +311,8 @@
   gap: 5px;
   padding: 10px 12px;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--divider-soft);
+  background: var(--surface-tint);
   cursor: pointer;
 }
 
@@ -322,7 +322,7 @@
 
 .restart-warning-preview {
   margin-left: 26px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-style: italic;
 }
 
@@ -344,7 +344,7 @@
 .restart-times-hint,
 .crash-restart-hint {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--text-md);
 }
 
 .crash-restart-hint {
@@ -377,7 +377,7 @@
   background: var(--bg-input);
   color: var(--text-secondary);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--text-md);
   cursor: pointer;
 }
 
@@ -388,10 +388,10 @@
 .restart-day[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .next-restart {
   margin-left: auto;
-  font-size: 12.5px;
+  font-size: var(--text-md);
 }

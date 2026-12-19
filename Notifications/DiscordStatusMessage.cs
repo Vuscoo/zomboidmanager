@@ -1,3 +1,5 @@
+using Vusco.Library;
+
 namespace ZomboidManager;
 
 /// <param name="State">online, starting, unverified or offline.</param>
@@ -12,9 +14,10 @@ public sealed record DiscordStatusInfo(
 /// <summary>Content of the one Discord message that always shows the current server status.</summary>
 public static class DiscordStatusMessage
 {
-    private const int Green = 0x3BA55D;
-    private const int Yellow = 0xFAA61A;
-    private const int Red = 0xED4245;
+    // Discord expects 0xRRGGBB without the alpha channel.
+    private static readonly int Green = VuscoColors.DiscordGreen.ToArgb() & 0xFFFFFF;
+    private static readonly int Yellow = VuscoColors.DiscordYellow.ToArgb() & 0xFFFFFF;
+    private static readonly int Red = VuscoColors.DiscordRed.ToArgb() & 0xFFFFFF;
 
     public static object BuildPayload(DiscordStatusInfo info, string language, DateTime now)
     {

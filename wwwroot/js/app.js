@@ -1802,7 +1802,7 @@
     if (cpuSparkHistory.length < 2) return;
 
     // The tile sets --tile-rgb (accent, or amber/red under load); fall back to the accent.
-    const rgb = getComputedStyle(canvas).getPropertyValue("--tile-rgb").trim() || "138, 92, 246";
+    const rgb = getComputedStyle(canvas).getPropertyValue("--tile-rgb").trim() || cssToken("--accent-rgb");
     const padY = 5;
     const min = 0;
     const max = 100;
@@ -1997,8 +1997,7 @@
 
   // Backend averages samples into buckets for the longer ranges (StatsHistoryStore.ResolveBucketMs).
   const STATS_BUCKET_MS = { "7d": 15 * 60 * 1000, "30d": 60 * 60 * 1000 };
-  // Validated against the card surface (#241f35): CPU/RAM are categorical slots 1-2, players is the accent.
-  const STATS_COLORS = { players: "#8a5cf6", cpu: "#338ced", ram: "#e76624" };
+  const cssToken = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
   function statsLocale() {
     const lang = currentUiLanguage();
@@ -2118,12 +2117,12 @@
     const chartOptions = { fromTs: payload.fromTs, toTs: payload.toTs, bucketMs, minStepMs };
 
     drawLineChart("stats-players-chart", "stats-players-empty", [
-      { label: tr("stats.players"), color: STATS_COLORS.players, points: playerPoints }
+      { label: tr("stats.players"), color: cssToken("--chart-1"), points: playerPoints }
     ], { ...chartOptions, integer: true });
 
     drawLineChart("stats-hw-chart", "stats-hw-empty", [
-      { label: "CPU", color: STATS_COLORS.cpu, points: cpuPoints },
-      { label: "RAM", color: STATS_COLORS.ram, points: ramPoints }
+      { label: "CPU", color: cssToken("--chart-2"), points: cpuPoints },
+      { label: "RAM", color: cssToken("--chart-3"), points: ramPoints }
     ], { ...chartOptions, yMax: 100, unit: "%" });
 
     renderStatsRestartList(restarts);
@@ -2319,9 +2318,8 @@
     if (!chart) return;
     chart.hoverIndex = hoverIndex;
 
-    const rootStyle = getComputedStyle(document.documentElement);
-    const surface = rootStyle.getPropertyValue("--bg-card").trim() || "#241f35";
-    const ink = rootStyle.getPropertyValue("--text-secondary").trim() || "#9a94ac";
+    const surface = cssToken("--bg-card");
+    const ink = cssToken("--text-secondary");
     ctx.font = "11px \"Segoe UI\", sans-serif";
     ctx.textBaseline = "middle";
 

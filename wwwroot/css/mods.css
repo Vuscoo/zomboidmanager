@@ -22,16 +22,16 @@
   margin-top: 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: rgba(0, 0, 0, 0.12);
+  background: var(--surface-sunken);
 }
 
 .mod-list-stats {
   margin: 12px 0 4px;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .mod-list-warnings {
-  font-size: 11px;
+  font-size: var(--text-xs);
   margin-bottom: 4px;
 }
 
@@ -41,7 +41,7 @@
 }
 
 .mod-add-hint {
-  font-size: 12px;
+  font-size: var(--text-sm);
   margin-bottom: 8px;
 }
 
@@ -59,7 +59,7 @@
 
 .mod-add-status {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .mod-add-preview {
@@ -67,7 +67,7 @@
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: rgba(0, 0, 0, 0.12);
+  background: var(--surface-sunken);
 }
 
 .mod-add-preview-head {
@@ -80,14 +80,14 @@
 
 .mod-add-preview-head a {
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .mod-add-warnings {
   margin: 0 0 8px 18px;
   padding: 0;
   color: var(--warning);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .mod-add-row {
@@ -95,12 +95,12 @@
   gap: 8px;
   align-items: flex-start;
   padding: 3px 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .mod-add-row code {
   margin-left: 6px;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .mod-add-manual {
@@ -117,7 +117,7 @@
   padding-top: 10px;
   border-top: 1px solid var(--border);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .mod-workshop-only summary,
@@ -138,7 +138,7 @@
 }
 
 .mod-row-workshop-only {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--surface-tint);
 }
 
 .mod-tiles.list-mode {
@@ -147,8 +147,8 @@
 
 .mod-row {
   padding: 5px 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 12px;
+  border-bottom: 1px solid var(--divider-soft);
+  font-size: var(--text-sm);
   line-height: 1.35;
 }
 
@@ -167,11 +167,11 @@
 
 .mod-draft-bar > div:first-child {
   flex: 1 1 360px;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .mod-draft-bar strong {
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 .mod-row[draggable="true"] .mod-row-index {
@@ -226,7 +226,7 @@
 
 .mod-tool:hover:not(:disabled),
 .mod-tool:focus-visible {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-raised);
   color: var(--text-primary);
 }
 
@@ -245,7 +245,7 @@
 }
 
 .mod-row-bundle {
-  background: rgba(88, 166, 255, 0.06);
+  background: rgba(var(--accent-rgb), 0.06);
   border-left: 3px solid var(--accent);
   padding-left: 8px;
 }
@@ -259,13 +259,13 @@
 
 .mod-row-index {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .mod-row-title {
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--text-md);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -273,29 +273,29 @@
 }
 
 .mod-row-workshop code {
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .mod-row-steam {
   color: var(--accent-hover);
-  font-size: 11px;
+  font-size: var(--text-xs);
   white-space: nowrap;
 }
 
 .mod-row-link {
   min-width: 0;
   text-align: right;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .mod-row-ids {
-  font-size: 11px;
+  font-size: var(--text-xs);
   padding: 0 0 3px 66px;
   line-height: 1.3;
 }
 
 .mod-row-ids code {
-  font-size: 10px;
+  font-size: var(--text-xs);
 }
 
 @media (max-width: 760px) {
@@ -329,11 +329,11 @@
 
 .mod-card h4 {
   margin: 0 0 6px 0;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 .mod-card-meta {
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1.35;
   margin-bottom: 2px;
 }
@@ -343,7 +343,7 @@
   align-items: center;
   justify-content: space-between;
   margin-top: 6px;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .mod-card a {
@@ -360,15 +360,15 @@
   margin-left: 6px;
   padding: 1px 6px;
   border-radius: var(--radius-pill);
-  font-size: 10px;
+  font-size: var(--text-xs);
   font-weight: 600;
-  background: rgba(88, 166, 255, 0.18);
-  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.18);
+  color: var(--accent-text);
   vertical-align: middle;
 }
 
 .mod-list-scan-status {
-  font-size: 11px;
+  font-size: var(--text-xs);
   min-height: 14px;
 }
 
@@ -377,7 +377,7 @@
   padding: 10px 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  font-size: 12.5px;
+  font-size: var(--text-md);
 }
 
 .mod-check.has-problems {

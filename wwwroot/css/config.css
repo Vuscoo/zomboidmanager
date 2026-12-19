@@ -6,7 +6,7 @@
 }
 
 .config-board {
-  --config-gap: 14px;
+  --config-gap: var(--space-card);
   container: config / inline-size;
 }
 
@@ -30,7 +30,7 @@
   align-items: center;
   gap: 10px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -47,8 +47,8 @@
   padding: 7px 12px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.03);
-  font-size: 12.5px;
+  background: var(--surface-tint);
+  font-size: var(--text-md);
   min-width: 0;
 }
 
@@ -65,19 +65,19 @@
 .config-data-value {
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 
 .config-settings-link {
-  color: #b9a2ff;
+  color: var(--accent-link);
   text-decoration: none;
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .config-settings-link:hover {
-  color: #dcd0ff;
+  color: var(--accent-link-hover);
   text-decoration: underline;
 }
 
@@ -91,7 +91,7 @@
 .config-card {
   padding: 16px 20px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 40%),
+    linear-gradient(180deg, var(--surface-tint), transparent 40%),
     var(--bg-card);
 }
 
@@ -110,7 +110,7 @@
 
 .config-card-title {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-lg);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -118,7 +118,7 @@
 .config-card-hint {
   margin: 5px 0 0;
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: var(--text-md);
   line-height: 1.4;
 }
 
@@ -145,14 +145,14 @@
 .config-source-field input {
   width: 100%;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 .config-sandbox-path {
   margin-top: 10px;
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 
@@ -184,9 +184,9 @@
   border-radius: var(--radius-pill);
   border: 1px solid rgba(var(--accent-rgb), 0.35);
   background: rgba(var(--accent-rgb), 0.14);
-  color: #cdb8ff;
+  color: var(--accent-text);
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
@@ -206,11 +206,11 @@
 }
 
 .config-field {
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--surface-tint);
   border-radius: var(--radius-md);
   padding: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  transition: border-color 0.15s ease, background 0.15s ease;
+  border: 1px solid var(--divider-soft);
+  transition: border-color var(--motion-fast), background var(--motion-fast);
 }
 
 .config-field:hover {
@@ -218,7 +218,7 @@
 }
 
 .config-field label {
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--text-primary);
   display: block;
@@ -250,7 +250,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   overflow: hidden;
-  background: rgba(0, 0, 0, 0.15);
+  background: var(--surface-sunken);
 }
 
 .config-category-header {
@@ -262,14 +262,14 @@
   background: transparent;
   border: none;
   color: var(--accent);
-  font-size: 14px;
+  font-size: var(--text-base);
   font-weight: 600;
   cursor: pointer;
   text-align: left;
 }
 
 .config-category-header:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--surface-tint);
 }
 
 .config-category-body {
@@ -282,7 +282,7 @@
 
 .config-field .field-key {
   display: block;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 400;
   color: var(--text-secondary);
   opacity: 0.75;
@@ -303,8 +303,8 @@
 
 .config-field.config-field-lua-table textarea.lua-table-editor {
   min-height: 140px;
-  font-family: Consolas, "Courier New", monospace;
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
   line-height: 1.4;
   white-space: pre;
   overflow-wrap: normal;
@@ -320,7 +320,7 @@
 
 .config-profiles-list > p.muted {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 .config-profile-row {
@@ -330,8 +330,8 @@
   gap: 12px;
   flex-wrap: wrap;
   padding: 10px 14px;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--surface-tint);
+  border: 1px solid var(--divider-soft);
   border-radius: var(--radius-md);
 }
 
@@ -344,7 +344,7 @@
 }
 
 .config-profile-meta strong {
-  font-size: 14px;
+  font-size: var(--text-base);
 }
 
 .config-profile-actions {

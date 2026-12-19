@@ -13,7 +13,7 @@
   flex-direction: column;
   gap: 6px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 .form-field input {
@@ -26,7 +26,7 @@ select {
   /* Field tokens: shared by every text field and dropdown. */
   --field-pad-y: 10px;
   --field-pad-x: 12px;
-  --field-font-size: 14px;
+  --field-font-size: var(--text-base);
   --field-line-height: 20px;
   background: var(--bg-input);
   border: 1px solid var(--border);
@@ -35,7 +35,7 @@ select {
   border-radius: var(--radius-sm);
   font-size: var(--field-font-size);
   outline: none;
-  transition: border-color 0.2s;
+  transition: border-color var(--motion);
   font-family: inherit;
 }
 
@@ -81,7 +81,7 @@ select {
 .select-sm {
   --field-pad-y: 6px;
   --field-pad-x: 10px;
-  --field-font-size: 13px;
+  --field-font-size: var(--text-md);
   --select-icon-size: 14px;
 }
 
@@ -115,12 +115,12 @@ select::picker-icon {
   position-try-fallbacks: flip-block;
   max-block-size: var(--select-menu-max-height);
   overflow-y: auto;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-menu);
   opacity: 0;
   translate: 0 -4px;
   transition:
-    opacity 0.15s ease,
-    translate 0.15s ease,
+    opacity var(--motion-fast),
+    translate var(--motion-fast),
     display 0.15s allow-discrete,
     overlay 0.15s allow-discrete;
 }
@@ -152,7 +152,7 @@ select option {
   gap: 10px;
   cursor: pointer;
   outline: none;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color var(--motion-fast), color var(--motion-fast);
 }
 
 select option:hover,
@@ -182,7 +182,7 @@ select option:disabled {
 select optgroup {
   background: transparent;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;

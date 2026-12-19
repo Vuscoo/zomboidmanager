@@ -1,0 +1,121 @@
+/* Vusco Library - design tokens.
+   Generated from tokens.json (v1.1.0) by build.mjs. Do not edit by hand. */
+
+:root {
+  color-scheme: dark;
+
+  /* Backgrounds */
+  --bg-console: #0f0c16;
+  --bg-dark: #14111c;
+  --bg-table-head: #1a1626;
+  --bg-panel: #1e1a2b;
+  --bg-card: #241f35;
+  --bg-input: #2a2440;
+  --bg-hover: #342c4d;
+
+  /* Borders */
+  --border: #322c47;
+  --border-hover: #463d63;
+
+  /* Accent (brand purple) */
+  --accent: #8a5cf6;
+  --accent-rgb: 138, 92, 246;
+  --accent-hover: #a073ff;
+  --accent-dark: #6941c8;
+  --accent-icon: #b794f6;
+  --accent-icon-rgb: 183, 148, 246;
+  --accent-link: #b9a2ff;
+  --accent-text: #cdb8ff;
+  --accent-link-hover: #dcd0ff;
+
+  /* Text */
+  --text-primary: #f0eef5;
+  --text-console: #d9d4e6;
+  --text-secondary: #9a94ac;
+  --text-muted: #6f6886;
+  --on-accent: #ffffff;
+  --on-bright: #14111c;
+
+  /* Status */
+  --success: #46c882;
+  --success-rgb: 70, 200, 130;
+  --success-hover: #5ad996;
+  --warning: #f0b43c;
+  --warning-rgb: 240, 180, 60;
+  --warning-text: #f5c86a;
+  --warning-text-rgb: 245, 200, 106;
+  --error: #e6505a;
+  --error-rgb: 230, 80, 90;
+  --error-hover: #f06a72;
+  --error-text: #f27078;
+  --error-text-rgb: 242, 112, 120;
+
+  /* Charts */
+  --chart-1: #8a5cf6;
+  --chart-2: #338ced;
+  --chart-2-rgb: 51, 140, 237;
+  --chart-3: #e76624;
+  --chart-4: #00a888;
+  --chart-5: #dc3c3d;
+
+  /* Discord embeds */
+  --discord-green: #3ba55d;
+  --discord-yellow: #faa61a;
+  --discord-red: #ed4245;
+
+  /* Translucent colors */
+  --accent-soft: rgba(var(--accent-rgb), 0.15);
+  --overlay: rgba(0, 0, 0, 0.65);
+  --divider-soft: rgba(255, 255, 255, 0.06);
+  --surface-tint: rgba(255, 255, 255, 0.03);
+  --surface-raised: rgba(255, 255, 255, 0.07);
+  --surface-sunken: rgba(0, 0, 0, 0.15);
+  --overlay-soft: rgba(20, 17, 28, 0.82);
+
+  /* Typography */
+  --font-ui: "Segoe UI", sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 18px;
+  --text-2xl: 22px;
+  --text-3xl: 26px;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-card: 14px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Corners */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius: 12px;
+  --radius-card: 14px;
+  --radius-hero: 16px;
+  --radius-pill: 999px;
+
+  /* Shadows */
+  --shadow-card: 0 4px 12px rgba(0, 0, 0, 0.25);
+  --shadow-modal: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --shadow-menu: 0 14px 32px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-hero: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 14px 34px -16px rgba(0, 0, 0, 0.6);
+  --shadow-glow: 0 0 18px rgba(var(--accent-rgb), 0.45);
+
+  /* Motion */
+  --motion-fast: 0.15s ease;
+  --motion: 0.2s ease;
+  --motion-slow: 0.3s ease;
+
+  /* Layers */
+  --z-toast: 9999;
+  --z-modal: 10000;
+  --z-menu: 12000;
+}

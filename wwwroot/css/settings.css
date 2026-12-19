@@ -3,7 +3,7 @@
 
 #rcon-test-result {
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: var(--text-base);
 }
 
 /* —— Settings tab —— */
@@ -13,7 +13,7 @@
 }
 
 .settings-board {
-  --settings-gap: 14px;
+  --settings-gap: var(--space-card);
   container: settings / inline-size;
 }
 
@@ -34,7 +34,7 @@
 
 .settings-card-title {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-lg);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -55,14 +55,14 @@
 
 .settings-lang-label {
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--text-base);
   font-weight: 600;
 }
 
 .settings-hero-actions #save-all-settings-btn {
   height: 36px;
   padding: 0 16px;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 .settings-grid {
@@ -75,7 +75,7 @@
 .settings-card {
   padding: 18px 20px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 40%),
+    linear-gradient(180deg, var(--surface-tint), transparent 40%),
     var(--bg-card);
 }
 
@@ -103,7 +103,7 @@
 
 .settings-mono-input {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 .settings-rcon-card .form-grid {
@@ -113,7 +113,7 @@
 .settings-test-strip {
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--divider-soft);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -125,7 +125,7 @@
 }
 
 .settings-options-note {
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .settings-options-grid {
@@ -162,13 +162,13 @@
 
 .settings-option strong {
   color: var(--text-primary);
-  font-size: 13.5px;
+  font-size: var(--text-base);
   font-weight: 600;
 }
 
 .settings-option small {
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: var(--text-md);
   line-height: 1.4;
 }
 

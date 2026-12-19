@@ -20,7 +20,7 @@
 
 .logo {
   padding: 0 20px 25px 20px;
-  font-size: 20px;
+  font-size: var(--text-2xl);
   font-weight: bold;
   line-height: 1.15;
   display: flex;
@@ -55,7 +55,7 @@
   cursor: pointer;
   border-radius: var(--radius);
   margin: 4px 12px;
-  transition: all 0.2s ease;
+  transition: all var(--motion);
   color: var(--text-secondary);
   display: flex;
   align-items: center;
@@ -70,9 +70,9 @@
 
 .sidebar-nav li.active {
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
   font-weight: 600;
-  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.45);
+  box-shadow: var(--shadow-glow);
 }
 
 .sidebar-footer {
@@ -86,7 +86,7 @@
   align-items: center;
   gap: 8px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 
 .status-dot {
@@ -137,7 +137,7 @@
 
 #page-title {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--text-2xl);
   font-weight: 600;
 }
 
@@ -153,7 +153,7 @@
 
 .tab-content {
   padding: 30px;
-  animation: fadeIn 0.25s ease;
+  animation: fadeIn var(--motion);
 }
 
 .sidebar-nav li .icon {
