@@ -12,6 +12,9 @@ public sealed record WorkshopFileInfo(
     string Description,
     long TimeUpdated);
 
+/// <summary>Display name and Workshop id of one item that received an update.</summary>
+public sealed record ModUpdateInfo(string WorkshopId, string Name);
+
 /// <summary>
 /// Detects Steam Workshop mod updates via GetPublishedFileDetails (no API key).
 /// State is stored under LocalAppData\ZomboidManager\mod_update_state.json.
@@ -189,6 +192,7 @@ public static class ModUpdateChecker
 
         var updatedNames = new List<string>();
         var updatedIds = new List<string>();
+        var updatedMods = new List<ModUpdateInfo>();
         var nextState = new Dictionary<string, long>(previous, StringComparer.Ordinal);
 
         foreach (WorkshopFileDetails detail in details)
@@ -205,6 +209,7 @@ public static class ModUpdateChecker
                     label = steamTitle;
                 updatedNames.Add(label);
                 updatedIds.Add(id);
+                updatedMods.Add(new ModUpdateInfo(id, label));
             }
 
             nextState[id] = detail.TimeUpdated;
@@ -214,7 +219,8 @@ public static class ModUpdateChecker
         foreach (string stale in nextState.Keys.Except(ids, StringComparer.Ordinal).ToList())
             nextState.Remove(stale);
 
-        var result = new ModUpdateCheckResult(updatedNames, updatedIds, ids, nextState, stateStore);
+        var result = new ModUpdateCheckResult(
+            updatedNames, updatedIds, ids, nextState, stateStore, updatedMods);
         if (commitState)
             result.Commit(log);
 
@@ -371,16 +377,21 @@ public static class ModUpdateChecker
             IReadOnlyList<string> updatedIds,
             IReadOnlyList<string> configuredIds,
             Dictionary<string, long>? nextState,
-            ModUpdateStateStore? stateStore = null)
+            ModUpdateStateStore? stateStore = null,
+            IReadOnlyList<ModUpdateInfo>? updatedMods = null)
         {
             UpdatedNames = updatedNames;
             _updatedIds = updatedIds.ToArray();
             _configuredIds = configuredIds.ToArray();
             _nextState = nextState;
             _stateStore = stateStore ?? DefaultStateStore;
+            UpdatedMods = updatedMods?.ToArray()
+                ?? updatedIds.Zip(updatedNames, (id, name) => new ModUpdateInfo(id, name)).ToArray();
         }
 
         public IReadOnlyList<string> UpdatedNames { get; }
+
+        public IReadOnlyList<ModUpdateInfo> UpdatedMods { get; }
 
         public bool HasState => _nextState is not null;
 

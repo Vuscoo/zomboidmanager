@@ -67,6 +67,8 @@
 - Manual, weekly, or one-time backups, also while the server is running
 - Restore from inside the app. Your current state is saved first
 - Old backups can be deleted automatically
+- Reset & regenerate the map from the Tools tab: delete the world save for a fresh start, with optional safety backup, automatic restart, or keeping characters from `players.db`
+- **Map Reloader** in the Tools tab: select cells or individual 8×8-tile chunks on the map, reload only those sections (or everything except them), regenerate vehicles in those chunks, compare mod map placement, and keep full backups with one-click delete and confirmation. Includes Select all / Deselect all, zoom buttons, mouse-wheel zoom and right-drag pan.
 
 ![Backup Manager with the backup list and schedule](.github/assets/05-backups.png)
 
@@ -99,6 +101,7 @@
 - Server logs as a searchable table with highlighted errors and warnings
 - Charts for players, CPU, and memory over 24 hours, 7 days, or 30 days
 - Uptime and restart history, including the reason for each restart
+- Mod-update restarts list the updated mods with links to their Steam Workshop pages for patch notes
 
 ![Statistics with uptime, players, CPU, and memory](.github/assets/08-statistics.png)
 

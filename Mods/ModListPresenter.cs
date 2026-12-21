@@ -10,6 +10,25 @@ public sealed class ModListRow
     /// <summary>linked, manual, local, unknown or ambiguous.</summary>
     public string Status { get; init; } = "unknown";
     public string SteamUrl { get; init; } = "";
+    public int OptionCount { get; set; }
+    public int EnabledOptionCount { get; set; }
+}
+
+public sealed class ModListOption
+{
+    public string ModId { get; init; } = "";
+    public string Name { get; init; } = "";
+    public bool Enabled { get; init; }
+    /// <summary>1-based position in Mods= when enabled, otherwise 0.</summary>
+    public int Index { get; init; }
+}
+
+public sealed class ModListMultiOptionGroup
+{
+    public string WorkshopId { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string SteamUrl { get; init; } = "";
+    public IReadOnlyList<ModListOption> Options { get; init; } = Array.Empty<ModListOption>();
 }
 
 public sealed class ModWorkshopOnlyItem
@@ -23,6 +42,7 @@ public sealed class ModListPresentation
 {
     public IReadOnlyList<ModListRow> Rows { get; init; } = Array.Empty<ModListRow>();
     public IReadOnlyList<ModWorkshopOnlyItem> WorkshopOnly { get; init; } = Array.Empty<ModWorkshopOnlyItem>();
+    public IReadOnlyList<ModListMultiOptionGroup> MultiOptionGroups { get; init; } = Array.Empty<ModListMultiOptionGroup>();
     public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
 }
 
@@ -93,12 +113,154 @@ public static class ModListPresenter
             });
         }
 
+        var enabledPositions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < configuredMods.Count; i++)
+            enabledPositions.TryAdd(configuredMods[i], i + 1);
+
+        List<ModListMultiOptionGroup> multiOptionGroups = BuildMultiOptionGroups(
+            rows,
+            enabledPositions,
+            scan,
+            normalizedMappings);
+        var groupByWorkshop = multiOptionGroups.ToDictionary(
+            group => group.WorkshopId,
+            StringComparer.Ordinal);
+        foreach (ModListRow row in rows)
+        {
+            if (string.IsNullOrWhiteSpace(row.WorkshopId)
+                || !groupByWorkshop.TryGetValue(row.WorkshopId!, out ModListMultiOptionGroup? group))
+            {
+                continue;
+            }
+            row.OptionCount = group.Options.Count;
+            row.EnabledOptionCount = group.Options.Count(option => option.Enabled);
+        }
+
         return new ModListPresentation
         {
             Rows = rows,
             WorkshopOnly = workshopOnly,
+            MultiOptionGroups = multiOptionGroups,
             Warnings = scan.Warnings
         };
+    }
+
+    private static List<ModListMultiOptionGroup> BuildMultiOptionGroups(
+        IReadOnlyList<ModListRow> rows,
+        IReadOnlyDictionary<string, int> enabledPositions,
+        ModWorkshopScanResult scan,
+        IReadOnlyList<ManualModMapping> mappings)
+    {
+        var orderedWorkshops = new List<string>();
+        var seenWorkshops = new HashSet<string>(StringComparer.Ordinal);
+        var rowsByWorkshop = new Dictionary<string, List<ModListRow>>(StringComparer.Ordinal);
+        foreach (ModListRow row in rows)
+        {
+            if (string.IsNullOrWhiteSpace(row.WorkshopId))
+                continue;
+            if (seenWorkshops.Add(row.WorkshopId!))
+            {
+                orderedWorkshops.Add(row.WorkshopId!);
+                rowsByWorkshop[row.WorkshopId!] = new List<ModListRow>();
+            }
+            rowsByWorkshop[row.WorkshopId!].Add(row);
+        }
+
+        var groups = new List<ModListMultiOptionGroup>();
+        foreach (string workshopId in orderedWorkshops)
+        {
+            var optionsById = new Dictionary<string, ModListOption>(StringComparer.OrdinalIgnoreCase);
+            void AddOption(string? modId, string? name)
+            {
+                string id = (modId ?? string.Empty).Trim();
+                if (id.Length == 0)
+                    return;
+                bool enabled = enabledPositions.TryGetValue(id, out int position);
+                int index = enabled ? position : 0;
+                string resolvedName = FirstName(name, id);
+                optionsById[id] = new ModListOption
+                {
+                    ModId = id,
+                    Name = resolvedName,
+                    Enabled = enabled,
+                    Index = index
+                };
+            }
+
+            // Enabled rows carry the active names; installed candidates add options that are not enabled.
+            foreach (ModListRow row in rowsByWorkshop[workshopId])
+                AddOption(row.ModId, row.Name);
+            foreach (ModWorkshopCandidate candidate in scan.FindByWorkshopId(workshopId))
+                AddOption(candidate.ModId, candidate.DisplayName);
+
+            if (optionsById.Count < 2)
+                continue;
+
+            List<ModListOption> options = optionsById.Values
+                .OrderByDescending(option => option.Enabled)
+                .ThenBy(option => option.Enabled ? option.Index : int.MaxValue)
+                .ThenBy(option => option.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(option => option.ModId, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            string mappingName = mappings
+                .Where(mapping => string.Equals(mapping.WorkshopId, workshopId, StringComparison.Ordinal)
+                    && !string.IsNullOrWhiteSpace(mapping.DisplayName))
+                .Select(mapping => mapping.DisplayName.Trim())
+                .FirstOrDefault() ?? "";
+            groups.Add(new ModListMultiOptionGroup
+            {
+                WorkshopId = workshopId,
+                Name = mappingName.Length > 0 ? mappingName : PackageLabel(options),
+                SteamUrl = ManualModMappingHelper.SteamUrl(workshopId),
+                Options = options
+            });
+        }
+
+        return groups;
+    }
+
+    private static string PackageLabel(IReadOnlyList<ModListOption> options)
+    {
+        List<string> names = options
+            .Select(option => option.Name)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (names.Count == 0)
+            return options[0].ModId;
+
+        string prefix = names[0];
+        foreach (string name in names.Skip(1))
+        {
+            int length = 0;
+            int max = Math.Min(prefix.Length, name.Length);
+            while (length < max
+                   && char.ToLowerInvariant(prefix[length]) == char.ToLowerInvariant(name[length]))
+            {
+                length++;
+            }
+            prefix = prefix[..length];
+            if (prefix.Length == 0)
+                break;
+        }
+
+        // Do not end a short label in the middle of a word (for example "'93 Chevrolet S").
+        if (prefix.Length > 0
+            && names.Any(name => name.Length > prefix.Length && char.IsLetterOrDigit(name[prefix.Length]))
+            && char.IsLetterOrDigit(prefix[^1]))
+        {
+            int cut = prefix.Length - 1;
+            while (cut > 0 && char.IsLetterOrDigit(prefix[cut]))
+                cut--;
+            prefix = prefix[..(cut + 1)];
+        }
+
+        prefix = prefix.Trim().TrimEnd('-', ':', '/', ',', '(', '[').Trim();
+        if (prefix.Contains('[') && !prefix.Contains(']'))
+            prefix = prefix[..prefix.LastIndexOf('[')].Trim().TrimEnd('-', ':', '/', ',').Trim();
+        if (prefix.Length >= 3 && prefix.Any(char.IsLetterOrDigit))
+            return prefix;
+        return options[0].Name;
     }
 
     private static ModListRow ResolveRow(
@@ -280,7 +442,25 @@ public static class ModListPresenter
         manualMapping = row.ManualMapping,
         steamUrl = row.SteamUrl,
         name = row.Name,
-        status = row.Status
+        status = row.Status,
+        optionCount = row.OptionCount,
+        enabledOptionCount = row.EnabledOptionCount
+    };
+
+    public static object ToUiPayload(ModListMultiOptionGroup group) => new
+    {
+        workshopId = group.WorkshopId,
+        name = group.Name,
+        steamUrl = group.SteamUrl,
+        optionCount = group.Options.Count,
+        enabledCount = group.Options.Count(option => option.Enabled),
+        options = group.Options.Select(option => new
+        {
+            modId = option.ModId,
+            name = option.Name,
+            enabled = option.Enabled,
+            index = option.Index
+        }).ToArray()
     };
 
     public static object ToUiPayload(ModWorkshopOnlyItem item) => new

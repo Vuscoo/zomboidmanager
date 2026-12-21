@@ -65,6 +65,50 @@ test("collectSelectedModIds keeps unchecked mods out unless typed manually", () 
   );
 });
 
+test("toggleOptionInDraft disables, re-enables and adds options with token order", () => {
+  const payload = {
+    modIds: ["A", "B"],
+    workshopIds: ["111"],
+    mods: [{ modId: "A", workshopId: "111" }, { modId: "B", workshopId: "111" }]
+  };
+  const draft = modManager.createListDraft(payload);
+
+  modManager.toggleOptionInDraft(draft, payload, "B");
+  assert.deepEqual(draft.order, [0]);
+  modManager.toggleOptionInDraft(draft, payload, "C");
+  assert.deepEqual(draft.addedModIds, ["C"]);
+  assert.deepEqual(draft.order, [0, -1]);
+  modManager.toggleOptionInDraft(draft, payload, "D");
+  assert.deepEqual(draft.order, [0, -1, -2]);
+
+  modManager.removeDraftEntry(draft, 1);
+  assert.deepEqual(draft.addedModIds, ["D"]);
+  assert.deepEqual(draft.order, [0, -1]);
+
+  modManager.toggleOptionInDraft(draft, payload, "B");
+  assert.deepEqual(draft.order, [0, 1, -1]);
+  assert.equal(modManager.isOptionEnabledInDraft(draft, payload, "B"), true);
+  assert.deepEqual(modManager.draftChanges(draft), {
+    removed: 0,
+    added: 1,
+    removedWorkshops: 0,
+    addedWorkshops: 0,
+    reordered: false
+  });
+});
+
+test("workshopIdsToRemove keeps a Workshop item used by an added option", () => {
+  const mods = [{ modId: "A", workshopId: "111" }];
+  const draft = modManager.createListDraft({ modIds: ["A"], workshopIds: ["111"] });
+  modManager.toggleOptionInDraft(draft, {
+    mods,
+    modIds: ["A"],
+    workshopIds: ["111"]
+  }, "A");
+  assert.deepEqual(modManager.workshopIdsToRemove(draft, mods, [{ modId: "B", workshopId: "111" }]), []);
+  assert.deepEqual(modManager.workshopIdsToRemove(draft, mods, []), ["111"]);
+});
+
 test("canApply requires a workshop id and a preview id", () => {
   assert.equal(modManager.canApply(null), false);
   assert.equal(

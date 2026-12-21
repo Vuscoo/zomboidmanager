@@ -2147,12 +2147,54 @@
       const row = document.createElement("li");
       row.className = "stats-restart-item";
       row.dataset.reason = item.reason || "";
+      const mods = Array.isArray(item.mods) ? item.mods : [];
 
       const dot = document.createElement("i");
       dot.className = "stats-reason-dot";
+
+      const main = document.createElement("div");
+      main.className = "stats-restart-main";
       const reason = document.createElement("span");
       reason.className = "stats-restart-reason";
-      reason.textContent = statsReasonLabel(item.reason);
+      reason.textContent = item.reason === "mod-update" && mods.length
+        ? fillTemplate("stats.reasonModUpdateCount", { count: mods.length })
+        : statsReasonLabel(item.reason);
+      main.appendChild(reason);
+
+      // Mod-update rows list the Workshop items with links to their patch notes.
+      if (item.reason === "mod-update") {
+        if (mods.length) {
+          const modsList = document.createElement("div");
+          modsList.className = "stats-restart-mods";
+          mods.forEach((mod) => {
+            const name = mod.name || mod.workshopId || "?";
+            if (mod.steamUrl) {
+              const link = document.createElement("a");
+              link.href = "#";
+              link.className = "stats-mod-link";
+              link.textContent = name;
+              link.title = tr("stats.openModPage");
+              link.addEventListener("click", (event) => {
+                event.preventDefault();
+                sendToCSharp("open_url", { url: mod.steamUrl });
+              });
+              modsList.appendChild(link);
+            } else {
+              const label = document.createElement("span");
+              label.className = "stats-mod-name";
+              label.textContent = name;
+              modsList.appendChild(label);
+            }
+          });
+          main.appendChild(modsList);
+        } else {
+          const note = document.createElement("span");
+          note.className = "stats-restart-mods-note";
+          note.textContent = tr("stats.modUpdateNoMods");
+          main.appendChild(note);
+        }
+      }
+
       const when = document.createElement("span");
       when.className = "stats-restart-when";
       const at = document.createElement("span");
@@ -2165,7 +2207,7 @@
         ago.textContent = formatRelativeTime(relative, Number(item.t));
         when.appendChild(ago);
       }
-      row.append(dot, reason, when);
+      row.append(dot, main, when);
       list.appendChild(row);
     });
   }
@@ -2544,7 +2586,7 @@
     });
   }
 
-  const TOOLS_PANELS = ["mod-list-panel", "backup-panel", "broadcast-panel", "commands-panel", "players-panel", "discord-panel", "admin-commands-panel", "log-viewer-panel"];
+  const TOOLS_PANELS = ["mod-list-panel", "backup-panel", "reset-map-panel", "map-reload-panel", "broadcast-panel", "commands-panel", "players-panel", "discord-panel", "admin-commands-panel", "log-viewer-panel"];
 
   function hideToolsPanels() {
     hideLogRowMenu();
@@ -2559,6 +2601,13 @@
     const leavingLog = logPanel && !logPanel.classList.contains("hidden") && panelId !== "log-viewer-panel";
     if (leavingLog) {
       releaseLogAnalyzerSession();
+    }
+
+    const mapPanelLeaving = panelId !== "map-reload-panel"
+      && !document.getElementById("map-reload-panel")?.classList.contains("hidden");
+    if (mapPanelLeaving) {
+      mapReloadBgImage = null;
+      sendToCSharp("release_map_reload_cache");
     }
 
     switchTab("tools");
@@ -2769,18 +2818,25 @@
     }
   }
 
-  function setBackupProgressModal(active, done, file, total, percent, restoring = false, cancellable = true) {
+  function setBackupProgressModal(active, done, file, total, percent, operation = "backup", cancellable = true) {
     const modal = document.getElementById("backup-progress-modal");
     if (!modal) {
       return;
     }
+    const op = operation === true || operation === "restore"
+      ? "restore"
+      : (operation === "reset" ? "reset" : (operation === "map-reload" ? "map-reload" : "backup"));
     modal.classList.toggle("hidden", !active);
     const count = document.getElementById("backup-progress-count");
     const fileEl = document.getElementById("backup-progress-file");
     const bar = document.getElementById("backup-progress-bar");
     const title = document.getElementById("backup-progress-title");
     if (title && active) {
-      title.textContent = restoring ? tr("backup.restoreProgressTitle") : tr("backup.progressTitle");
+      title.textContent = op === "restore"
+        ? tr("backup.restoreProgressTitle")
+        : (op === "reset"
+          ? tr("reset.progressTitle")
+          : (op === "map-reload" ? tr("mapReload.progressTitle") : tr("backup.progressTitle")));
     }
     const cancelBtn = document.getElementById("backup-progress-cancel");
 
@@ -2808,7 +2864,11 @@
     if (fileEl && file) {
       fileEl.textContent = file;
     } else if (fileEl && active) {
-      fileEl.textContent = restoring ? tr("backup.restoreProgressWait") : tr("backup.progressWait");
+      fileEl.textContent = op === "restore"
+        ? tr("backup.restoreProgressWait")
+        : (op === "reset"
+          ? tr("reset.progressWait")
+          : (op === "map-reload" ? tr("mapReload.progressWait") : tr("backup.progressWait")));
     }
     if (cancelBtn) {
       cancelBtn.disabled = !active || !cancellable;
@@ -2904,9 +2964,338 @@
   let modViewMode = "list";
   let lastModListPayload = null;
   let modListDraft = null;
+  let lastModHealthReport = null;
+  let modHealthBusy = false;
+  const MOD_HEALTH_CATEGORY_ORDER = ["missing-library", "conflict", "load-order", "malformed", "version"];
+  const MOD_HEALTH_CATEGORY_KEYS = {
+    "missing-library": "modHealth.groupMissing",
+    "conflict": "modHealth.groupConflict",
+    "malformed": "modHealth.groupMalformed",
+    "load-order": "modHealth.groupLoadOrder",
+    "version": "modHealth.groupVersion"
+  };
+
+  function clearModHealthPanel() {
+    lastModHealthReport = null;
+    document.getElementById("mod-health-panel")?.classList.add("hidden");
+    const summary = document.getElementById("mod-health-summary");
+    if (summary) summary.textContent = "";
+    const body = document.getElementById("mod-health-body");
+    if (body) body.replaceChildren();
+  }
+
+  function updateModHealthButton() {
+    const button = document.getElementById("mod-health-check");
+    if (!button) return;
+    button.disabled = modHealthBusy;
+    button.classList.toggle("disabled", modHealthBusy);
+    const label = button.querySelector("span");
+    if (label) label.textContent = modHealthBusy ? tr("modHealth.checking") : tr("modHealth.check");
+  }
+
+  function requestModHealthCheck() {
+    if (modHealthBusy) return;
+    modHealthBusy = true;
+    updateModHealthButton();
+    sendToCSharp("check_mod_health");
+  }
+
+  function isHealthModEnabled(modId, payload) {
+    if (!payload) {
+      return true;
+    }
+    if (modListDraft) {
+      return ZMModManager.isOptionEnabledInDraft(modListDraft, payload, modId);
+    }
+    return ZMModManager.findOriginalModIndex(payload, modId) >= 0;
+  }
+
+  function resolveModConflictInDraft(issue, keepModId) {
+    if (!lastModListPayload || !Array.isArray(lastModListPayload.mods)) return;
+    const keep = String(keepModId || "").toLowerCase();
+    const modIds = Array.isArray(issue?.modIds) ? issue.modIds.map(String) : [];
+    if (!keep || modIds.length < 2) return;
+    editModListDraft((draft) => {
+      modIds.forEach((modId) => {
+        const shouldKeep = modId.toLowerCase() === keep;
+        let guard = 0;
+        while (ZMModManager.isOptionEnabledInDraft(draft, lastModListPayload, modId) !== shouldKeep
+               && guard < 4) {
+          ZMModManager.toggleOptionInDraft(draft, lastModListPayload, modId);
+          guard++;
+        }
+      });
+    });
+  }
+
+  function draftTokenModId(draft, token, payload) {
+    if (token >= 0) {
+      const mods = Array.isArray(payload?.mods) ? payload.mods : [];
+      return String(mods[token]?.modId || "");
+    }
+    return String((draft?.addedModIds || [])[-token - 1] || "");
+  }
+
+  function findDraftTokenForModId(draft, payload, modId) {
+    if (!draft || !Array.isArray(draft.order)) return null;
+    const id = String(modId || "").trim().toLowerCase();
+    if (!id) return null;
+    for (const token of draft.order) {
+      if (draftTokenModId(draft, token, payload).trim().toLowerCase() === id) {
+        return token;
+      }
+    }
+    return null;
+  }
+
+  function isLoadOrderFixedInDraft(issue, payload) {
+    if (!modListDraft || !payload) return false;
+    const moveId = String(issue?.moveModId || "").trim().toLowerCase();
+    const beforeId = String(issue?.moveBeforeModId || "").trim().toLowerCase();
+    if (!moveId || !beforeId) return false;
+    let movePos = -1;
+    let beforePos = -1;
+    modListDraft.order.forEach((token, position) => {
+      const normalized = draftTokenModId(modListDraft, token, payload).trim().toLowerCase();
+      if (normalized === moveId && movePos < 0) movePos = position;
+      if (normalized === beforeId && beforePos < 0) beforePos = position;
+    });
+    return movePos >= 0 && beforePos >= 0 && movePos < beforePos;
+  }
+
+  function moveModAboveInDraft(issue) {
+    if (!lastModListPayload || !issue?.moveModId || !issue?.moveBeforeModId) return;
+    editModListDraft((draft) => {
+      const moveToken = findDraftTokenForModId(draft, lastModListPayload, issue.moveModId);
+      const beforeToken = findDraftTokenForModId(draft, lastModListPayload, issue.moveBeforeModId);
+      if (moveToken === null || beforeToken === null || moveToken === beforeToken) return;
+      const fromPos = draft.order.indexOf(moveToken);
+      const targetPos = draft.order.indexOf(beforeToken);
+      if (fromPos < 0 || targetPos < 0) return;
+      if (fromPos + 1 === targetPos) return;
+      draft.order.splice(fromPos, 1);
+      const newTargetPos = draft.order.indexOf(beforeToken);
+      if (newTargetPos < 0) {
+        draft.order.splice(fromPos, 0, moveToken);
+        return;
+      }
+      draft.order.splice(newTargetPos, 0, moveToken);
+    });
+  }
+
+  function buildModHealthMoveControl(issue) {
+    const moveModId = String(issue?.moveModId || "");
+    const beforeId = String(issue?.moveBeforeModId || "");
+    if (!moveModId || !beforeId) return null;
+    const side = document.createElement("div");
+    side.className = "mod-health-issue-side";
+    const label = document.createElement("span");
+    label.className = "mod-health-resolve-label";
+    label.textContent = tr("modHealth.fix");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn secondary btn-sm mod-health-move-above";
+    button.textContent = tr("modHealth.moveAbove");
+    const names = issue.modNames && typeof issue.modNames === "object" ? issue.modNames : {};
+    const moveName = names[moveModId] || names[moveModId.toLowerCase()] || moveModId;
+    const beforeName = names[beforeId] || names[beforeId.toLowerCase()] || beforeId;
+    button.title = fillTemplate("modHealth.moveAboveTitle", { mod: moveName, before: beforeName });
+    button.setAttribute("aria-label", button.title);
+    button.addEventListener("click", () => moveModAboveInDraft(issue));
+    side.append(label, button);
+    return side;
+  }
+
+  function buildModHealthResolveControl(issue, pending, keptModId) {
+    const modIds = Array.isArray(issue?.modIds) ? issue.modIds.map(String).filter(Boolean) : [];
+    if (modIds.length < 2) return null;
+    const side = document.createElement("div");
+    side.className = "mod-health-issue-side";
+    const label = document.createElement("label");
+    label.className = "mod-health-resolve-label";
+    const selectId = `mod-health-resolve-${Math.random().toString(36).slice(2, 10)}`;
+    label.htmlFor = selectId;
+    label.textContent = tr("modHealth.resolve");
+    const select = document.createElement("select");
+    select.id = selectId;
+    select.className = "select-sm mod-health-resolve-select";
+    select.setAttribute("aria-label", tr("modHealth.resolveAria"));
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = tr("modHealth.resolveChoice");
+    placeholder.disabled = true;
+    placeholder.selected = true;
+    select.append(placeholder);
+    const names = issue.modNames && typeof issue.modNames === "object" ? issue.modNames : {};
+    modIds.forEach((modId) => {
+      const option = document.createElement("option");
+      option.value = modId;
+      option.title = modId;
+      const displayName = names[modId] || names[modId.toLowerCase()] || modId;
+      option.textContent = fillTemplate("modHealth.keepOption", { name: displayName });
+      select.append(option);
+    });
+    if (pending && keptModId) {
+      select.value = keptModId;
+      select.classList.add("is-pending");
+    }
+    select.addEventListener("change", () => {
+      const keepModId = select.value;
+      if (keepModId) {
+        resolveModConflictInDraft(issue, keepModId);
+      }
+    });
+    side.append(label, select);
+    return side;
+  }
+
+  function buildModHealthIssue(issue) {
+    const card = document.createElement("div");
+    card.className = `mod-health-issue ${issue.severity === "error" ? "is-error" : "is-warning"}`;
+    const modIds = Array.isArray(issue?.modIds) ? issue.modIds.map(String).filter(Boolean) : [];
+    let pending = false;
+    let keptModId = "";
+    if (String(issue?.category || "") === "conflict" && modIds.length >= 2) {
+      const enabledIds = modIds.filter((modId) => isHealthModEnabled(modId, lastModListPayload));
+      pending = enabledIds.length < modIds.length;
+      if (pending && enabledIds.length === 1) {
+        keptModId = enabledIds[0];
+      }
+    } else if (String(issue?.category || "") === "load-order") {
+      pending = isLoadOrderFixedInDraft(issue, lastModListPayload);
+    }
+    if (pending) {
+      card.classList.add("is-pending");
+    }
+    const layout = document.createElement("div");
+    layout.className = "mod-health-issue-layout";
+    const content = document.createElement("div");
+    content.className = "mod-health-issue-content";
+    const head = document.createElement("div");
+    head.className = "mod-health-issue-head";
+    const badge = document.createElement("span");
+    badge.className = "mod-health-badge";
+    badge.textContent = issue.severity === "error" ? tr("modHealth.severityError") : tr("modHealth.severityWarning");
+    const title = document.createElement("strong");
+    title.textContent = issue.title || "";
+    head.append(badge, title);
+    if (pending) {
+      const pendingBadge = document.createElement("span");
+      pendingBadge.className = "mod-health-pending-badge";
+      pendingBadge.textContent = tr("mod.multiOptionPending");
+      head.append(pendingBadge);
+    }
+    content.append(head);
+    if (issue.detail) {
+      const detail = document.createElement("div");
+      detail.className = "mod-health-detail";
+      detail.textContent = issue.detail;
+      content.append(detail);
+    }
+    if (issue.suggestion) {
+      const suggestion = document.createElement("div");
+      suggestion.className = "mod-health-suggestion";
+      const label = document.createElement("span");
+      label.className = "mod-health-suggestion-label";
+      label.textContent = `${tr("modHealth.suggestion")} `;
+      suggestion.append(label, document.createTextNode(issue.suggestion));
+      content.append(suggestion);
+    }
+    const links = Array.isArray(issue.links) ? issue.links : [];
+    if (links.length) {
+      const linkRow = document.createElement("div");
+      linkRow.className = "mod-health-links";
+      links.forEach((link) => {
+        if (!link?.url) return;
+        const anchor = document.createElement("a");
+        anchor.href = "#";
+        anchor.textContent = link.label || tr("mod.openSteam");
+        anchor.addEventListener("click", (event) => {
+          event.preventDefault();
+          sendToCSharp("open_url", { url: link.url });
+        });
+        linkRow.append(anchor);
+      });
+      if (linkRow.childElementCount) content.append(linkRow);
+    }
+    layout.append(content);
+    if (String(issue.category || "") === "conflict") {
+      const resolveControl = buildModHealthResolveControl(issue, pending, keptModId);
+      if (resolveControl) layout.append(resolveControl);
+    } else if (String(issue.category || "") === "load-order") {
+      const moveControl = buildModHealthMoveControl(issue);
+      if (moveControl) layout.append(moveControl);
+    }
+    card.append(layout);
+    return card;
+  }
+
+  function renderModHealthReport(payload) {
+    lastModHealthReport = payload || null;
+    const panel = document.getElementById("mod-health-panel");
+    const summary = document.getElementById("mod-health-summary");
+    const body = document.getElementById("mod-health-body");
+    if (!panel || !summary || !body) return;
+    panel.classList.remove("hidden");
+    summary.textContent = "";
+    body.replaceChildren();
+    if (!payload || payload.success === false) {
+      const error = document.createElement("p");
+      error.className = "muted";
+      error.textContent = payload?.message || tr("modHealth.failed");
+      body.append(error);
+      return;
+    }
+
+    const issues = Array.isArray(payload.issues) ? payload.issues : [];
+    summary.textContent = fillTemplate("modHealth.summary", {
+      mods: Number(payload.checkedMods || 0).toLocaleString(statsLocale()),
+      workshop: Number(payload.checkedWorkshopItems || 0).toLocaleString(statsLocale()),
+      errors: Number(payload.errorCount || 0).toLocaleString(statsLocale()),
+      warnings: Number(payload.warningCount || 0).toLocaleString(statsLocale()),
+      build: payload.serverBuild || ""
+    });
+    if (!issues.length) {
+      const ok = document.createElement("div");
+      ok.className = "mod-health-empty";
+      ok.textContent = tr("modHealth.none");
+      body.append(ok);
+      return;
+    }
+
+    const grouped = new Map();
+    issues.forEach((issue) => {
+      const category = String(issue.category || "malformed");
+      if (!grouped.has(category)) grouped.set(category, []);
+      grouped.get(category).push(issue);
+    });
+    const ordered = [
+      ...MOD_HEALTH_CATEGORY_ORDER.filter((category) => grouped.has(category)),
+      ...Array.from(grouped.keys()).filter((category) => !MOD_HEALTH_CATEGORY_ORDER.includes(category))
+    ];
+    ordered.forEach((category) => {
+      const section = document.createElement("section");
+      const heading = document.createElement("h4");
+      heading.className = "mod-health-group-title";
+      const label = tr(MOD_HEALTH_CATEGORY_KEYS[category] || "modHealth.groupOther");
+      heading.textContent = `${label} (${grouped.get(category).length})`;
+      section.append(heading);
+      grouped.get(category).forEach((issue) => section.append(buildModHealthIssue(issue)));
+      body.append(section);
+    });
+  }
+
+  function handleCSharpModHealthResult(message) {
+    modHealthBusy = false;
+    updateModHealthButton();
+    renderModHealthReport(message.payload || {});
+  }
 
   window.openModListTool = function openModListTool() {
     ensureLazySetup("modList", setupModListControls);
+    clearModHealthPanel();
+    modHealthBusy = false;
+    updateModHealthButton();
     showToolsPanel("mod-list-panel");
     modCheck = null;
     renderModCheck();
@@ -2914,6 +3303,9 @@
   };
 
   window.closeModListTool = function closeModListTool() {
+    clearModHealthPanel();
+    modHealthBusy = false;
+    updateModHealthButton();
     hideToolsPanels();
   };
 
@@ -2994,6 +3386,1080 @@
   window.closeBackupTool = function closeBackupTool() {
     hideToolsPanels();
   };
+
+  let resetMapInfo = null;
+  let resetMapBusy = false;
+
+  function updateResetMapButtons() {
+    const button = document.getElementById("reset-map-start");
+    const keepNote = document.getElementById("reset-keep-players-note");
+    const info = resetMapInfo;
+    const keepSelected = Boolean(document.getElementById("reset-mode-keep-players")?.checked);
+    keepNote?.classList.toggle("hidden", !(keepSelected && info?.worldExists && !info?.hasPlayersDb));
+    if (!button) return;
+    const blockedByRcon = Boolean(info?.serverRunning && info?.rconConfigured === false);
+    button.disabled = resetMapBusy || !info?.worldExists || blockedByRcon;
+  }
+
+  function appendResetInfoRow(container, label, value, codeValue = "") {
+    const row = document.createElement("div");
+    row.className = "reset-map-info-row";
+    const labelEl = document.createElement("div");
+    labelEl.className = "reset-map-info-label";
+    labelEl.textContent = label;
+    const valueEl = document.createElement("div");
+    valueEl.className = "reset-map-info-value";
+    const text = document.createElement("span");
+    text.textContent = value;
+    valueEl.append(text);
+    if (codeValue) {
+      const code = document.createElement("code");
+      code.textContent = codeValue;
+      valueEl.append(code);
+    }
+    row.append(labelEl, valueEl);
+    container.append(row);
+  }
+
+  function renderResetMapInfo(payload) {
+    resetMapInfo = payload || null;
+    const box = document.getElementById("reset-map-info");
+    const status = document.getElementById("reset-map-status");
+    if (status) status.textContent = "";
+    if (!box) return;
+    box.replaceChildren();
+    if (!payload?.success) {
+      const message = document.createElement("p");
+      message.className = "muted";
+      message.style.margin = "0";
+      message.textContent = payload?.message || tr("reset.worldMissing");
+      box.append(message);
+      updateResetMapButtons();
+      return;
+    }
+    appendResetInfoRow(box, tr("reset.worldLabel"), payload.worldName || "-", payload.worldPath || "");
+    const size = payload.worldExists
+      ? fillTemplate("reset.size", {
+        files: Number(payload.fileCount || 0).toLocaleString(),
+        size: payload.sizeLabel || "0 B"
+      })
+      : tr("reset.worldMissing");
+    appendResetInfoRow(box, tr("reset.saveLabel"), size, payload.worldExists ? "" : (payload.worldPath || ""));
+    appendResetInfoRow(
+      box,
+      tr("reset.statusLabel"),
+      payload.serverRunning ? tr("reset.statusRunning") : tr("reset.statusStopped")
+    );
+    if (payload.serverRunning && payload.rconConfigured === false) {
+      const warning = document.createElement("p");
+      warning.className = "reset-map-inline-warning";
+      warning.textContent = tr("reset.rconRequired");
+      box.append(warning);
+    }
+    updateResetMapButtons();
+  }
+
+  async function requestResetMap() {
+    if (!resetMapInfo?.success || !resetMapInfo.worldExists || resetMapBusy) return;
+    if (resetMapInfo.serverRunning && resetMapInfo.rconConfigured === false) {
+      showToast(tr("reset.rconRequired"), false, 9000);
+      return;
+    }
+    const mode = document.querySelector('input[name="reset-mode"]:checked')?.value === "keepPlayers"
+      ? "keepPlayers"
+      : "full";
+    const messageKey = mode === "keepPlayers" ? "reset.confirmKeepPlayers" : "reset.confirmFull";
+    const options = await showOptionsDialog({
+      title: tr("reset.confirmTitle"),
+      message: fillTemplate(messageKey, { world: resetMapInfo.worldName || "" }),
+      confirmText: tr("reset.resetButton"),
+      options: [
+        {
+          id: "backupFirst",
+          label: tr("reset.backupOption"),
+          hint: tr("reset.backupOptionHint"),
+          checked: true
+        },
+        { id: "startAfter", label: tr("reset.startOption"), checked: true }
+      ]
+    });
+    if (!options) return;
+    resetMapBusy = true;
+    updateResetMapButtons();
+    sendToCSharp("reset_map", {
+      mode,
+      backupFirst: Boolean(options.backupFirst),
+      startAfter: Boolean(options.startAfter)
+    });
+  }
+
+  function setupResetMapControls() {
+    document.querySelectorAll('input[name="reset-mode"]').forEach((radio) => {
+      radio.addEventListener("change", updateResetMapButtons);
+    });
+    document.getElementById("reset-map-start")?.addEventListener("click", requestResetMap);
+  }
+
+  window.openResetMapTool = function openResetMapTool() {
+    ensureLazySetup("resetMap", setupResetMapControls);
+    resetMapBusy = false;
+    showToolsPanel("reset-map-panel");
+    sendToCSharp("get_reset_map_info");
+  };
+
+  window.closeResetMapTool = function closeResetMapTool() {
+    hideToolsPanels();
+  };
+
+  // ===== Map Reloader =====
+  let mapReloadInfo = null;
+  let mapReloadWholeCells = new Set();
+  let mapReloadPartialChunks = new Set();
+  let mapReloadMode = "selected";
+  let mapReloadViewCell = null;
+  let mapReloadBgImage = null;
+  let mapReloadPreview = null;
+  let mapReloadSavedChunks = new Map();
+  let mapReloadPreviewTimer = null;
+  let mapReloadBusy = false;
+  let mapReloadDragging = false;
+  let mapReloadDragValue = true;
+  let mapReloadHover = null;
+  let mapReloadGeom = null;
+  let mapReloadZoom = 1;
+  let mapReloadPan = { x: 0, y: 0 };
+  let mapReloadPanning = false;
+  let mapReloadPanStart = null;
+  const MAP_RELOAD_ZOOM_LEVELS = [1, 1.5, 2, 3, 4, 6, 8];
+  const MAP_RELOAD_COLORS = ["#a78bfa", "#f97316", "#22d3ee", "#f43f5e", "#84cc16", "#eab308", "#ec4899", "#14b8a6"];
+
+  const cp = (cx, cy) => `${cx},${cy}`;
+  const cellOfChunk = (cx, cy) => `${Math.floor(cx / 32)},${Math.floor(cy / 32)}`;
+
+  function mapReloadSavedChunkSet(x, y) {
+    return mapReloadSavedChunks.get(cp(x, y)) || null;
+  }
+
+  function mapReloadSavedChunkCount(x, y) {
+    return mapReloadSavedChunkSet(x, y)?.size || 0;
+  }
+
+  function isSavedChunk(cx, cy) {
+    const x = Math.floor(cx / 32);
+    const y = Math.floor(cy / 32);
+    const set = mapReloadSavedChunks.get(cp(x, y));
+    if (!set) return false;
+    return set.has((cx - x * 32) * 32 + (cy - y * 32));
+  }
+
+  function mapReloadSourceColor(source, index) {
+    if (source.kind === "base") return "#94a3b8";
+    const modIndex = (mapReloadInfo?.sources || []).filter((s) => s.kind === "mod").indexOf(source);
+    return MAP_RELOAD_COLORS[(modIndex >= 0 ? modIndex : index) % MAP_RELOAD_COLORS.length];
+  }
+
+  function mapReloadSelectedCellCount() {
+    const partialCells = new Set();
+    for (const key of mapReloadPartialChunks) {
+      const [cx, cy] = key.split(",").map(Number);
+      partialCells.add(cellOfChunk(cx, cy));
+    }
+    for (const key of mapReloadWholeCells) partialCells.add(key);
+    return partialCells.size;
+  }
+
+  function mapReloadSelectedChunkCount() {
+    return mapReloadWholeCells.size * 1024 + mapReloadPartialChunks.size;
+  }
+
+  function isChunkSelected(cx, cy) {
+    return mapReloadWholeCells.has(cellOfChunk(cx, cy)) || mapReloadPartialChunks.has(cp(cx, cy));
+  }
+
+  function removePartialChunksInCell(x, y) {
+    for (const key of Array.from(mapReloadPartialChunks)) {
+      const [cx, cy] = key.split(",").map(Number);
+      if (Math.floor(cx / 32) === x && Math.floor(cy / 32) === y) mapReloadPartialChunks.delete(key);
+    }
+  }
+
+  function promoteCellIfFull(x, y) {
+    const prefix = `${x * 32},`;
+    let count = 0;
+    for (const key of mapReloadPartialChunks) {
+      const [cx, cy] = key.split(",").map(Number);
+      if (Math.floor(cx / 32) === x && Math.floor(cy / 32) === y) count++;
+    }
+    if (count >= 1024) {
+      removePartialChunksInCell(x, y);
+      mapReloadWholeCells.add(cp(x, y));
+    }
+  }
+
+  function setWholeCell(x, y, on) {
+    const key = cp(x, y);
+    if (on) {
+      removePartialChunksInCell(x, y);
+      mapReloadWholeCells.add(key);
+    } else {
+      mapReloadWholeCells.delete(key);
+      removePartialChunksInCell(x, y);
+    }
+    mapReloadSelectionChanged();
+  }
+
+  function setChunk(cx, cy, on) {
+    const x = Math.floor(cx / 32);
+    const y = Math.floor(cy / 32);
+    const ck = cp(x, y);
+    if (mapReloadWholeCells.has(ck)) {
+      if (on) return;
+      mapReloadWholeCells.delete(ck);
+      for (let dx = 0; dx < 32; dx++) {
+        for (let dy = 0; dy < 32; dy++) {
+          if (x * 32 + dx === cx && y * 32 + dy === cy) continue;
+          mapReloadPartialChunks.add(cp(x * 32 + dx, y * 32 + dy));
+        }
+      }
+    } else if (on) {
+      mapReloadPartialChunks.add(cp(cx, cy));
+      promoteCellIfFull(x, y);
+    } else {
+      mapReloadPartialChunks.delete(cp(cx, cy));
+    }
+    mapReloadSelectionChanged();
+  }
+
+  function mapReloadSelectionPayload() {
+    return {
+      mode: mapReloadMode,
+      wholeCells: Array.from(mapReloadWholeCells),
+      partialChunks: Array.from(mapReloadPartialChunks)
+    };
+  }
+
+  function updateMapReloadButtons() {
+    const apply = document.getElementById("map-reload-apply");
+    if (apply) {
+      apply.disabled = mapReloadBusy || !mapReloadInfo?.worldExists || !mapReloadPreview?.success || !mapReloadPreview?.canApply;
+    }
+    const back = document.getElementById("map-reload-back");
+    back?.classList.toggle("hidden", !mapReloadViewCell);
+    const inChunks = Boolean(mapReloadViewCell);
+    document.getElementById("map-reload-cell-select")?.classList.toggle("hidden", !inChunks);
+    document.getElementById("map-reload-cell-clear")?.classList.toggle("hidden", !inChunks);
+    document.getElementById("map-reload-zoom-controls")?.classList.toggle("hidden", inChunks);
+    document.getElementById("map-reload-select-all")?.classList.toggle("hidden", inChunks);
+    document.getElementById("map-reload-deselect-all")?.classList.toggle("hidden", inChunks);
+    document.getElementById("map-reload-clear")?.classList.toggle("hidden", inChunks);
+    const zoomLabel = document.getElementById("map-reload-zoom-label");
+    if (zoomLabel) zoomLabel.textContent = `${Math.round(mapReloadZoom * 100)}%`;
+    const title = document.getElementById("map-reload-view-title");
+    if (title) {
+      title.textContent = mapReloadViewCell
+        ? fillTemplate("mapReload.chunkView", { x: mapReloadViewCell.x, y: mapReloadViewCell.y })
+        : tr("mapReload.worldView");
+    }
+    const legendSaved = document.getElementById("map-reload-legend-saved");
+    if (legendSaved) {
+      legendSaved.textContent = tr(inChunks ? "mapReload.legendSavedChunk" : "mapReload.legendSavedCell");
+    }
+  }
+
+  function mapReloadSelectionChanged() {
+    const cells = mapReloadSelectedCellCount();
+    const chunks = mapReloadSelectedChunkCount();
+    const sel = document.getElementById("map-reload-selection");
+    if (sel) {
+      sel.textContent = cells || chunks
+        ? fillTemplate("mapReload.selection", {
+          cells: cells.toLocaleString(statsLocale()),
+          chunks: chunks.toLocaleString(statsLocale())
+        })
+        : tr("mapReload.fill");
+    }
+    const preview = document.getElementById("map-reload-preview");
+    if (preview) preview.textContent = tr("mapReload.previewBusy");
+    mapReloadPreview = null;
+    updateMapReloadButtons();
+    drawMapReload();
+    if (mapReloadPreviewTimer) clearTimeout(mapReloadPreviewTimer);
+    mapReloadPreviewTimer = setTimeout(() => {
+      mapReloadPreviewTimer = null;
+      if (!mapReloadInfo?.worldExists) return;
+      sendToCSharp("preview_map_reload", mapReloadSelectionPayload());
+    }, 160);
+  }
+
+  function updateMapReloadMode() {
+    mapReloadMode = document.querySelector('input[name="map-reload-mode"]:checked')?.value === "except" ? "except" : "selected";
+    mapReloadSelectionChanged();
+  }
+
+  function appendResetMapInfoRow(container, label, value, codeValue = "") {
+    const row = document.createElement("div");
+    row.className = "reset-map-info-row";
+    const labelEl = document.createElement("div");
+    labelEl.className = "reset-map-info-label";
+    labelEl.textContent = label;
+    const valueEl = document.createElement("div");
+    valueEl.className = "reset-map-info-value";
+    const text = document.createElement("span");
+    text.textContent = value;
+    valueEl.append(text);
+    if (codeValue) {
+      const code = document.createElement("code");
+      code.textContent = codeValue;
+      valueEl.append(code);
+    }
+    row.append(labelEl, valueEl);
+    container.append(row);
+  }
+
+  function renderMapReloadInfo(payload) {
+    mapReloadInfo = payload || null;
+    mapReloadBgImage = null;
+    mapReloadWholeCells = new Set();
+    mapReloadPartialChunks = new Set();
+    mapReloadPreview = null;
+    mapReloadSavedChunks = new Map();
+    mapReloadViewCell = null;
+    mapReloadZoom = 1;
+    mapReloadPan = { x: 0, y: 0 };
+    mapReloadPanning = false;
+    mapReloadPanStart = null;
+    mapReloadBusy = false;
+    const savedByCell = payload?.savedChunksByCell;
+    if (savedByCell && typeof savedByCell === "object") {
+      for (const [key, values] of Object.entries(savedByCell)) {
+        if (!Array.isArray(values)) continue;
+        const indexes = new Set();
+        for (const value of values) {
+          const index = Number(value);
+          if (Number.isInteger(index) && index >= 0 && index < 1024) indexes.add(index);
+        }
+        if (indexes.size) mapReloadSavedChunks.set(key, indexes);
+      }
+    }
+    document.getElementById("map-reload-loading")?.classList.add("hidden");
+    const box = document.getElementById("map-reload-info");
+    if (box) {
+      box.replaceChildren();
+      if (!payload?.success) {
+        const p = document.createElement("p");
+        p.className = "muted";
+        p.style.margin = "0";
+        p.textContent = payload?.message || tr("mapReload.worldMissing");
+        box.append(p);
+      } else {
+        appendResetMapInfoRow(box, tr("mapReload.worldLabel"), payload.worldName || "-", payload.worldPath || "");
+        appendResetMapInfoRow(
+          box,
+          tr("mapReload.savedLabel"),
+          fillTemplate("mapReload.savedValue", {
+            chunks: Number(payload.savedChunks || 0).toLocaleString(statsLocale()),
+            cellFiles: Number(payload.savedChunkData || 0).toLocaleString(statsLocale())
+          })
+        );
+        appendResetMapInfoRow(
+          box,
+          tr("mapReload.statusLabel"),
+          payload.serverRunning ? tr("mapReload.statusRunning") : tr("mapReload.statusStopped")
+        );
+        if (payload.serverRunning && payload.rconConfigured === false) {
+          const w = document.createElement("p");
+          w.className = "reset-map-inline-warning";
+          w.textContent = tr("mapReload.rconRequired");
+          box.append(w);
+        }
+      }
+    }
+    if (payload?.backgroundUrl || payload?.backgroundDataUrl) {
+      const img = new Image();
+      img.onload = () => { mapReloadBgImage = img; drawMapReload(); };
+      img.src = payload.backgroundUrl || payload.backgroundDataUrl;
+    }
+    renderMapReloadSources(payload);
+    renderMapReloadBackups(payload);
+    const preview = document.getElementById("map-reload-preview");
+    if (preview) preview.textContent = "";
+    const sel = document.getElementById("map-reload-selection");
+    if (sel) sel.textContent = tr("mapReload.fill");
+    updateMapReloadButtons();
+    drawMapReload();
+  }
+
+  function renderMapReloadSources(payload) {
+    const host = document.getElementById("map-reload-sources");
+    if (!host) return;
+    host.replaceChildren();
+    if (!payload?.success) return;
+    const conflicts = Array.isArray(payload.conflicts) ? payload.conflicts : [];
+    const conflictBox = document.createElement("div");
+    conflictBox.className = conflicts.length ? "map-reload-conflicts" : "map-reload-conflicts-ok";
+    conflictBox.textContent = conflicts.length
+      ? `${fillTemplate("mapReload.conflictsFound", { count: conflicts.length })} ${conflicts.join("; ")}`
+      : tr("mapReload.conflictsNone");
+    host.append(conflictBox);
+
+    const sources = Array.isArray(payload.sources) ? payload.sources.slice() : [];
+    sources.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "base" ? -1 : 1));
+    sources.forEach((source, index) => {
+      const row = document.createElement("div");
+      row.className = "map-reload-source";
+      const main = document.createElement("div");
+      main.className = "map-reload-source-main";
+      const swatch = document.createElement("span");
+      swatch.className = "map-reload-swatch";
+      swatch.style.background = mapReloadSourceColor(source, index);
+      const text = document.createElement("div");
+      const name = document.createElement("div");
+      name.className = "map-reload-source-name";
+      name.textContent = source.name || source.mapFolder || "?";
+      const meta = document.createElement("div");
+      meta.className = "map-reload-source-meta";
+      if (source.zoneOnly) {
+        meta.textContent = `${source.kind === "base" ? tr("mapReload.sourcesBase") : tr("mapReload.sourcesMod")} · ${tr("mapReload.sourcesZoneOnly")}`;
+      } else {
+        const parts = [
+          source.kind === "base" ? tr("mapReload.sourcesBase") : tr("mapReload.sourcesMod"),
+          fillTemplate("mapReload.sourcesCells", { count: source.cellCount }),
+          fillTemplate("mapReload.sourcesRange", { minX: source.minCellX, maxX: source.maxCellX, minY: source.minCellY, maxY: source.maxCellY })
+        ];
+        if (source.overlapWithBase > 0) parts.push(fillTemplate("mapReload.sourcesOverlapBase", { count: source.overlapWithBase }));
+        meta.textContent = parts.join(" · ");
+      }
+      text.append(name, meta);
+      main.append(swatch, text);
+      const tags = document.createElement("div");
+      tags.className = "map-reload-source-tags";
+      if (source.kind === "mod") {
+        const tag = document.createElement("span");
+        tag.className = "map-reload-tag map-reload-tag-mod";
+        tag.textContent = source.workshopId ? `Workshop ${source.workshopId}` : "Mod";
+        tags.append(tag);
+      }
+      if (source.conflictsWith?.length) {
+        const tag = document.createElement("span");
+        tag.className = "map-reload-tag map-reload-tag-conflict";
+        tag.textContent = fillTemplate("mapReload.sourcesConflict", { names: source.conflictsWith.join(", ") });
+        tags.append(tag);
+      }
+      row.append(main, tags);
+      host.append(row);
+    });
+  }
+
+  function renderMapReloadBackups(payload) {
+    const host = document.getElementById("map-reload-backups");
+    if (!host) return;
+    host.replaceChildren();
+    const backups = Array.isArray(payload?.backups) ? payload.backups : [];
+    if (!backups.length) {
+      const p = document.createElement("p");
+      p.className = "muted";
+      p.style.margin = "0";
+      p.textContent = tr("mapReload.backupsEmpty");
+      host.append(p);
+      return;
+    }
+    backups.forEach((backup) => {
+      const row = document.createElement("div");
+      row.className = "map-reload-backup-row";
+      const left = document.createElement("div");
+      const name = document.createElement("div");
+      name.className = "map-reload-backup-name";
+      name.textContent = backup.name || "";
+      const meta = document.createElement("div");
+      meta.className = "map-reload-backup-meta";
+      meta.textContent = [backup.createdAt, backup.sizeLabel].filter(Boolean).join(" · ");
+      left.append(name, meta);
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "btn secondary btn-sm";
+      del.textContent = tr("mapReload.deleteBackup");
+      del.addEventListener("click", () => {
+        if (!confirm(fillTemplate("mapReload.deleteBackupConfirm", { name: backup.name || "" }))) return;
+        sendToCSharp("delete_map_reload_backup", { name: backup.name || "" });
+      });
+      row.append(left, del);
+      host.append(row);
+    });
+  }
+
+  function mapReloadWorldGeometry(canvas, info) {
+    const cols = Math.max(1, info.maxCellX - info.minCellX + 1);
+    const rows = Math.max(1, info.maxCellY - info.minCellY + 1);
+    const pad = 14;
+    const fitCellPx = Math.max(2, Math.floor(Math.min((canvas.width - pad * 2) / cols, (canvas.height - pad * 2) / rows)));
+    const cellPx = Math.max(2, Math.floor(fitCellPx * mapReloadZoom));
+    const totalW = cols * cellPx;
+    const totalH = rows * cellPx;
+    const baseOx = Math.floor((canvas.width - totalW) / 2);
+    const baseOy = Math.floor((canvas.height - totalH) / 2);
+    if (totalW <= canvas.width + 1) {
+      mapReloadPan.x = 0;
+    } else {
+      const minX = canvas.width - totalW - baseOx;
+      const maxX = -baseOx;
+      mapReloadPan.x = Math.min(maxX, Math.max(minX, mapReloadPan.x));
+    }
+    if (totalH <= canvas.height + 1) {
+      mapReloadPan.y = 0;
+    } else {
+      const minY = canvas.height - totalH - baseOy;
+      const maxY = -baseOy;
+      mapReloadPan.y = Math.min(maxY, Math.max(minY, mapReloadPan.y));
+    }
+    return {
+      kind: "world", cellPx, fitCellPx, cols, rows, totalW, totalH, baseOx, baseOy,
+      ox: baseOx + Math.round(mapReloadPan.x),
+      oy: baseOy + Math.round(mapReloadPan.y)
+    };
+  }
+
+  function mapReloadZoomStep(direction, clientX = null, clientY = null) {
+    if (mapReloadViewCell || !mapReloadInfo?.worldExists) return;
+    const canvas = document.getElementById("map-reload-canvas");
+    if (!canvas) return;
+    const levels = MAP_RELOAD_ZOOM_LEVELS;
+    let idx;
+    if (direction > 0) {
+      idx = levels.findIndex((z) => z > mapReloadZoom + 0.001);
+      if (idx < 0) return;
+    } else {
+      idx = levels.findIndex((z) => z >= mapReloadZoom - 0.001);
+      idx = idx > 0 ? idx - 1 : 0;
+    }
+    const newZoom = levels[idx];
+    if (newZoom === mapReloadZoom) return;
+    const oldGeom = mapReloadGeom;
+    const rect = canvas.getBoundingClientRect();
+    const useAnchor = clientX != null && oldGeom?.kind === "world";
+    let px = 0, py = 0, colF = 0, rowF = 0;
+    if (useAnchor) {
+      px = (clientX - rect.left) * (canvas.width / rect.width);
+      py = (clientY - rect.top) * (canvas.height / rect.height);
+      colF = (px - oldGeom.ox) / oldGeom.cellPx;
+      rowF = (py - oldGeom.oy) / oldGeom.cellPx;
+    }
+    mapReloadZoom = newZoom;
+    if (useAnchor) {
+      const cols = oldGeom.cols, rows = oldGeom.rows, pad = 14;
+      const fitCellPx = Math.max(2, Math.floor(Math.min((canvas.width - pad * 2) / cols, (canvas.height - pad * 2) / rows)));
+      const cellPx = Math.max(2, Math.floor(fitCellPx * newZoom));
+      const totalW = cols * cellPx, totalH = rows * cellPx;
+      const baseOx = Math.floor((canvas.width - totalW) / 2);
+      const baseOy = Math.floor((canvas.height - totalH) / 2);
+      mapReloadPan.x = px - colF * cellPx - baseOx;
+      mapReloadPan.y = py - rowF * cellPx - baseOy;
+    } else if (newZoom === 1) {
+      mapReloadPan = { x: 0, y: 0 };
+    }
+    drawMapReload();
+    updateMapReloadButtons();
+  }
+
+  function mapReloadZoomReset() {
+    mapReloadZoom = 1;
+    mapReloadPan = { x: 0, y: 0 };
+    drawMapReload();
+    updateMapReloadButtons();
+  }
+
+  function mapReloadChunkGeometry(canvas) {
+    const pad = 14;
+    const chunkPx = Math.max(4, Math.floor(Math.min((canvas.width - pad * 2) / 32, (canvas.height - pad * 2) / 32)));
+    return {
+      kind: "chunks",
+      chunkPx,
+      ox: Math.floor((canvas.width - chunkPx * 32) / 2),
+      oy: Math.floor((canvas.height - chunkPx * 32) / 2)
+    };
+  }
+
+  function mapReloadCellRect(geom, info, x, y) {
+    return {
+      x: geom.ox + (x - info.minCellX) * geom.cellPx,
+      y: geom.oy + (y - info.minCellY) * geom.cellPx,
+      w: geom.cellPx,
+      h: geom.cellPx
+    };
+  }
+
+  function mapReloadCellAt(geom, info, px, py) {
+    const col = Math.floor((px - geom.ox) / geom.cellPx);
+    const row = Math.floor((py - geom.oy) / geom.cellPx);
+    if (col < 0 || row < 0 || col >= geom.cols || row >= geom.rows) return null;
+    return { x: info.minCellX + col, y: info.minCellY + row };
+  }
+
+  function mapReloadChunkAt(geom, cell, px, py) {
+    const col = Math.floor((px - geom.ox) / geom.chunkPx);
+    const row = Math.floor((py - geom.oy) / geom.chunkPx);
+    if (col < 0 || row < 0 || col >= 32 || row >= 32) return null;
+    return { cx: cell.x * 32 + col, cy: cell.y * 32 + row, col, row };
+  }
+
+  function mapReloadCellSources(x, y) {
+    if (!mapReloadInfo?.sources) return [];
+    return mapReloadInfo.sources.filter((s) => s.kind === "mod" && Array.isArray(s.cells) && s.cells.some((c) => c[0] === x && c[1] === y));
+  }
+
+  function drawMapReload() {
+    const canvas = document.getElementById("map-reload-canvas");
+    if (!canvas) return;
+    const host = canvas.parentElement;
+    const cw = host?.clientWidth || 900;
+    const ch = host?.clientHeight || 560;
+    if (canvas.width !== cw) canvas.width = cw;
+    if (canvas.height !== ch) canvas.height = ch;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#12111e";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const info = mapReloadInfo;
+    if (!info?.worldExists) return;
+
+    const partialCells = new Map();
+    for (const key of mapReloadPartialChunks) {
+      const [cx, cy] = key.split(",").map(Number);
+      const ck = cellOfChunk(cx, cy);
+      partialCells.set(ck, (partialCells.get(ck) || 0) + 1);
+    }
+
+    if (mapReloadViewCell) {
+      const cell = mapReloadViewCell;
+      const geom = mapReloadChunkGeometry(canvas);
+      mapReloadGeom = geom;
+      const size = geom.chunkPx * 32;
+      if (mapReloadBgImage && info.baseImageMinCellX != null) {
+        const baseCols = info.baseImageMaxCellX - info.baseImageMinCellX + 1;
+        const baseRows = info.baseImageMaxCellY - info.baseImageMinCellY + 1;
+        const sx = (cell.x - info.baseImageMinCellX) / baseCols * mapReloadBgImage.width;
+        const sy = (cell.y - info.baseImageMinCellY) / baseRows * mapReloadBgImage.height;
+        const sw = mapReloadBgImage.width / baseCols;
+        const sh = mapReloadBgImage.height / baseRows;
+        ctx.globalAlpha = 0.78;
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(mapReloadBgImage, sx, sy, sw, sh, geom.ox, geom.oy, size, size);
+        ctx.globalAlpha = 1;
+      }
+      // Selected chunks (whole-cell selection turns every chunk on).
+      ctx.fillStyle = "rgba(138, 92, 246, 0.42)";
+      for (let col = 0; col < 32; col++) {
+        for (let row = 0; row < 32; row++) {
+          const cx = cell.x * 32 + col, cy = cell.y * 32 + row;
+          if (!isChunkSelected(cx, cy)) continue;
+          ctx.fillRect(geom.ox + col * geom.chunkPx, geom.oy + row * geom.chunkPx, geom.chunkPx, geom.chunkPx);
+        }
+      }
+      // Chunks that already have saved data (green).
+      const savedInCell = mapReloadSavedChunkSet(cell.x, cell.y);
+      if (savedInCell) {
+        for (const index of savedInCell) {
+          const col = Math.floor(index / 32);
+          const row = index % 32;
+          const x = geom.ox + col * geom.chunkPx;
+          const y = geom.oy + row * geom.chunkPx;
+          ctx.fillStyle = "rgba(34, 197, 94, 0.46)";
+          ctx.fillRect(x, y, geom.chunkPx, geom.chunkPx);
+          if (geom.chunkPx >= 7) {
+            ctx.strokeStyle = "#4ade80";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x + 0.5, y + 0.5, geom.chunkPx - 1, geom.chunkPx - 1);
+          }
+        }
+      }
+      // Mod map outline around this cell.
+      mapReloadCellSources(cell.x, cell.y).forEach((source) => {
+        ctx.strokeStyle = mapReloadSourceColor(source);
+        ctx.lineWidth = 3;
+        ctx.strokeRect(geom.ox + 1, geom.oy + 1, size - 2, size - 2);
+      });
+      // Grid.
+      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 32; i++) {
+        const p = geom.ox + i * geom.chunkPx + 0.5;
+        ctx.beginPath(); ctx.moveTo(p, geom.oy); ctx.lineTo(p, geom.oy + size); ctx.stroke();
+        const q = geom.oy + i * geom.chunkPx + 0.5;
+        ctx.beginPath(); ctx.moveTo(geom.ox, q); ctx.lineTo(geom.ox + size, q); ctx.stroke();
+      }
+      if (mapReloadHover?.kind === "chunk") {
+        ctx.fillStyle = "rgba(255,255,255,0.18)";
+        ctx.fillRect(geom.ox + mapReloadHover.col * geom.chunkPx, geom.oy + mapReloadHover.row * geom.chunkPx, geom.chunkPx, geom.chunkPx);
+      }
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(geom.ox + 0.5, geom.oy + 0.5, size, size);
+      return;
+    }
+
+    const geom = mapReloadWorldGeometry(canvas, info);
+    mapReloadGeom = geom;
+    if (mapReloadBgImage && info.baseImageMinCellX != null) {
+      const bx = geom.ox + (info.baseImageMinCellX - info.minCellX) * geom.cellPx;
+      const by = geom.oy + (info.baseImageMinCellY - info.minCellY) * geom.cellPx;
+      const bw = (info.baseImageMaxCellX - info.baseImageMinCellX + 1) * geom.cellPx;
+      const bh = (info.baseImageMaxCellY - info.baseImageMinCellY + 1) * geom.cellPx;
+      ctx.globalAlpha = 0.82;
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(mapReloadBgImage, bx, by, bw, bh);
+      ctx.globalAlpha = 1;
+    }
+    // Selected whole cells + partial cells.
+    ctx.fillStyle = "rgba(138, 92, 246, 0.5)";
+    for (const key of mapReloadWholeCells) {
+      const [x, y] = key.split(",").map(Number);
+      const r = mapReloadCellRect(geom, info, x, y);
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+    }
+    ctx.fillStyle = "rgba(249, 115, 22, 0.55)";
+    for (const [key, count] of partialCells) {
+      const [x, y] = key.split(",").map(Number);
+      const r = mapReloadCellRect(geom, info, x, y);
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      if (geom.cellPx >= 14) {
+        ctx.fillStyle = "#fed7aa";
+        ctx.font = "10px Segoe UI, sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillText(`${count}`, r.x + 2, r.y + 1);
+        ctx.fillStyle = "rgba(249, 115, 22, 0.55)";
+      }
+    }
+    // Cells with any saved chunk data (green tint, outline and optional count).
+    for (const [key, indexes] of mapReloadSavedChunks) {
+      if (!indexes?.size) continue;
+      const [x, y] = key.split(",").map(Number);
+      const r = mapReloadCellRect(geom, info, x, y);
+      ctx.fillStyle = "rgba(34, 197, 94, 0.24)";
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      if (geom.cellPx >= 3) {
+        ctx.strokeStyle = "#4ade80";
+        ctx.lineWidth = Math.max(1, Math.min(2, geom.cellPx / 12));
+        ctx.strokeRect(r.x + 0.5, r.y + 0.5, Math.max(1, r.w - 1), Math.max(1, r.h - 1));
+      }
+      if (geom.cellPx >= 18) {
+        ctx.fillStyle = "#bbf7d0";
+        ctx.font = "10px Segoe UI, sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "top";
+        ctx.fillText(indexes.size.toLocaleString(statsLocale()), r.x + r.w - 2, r.y + 1);
+        ctx.textAlign = "left";
+      }
+    }
+    // Grid.
+    ctx.strokeStyle = "rgba(255,255,255,0.10)";
+    ctx.lineWidth = 1;
+    for (let col = 0; col <= geom.cols; col++) {
+      const p = geom.ox + col * geom.cellPx + 0.5;
+      ctx.beginPath(); ctx.moveTo(p, geom.oy); ctx.lineTo(p, geom.oy + geom.rows * geom.cellPx); ctx.stroke();
+    }
+    for (let row = 0; row <= geom.rows; row++) {
+      const q = geom.oy + row * geom.cellPx + 0.5;
+      ctx.beginPath(); ctx.moveTo(geom.ox, q); ctx.lineTo(geom.ox + geom.cols * geom.cellPx, q); ctx.stroke();
+    }
+    // Mod map cells.
+    for (const source of info.sources || []) {
+      if (source.kind !== "mod" || !Array.isArray(source.cells) || !source.cells.length) continue;
+      const color = mapReloadSourceColor(source);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1.5, Math.min(3, geom.cellPx / 6));
+      for (const cell of source.cells) {
+        const r = mapReloadCellRect(geom, info, cell[0], cell[1]);
+        ctx.strokeRect(r.x + 1.5, r.y + 1.5, Math.max(1, r.w - 3), Math.max(1, r.h - 3));
+      }
+    }
+    if (mapReloadHover?.kind === "cell") {
+      const r = mapReloadCellRect(geom, info, mapReloadHover.x, mapReloadHover.y);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+    }
+    // Legend hint for mod map labels in corners.
+    const mods = (info.sources || []).filter((s) => s.kind === "mod" && s.cellCount > 0);
+    ctx.font = "11px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    let lx = 10, ly = 8;
+    mods.forEach((source) => {
+      const color = mapReloadSourceColor(source);
+      if (geom.cellPx >= 6) {
+        const r = mapReloadCellRect(geom, info, source.minCellX, source.minCellY);
+        ctx.fillStyle = "rgba(0,0,0,0.62)";
+        const label = (source.name || source.mapFolder || "").slice(0, 28);
+        const tw = ctx.measureText(label).width + 10;
+        ctx.fillRect(r.x + 2, r.y + 2, tw, 15);
+        ctx.fillStyle = color;
+        ctx.fillText(label, r.x + 7, r.y + 4);
+      }
+    });
+  }
+
+  function mapReloadHoverText(hit) {
+    const el = document.getElementById("map-reload-hover");
+    if (!el) return;
+    if (!hit) { el.textContent = ""; return; }
+    if (hit.kind === "cell") {
+      const sources = mapReloadCellSources(hit.x, hit.y).map((s) => s.name);
+      const sourceText = sources.length ? sources.join(", ") : "";
+      const savedCount = mapReloadSavedChunkCount(hit.x, hit.y);
+      let text = fillTemplate("mapReload.hoverCell", {
+        x: hit.x, y: hit.y,
+        tileX: hit.x * 256, tileY: hit.y * 256,
+        sources: sourceText ? " · " + sourceText : ""
+      });
+      if (savedCount > 0) {
+        text += " · " + fillTemplate("mapReload.hoverCellSaved", {
+          count: savedCount.toLocaleString(statsLocale())
+        });
+      }
+      el.textContent = text;
+    } else {
+      let text = fillTemplate("mapReload.hoverChunk", {
+        cx: hit.cx, cy: hit.cy, x: Math.floor(hit.cx / 32), y: Math.floor(hit.cy / 32)
+      });
+      if (isSavedChunk(hit.cx, hit.cy)) text += " · " + tr("mapReload.hoverChunkSaved");
+      el.textContent = text;
+    }
+  }
+
+  function mapReloadEventHit(event) {
+    const canvas = document.getElementById("map-reload-canvas");
+    const info = mapReloadInfo;
+    if (!canvas || !info?.worldExists || !mapReloadGeom) return null;
+    const rect = canvas.getBoundingClientRect();
+    const px = (event.clientX - rect.left) * (canvas.width / rect.width);
+    const py = (event.clientY - rect.top) * (canvas.height / rect.height);
+    if (mapReloadViewCell) {
+      const hit = mapReloadChunkAt(mapReloadGeom, mapReloadViewCell, px, py);
+      return hit ? { kind: "chunk", ...hit } : null;
+    }
+    const cell = mapReloadCellAt(mapReloadGeom, info, px, py);
+    return cell ? { kind: "cell", ...cell } : null;
+  }
+
+  function setupMapReloadControls() {
+    const canvas = document.getElementById("map-reload-canvas");
+    document.querySelectorAll('input[name="map-reload-mode"]').forEach((radio) => {
+      radio.addEventListener("change", updateMapReloadMode);
+    });
+    document.getElementById("map-reload-back")?.addEventListener("click", () => {
+      mapReloadViewCell = null;
+      mapReloadHover = null;
+      mapReloadHoverText(null);
+      updateMapReloadButtons();
+      drawMapReload();
+    });
+    document.getElementById("map-reload-clear")?.addEventListener("click", () => {
+      mapReloadWholeCells = new Set();
+      mapReloadPartialChunks = new Set();
+      mapReloadSelectionChanged();
+    });
+    document.getElementById("map-reload-select-all")?.addEventListener("click", () => {
+      const info = mapReloadInfo;
+      if (!info?.worldExists) return;
+      mapReloadPartialChunks = new Set();
+      for (let x = info.minCellX; x <= info.maxCellX; x++) {
+        for (let y = info.minCellY; y <= info.maxCellY; y++) mapReloadWholeCells.add(cp(x, y));
+      }
+      mapReloadSelectionChanged();
+    });
+    document.getElementById("map-reload-deselect-all")?.addEventListener("click", () => {
+      mapReloadWholeCells = new Set();
+      mapReloadPartialChunks = new Set();
+      mapReloadSelectionChanged();
+    });
+    document.getElementById("map-reload-cell-select")?.addEventListener("click", () => {
+      const cell = mapReloadViewCell;
+      if (cell) setWholeCell(cell.x, cell.y, true);
+    });
+    document.getElementById("map-reload-cell-clear")?.addEventListener("click", () => {
+      const cell = mapReloadViewCell;
+      if (!cell) return;
+      mapReloadWholeCells.delete(cp(cell.x, cell.y));
+      removePartialChunksInCell(cell.x, cell.y);
+      mapReloadSelectionChanged();
+    });
+    document.getElementById("map-reload-zoom-in")?.addEventListener("click", () => mapReloadZoomStep(1));
+    document.getElementById("map-reload-zoom-out")?.addEventListener("click", () => mapReloadZoomStep(-1));
+    document.getElementById("map-reload-zoom-reset")?.addEventListener("click", mapReloadZoomReset);
+    document.getElementById("map-reload-apply")?.addEventListener("click", requestMapReloadApply);
+
+    canvas?.addEventListener("contextmenu", (event) => event.preventDefault());
+    canvas?.addEventListener("wheel", (event) => {
+      if (mapReloadViewCell) return;
+      event.preventDefault();
+      mapReloadZoomStep(event.deltaY < 0 ? 1 : -1, event.clientX, event.clientY);
+    }, { passive: false });
+
+    canvas?.addEventListener("pointerdown", (event) => {
+      if (!mapReloadViewCell && (event.button === 2 || event.button === 1)) {
+        event.preventDefault();
+        mapReloadPanning = true;
+        mapReloadPanStart = { x: event.clientX, y: event.clientY, panX: mapReloadPan.x, panY: mapReloadPan.y };
+        canvas.setPointerCapture?.(event.pointerId);
+        return;
+      }
+      const hit = mapReloadEventHit(event);
+      if (!hit) return;
+      event.preventDefault();
+      mapReloadDragging = true;
+      canvas.setPointerCapture?.(event.pointerId);
+      if (hit.kind === "chunk") {
+        mapReloadDragValue = !isChunkSelected(hit.cx, hit.cy);
+        setChunk(hit.cx, hit.cy, mapReloadDragValue);
+      } else {
+        mapReloadDragValue = !mapReloadWholeCells.has(cp(hit.x, hit.y));
+        setWholeCell(hit.x, hit.y, mapReloadDragValue);
+      }
+    });
+    canvas?.addEventListener("pointermove", (event) => {
+      if (mapReloadPanning && mapReloadPanStart) {
+        const rect = canvas.getBoundingClientRect();
+        mapReloadPan.x = mapReloadPanStart.panX + (event.clientX - mapReloadPanStart.x) * (canvas.width / rect.width);
+        mapReloadPan.y = mapReloadPanStart.panY + (event.clientY - mapReloadPanStart.y) * (canvas.height / rect.height);
+        drawMapReload();
+        return;
+      }
+      const hit = mapReloadEventHit(event);
+      mapReloadHover = hit;
+      mapReloadHoverText(hit);
+      if (mapReloadDragging && hit) {
+        if (hit.kind === "chunk") setChunk(hit.cx, hit.cy, mapReloadDragValue);
+        else setWholeCell(hit.x, hit.y, mapReloadDragValue);
+      } else {
+        drawMapReload();
+      }
+    });
+    const endDrag = () => { mapReloadDragging = false; mapReloadPanning = false; mapReloadPanStart = null; };
+    canvas?.addEventListener("pointerup", endDrag);
+    canvas?.addEventListener("pointercancel", endDrag);
+    canvas?.addEventListener("pointerleave", () => {
+      endDrag();
+      mapReloadHover = null;
+      mapReloadHoverText(null);
+      drawMapReload();
+    });
+    canvas?.addEventListener("dblclick", (event) => {
+      if (mapReloadViewCell) return;
+      const hit = mapReloadEventHit(event);
+      if (hit?.kind !== "cell") return;
+      mapReloadViewCell = { x: hit.x, y: hit.y };
+      mapReloadHover = null;
+      mapReloadHoverText(null);
+      updateMapReloadButtons();
+      drawMapReload();
+    });
+    window.addEventListener("resize", () => {
+      const panel = document.getElementById("map-reload-panel");
+      if (panel && !panel.classList.contains("hidden")) drawMapReload();
+    });
+  }
+
+  async function requestMapReloadApply() {
+    if (!mapReloadInfo?.worldExists || mapReloadBusy || !mapReloadPreview?.canApply) return;
+    const modeLabel = tr(mapReloadMode === "except" ? "mapReload.modeExcept" : "mapReload.modeSelected");
+    const message = fillTemplate("mapReload.confirmMessage", {
+      mode: modeLabel,
+      files: Number(mapReloadPreview.files || 0).toLocaleString(statsLocale()),
+      size: mapReloadPreview.sizeLabel || "0 B",
+      cells: Number(mapReloadPreview.wholeCells || 0).toLocaleString(statsLocale()),
+      chunks: Number(mapReloadPreview.partialChunks || 0).toLocaleString(statsLocale()),
+      vehicles: Number(mapReloadPreview.vehicles || 0).toLocaleString(statsLocale())
+    });
+    const answer = await showOptionsDialog({
+      title: tr("mapReload.confirmTitle"),
+      message,
+      confirmText: tr("mapReload.apply"),
+      options: []
+    });
+    if (!answer) return;
+    mapReloadBusy = true;
+    updateMapReloadButtons();
+    sendToCSharp("apply_map_reload", mapReloadSelectionPayload());
+  }
+
+  window.openMapReloadTool = function openMapReloadTool() {
+    ensureLazySetup("mapReload", setupMapReloadControls);
+    showToolsPanel("map-reload-panel");
+    mapReloadInfo = null;
+    mapReloadBgImage = null;
+    mapReloadPreview = null;
+    mapReloadBusy = false;
+    mapReloadViewCell = null;
+    mapReloadZoom = 1;
+    mapReloadPan = { x: 0, y: 0 };
+    mapReloadPanning = false;
+    mapReloadPanStart = null;
+    mapReloadWholeCells = new Set();
+    mapReloadPartialChunks = new Set();
+    document.getElementById("map-reload-loading")?.classList.remove("hidden");
+    updateMapReloadButtons();
+    drawMapReload();
+    sendToCSharp("get_map_reload_info");
+  };
+
+  window.closeMapReloadTool = function closeMapReloadTool() {
+    mapReloadBgImage = null;
+    sendToCSharp("release_map_reload_cache");
+    hideToolsPanels();
+  };
+
+  function handleCSharpMapReloadInfo(message) {
+    renderMapReloadInfo(message.payload || {});
+    return;
+  }
+
+  function handleCSharpMapReloadPreview(message) {
+    const payload = message.payload || {};
+    mapReloadPreview = payload;
+    const preview = document.getElementById("map-reload-preview");
+    if (preview) {
+      if (!payload.success) {
+        preview.textContent = payload.message || tr("mapReload.previewEmpty");
+      } else if (!payload.canApply) {
+        preview.textContent = payload.files > 0 ? (mapReloadInfo?.serverRunning && mapReloadInfo?.rconConfigured === false ? tr("mapReload.rconRequired") : tr("mapReload.previewEmpty")) : tr("mapReload.previewEmpty");
+      } else {
+        preview.textContent = fillTemplate("mapReload.preview", {
+          files: Number(payload.files || 0).toLocaleString(statsLocale()),
+          size: payload.sizeLabel || "0 B",
+          chunks: Number(payload.chunks || 0).toLocaleString(statsLocale()),
+          iso: Number(payload.isoregions || 0).toLocaleString(statsLocale()),
+          cellFiles: Number(payload.cellFiles || 0).toLocaleString(statsLocale()),
+          vehicles: Number(payload.vehicles || 0).toLocaleString(statsLocale())
+        });
+      }
+    }
+    updateMapReloadButtons();
+    return;
+  }
+
+  function handleCSharpMapReloadResult(message) {
+    const payload = message.payload || {};
+    setBackupProgressModal(false, 0, "", 0, 0);
+    const cancelBtn = document.getElementById("backup-progress-cancel");
+    if (cancelBtn) {
+      cancelBtn.disabled = false;
+      cancelBtn.textContent = tr("backup.cancel");
+    }
+    mapReloadBusy = false;
+    showToast(payload.message || (payload.success ? tr("mapReload.doneShort") : tr("mapReload.failedShort")), Boolean(payload.success), 10000);
+    if (payload.success) sendToCSharp("list_backups");
+    sendToCSharp("get_map_reload_info");
+    updateMapReloadButtons();
+    return;
+  }
+
+  function handleCSharpMapReloadBackupDeleted(message) {
+    const payload = message.payload || {};
+    showToast(payload.message || (payload.success ? tr("mapReload.backupDeletedShort") : tr("mapReload.backupDeleteFailedShort")), Boolean(payload.success), 8000);
+    sendToCSharp("get_map_reload_info");
+    return;
+  }
 
   let broadcastSlotsState = [];
   const broadcastExpandedSlots = new Set();
@@ -4803,8 +6269,12 @@
 
   function editModListDraft(edit) {
     modListDraft = modListDraft || ZMModManager.createListDraft(lastModListPayload);
+    ZMModManager.ensureDraft(modListDraft);
     edit(modListDraft);
     renderModList(lastModListPayload);
+    if (lastModHealthReport && !document.getElementById("mod-health-panel")?.classList.contains("hidden")) {
+      renderModHealthReport(lastModHealthReport);
+    }
   }
 
   function moveMod(from, to) {
@@ -4816,7 +6286,11 @@
       return false;
     }
     const changes = ZMModManager.draftChanges(modListDraft);
-    return changes.removed > 0 || changes.removedWorkshops > 0 || changes.reordered;
+    return changes.removed > 0
+      || changes.added > 0
+      || changes.removedWorkshops > 0
+      || changes.addedWorkshops > 0
+      || changes.reordered;
   }
 
   function renderModDraftBar() {
@@ -4826,13 +6300,16 @@
       modListDraft = null;
       return;
     }
-    const { removed, removedWorkshops, reordered } = ZMModManager.draftChanges(modListDraft);
+    const { removed, added, removedWorkshops, addedWorkshops, reordered } = ZMModManager.draftChanges(modListDraft);
     document.getElementById("mod-draft-summary").textContent = [
+      added + addedWorkshops > 0
+        ? fillTemplate("modList.addedCount", { count: added + addedWorkshops })
+        : "",
       removed + removedWorkshops > 0
         ? fillTemplate("modList.removedCount", { count: removed + removedWorkshops })
         : "",
       reordered ? tr("modList.orderChanged") : ""
-    ].filter(Boolean).join(" · ");
+    ].filter(Boolean).join(" \u00b7 ");
   }
 
   function saveModListDraft() {
@@ -4840,15 +6317,28 @@
       return;
     }
     document.getElementById("mod-draft-save").disabled = true;
-    sendToCSharp("save_mod_list", {
+    const addedMods = (modListDraft.addedModIds || []).map((modId) => ({
+      modId,
+      workshopId: findOptionMetadata(lastModListPayload, modId)?.group?.workshopId || ""
+    }));
+    const data = {
       path: lastModListPayload.path,
       workshopIds: modListDraft.workshopIds,
       modIds: modListDraft.modIds,
       order: modListDraft.order,
-      removeWorkshopIds: ZMModManager.workshopIdsToRemove(modListDraft, lastModListPayload.mods || [])
-    });
+      removeWorkshopIds: ZMModManager.workshopIdsToRemove(
+        modListDraft,
+        lastModListPayload.mods || [],
+        addedMods)
+    };
+    if ((modListDraft.addedModIds || []).length) {
+      data.addedModIds = modListDraft.addedModIds;
+    }
+    if ((modListDraft.addedWorkshopIds || []).length) {
+      data.addedWorkshopIds = modListDraft.addedWorkshopIds;
+    }
+    sendToCSharp("save_mod_list", data);
   }
-
   let modCheck = null;
 
   function handleCSharpModCheck(message) {
@@ -4871,7 +6361,8 @@
       showToast(tr("modCheck.draftFirst"), false);
       return;
     }
-    sendToCSharp(action, { path: modCheck.path, ...data });
+    const path = modCheck?.path || lastModListPayload?.path || "";
+    sendToCSharp(action, { path, ...data });
   }
 
   function addMissingMods(mods) {
@@ -5056,6 +6547,10 @@
     if (currentIniPath && !isConfigDirty("config-categories-container")) {
       requestIniLoad(currentIniPath, true);
     }
+    const healthPanel = document.getElementById("mod-health-panel");
+    if (lastModHealthReport && healthPanel && !healthPanel.classList.contains("hidden")) {
+      requestModHealthCheck();
+    }
   }
 
   function modRowTools(position, count, title) {
@@ -5077,7 +6572,7 @@
 
   function wireModRemove(element, position) {
     element.querySelector("[data-mod-remove]")?.addEventListener("click", () => {
-      editModListDraft((draft) => draft.order.splice(position, 1));
+      editModListDraft((draft) => ZMModManager.removeDraftEntry(draft, position));
     });
   }
 
@@ -5135,6 +6630,205 @@
 
   let draggedModPosition = null;
   let workshopOnlyOpen = false;
+  let multiOptionsOpen = true;
+
+  function findOptionMetadata(payload, modId) {
+    const id = String(modId || "").trim().toLowerCase();
+    if (!id) {
+      return null;
+    }
+    const groups = Array.isArray(payload?.multiOptionGroups) ? payload.multiOptionGroups : [];
+    for (const group of groups) {
+      for (const option of group.options || []) {
+        if (String(option?.modId || "").trim().toLowerCase() === id) {
+          return { group, option };
+        }
+      }
+    }
+    return null;
+  }
+
+  function multiOptionState(option, payload) {
+    const originalEnabled = Boolean(option?.enabled);
+    if (!modListDraft) {
+      const position = originalEnabled
+        ? (Number(option?.index) || (ZMModManager.findOriginalModIndex(payload, option?.modId) + 1))
+        : 0;
+      return { enabled: originalEnabled, position, originalEnabled };
+    }
+    const originalIndex = ZMModManager.findOriginalModIndex(payload, option?.modId);
+    if (originalIndex >= 0) {
+      const position = modListDraft.order.indexOf(originalIndex);
+      return { enabled: position >= 0, position: position >= 0 ? position + 1 : 0, originalEnabled };
+    }
+    const addedIndex = ZMModManager.findAddedModIndex(modListDraft, option?.modId);
+    if (addedIndex >= 0) {
+      const token = -(addedIndex + 1);
+      const position = modListDraft.order.indexOf(token);
+      return { enabled: position >= 0, position: position >= 0 ? position + 1 : 0, originalEnabled };
+    }
+    return { enabled: false, position: 0, originalEnabled };
+  }
+
+  function toggleMultiOption(group, option) {
+    if (!lastModListPayload || !group || !option) {
+      return;
+    }
+    editModListDraft((draft) => {
+      const before = ZMModManager.isOptionEnabledInDraft(draft, lastModListPayload, option.modId);
+      ZMModManager.toggleOptionInDraft(draft, lastModListPayload, option.modId);
+      if (group.workshopId && !draft.workshopIds.includes(group.workshopId)) {
+        const after = ZMModManager.isOptionEnabledInDraft(draft, lastModListPayload, option.modId);
+        const workshopIndex = draft.addedWorkshopIds.indexOf(group.workshopId);
+        if (!before && after) {
+          if (workshopIndex < 0) {
+            draft.addedWorkshopIds.push(group.workshopId);
+          }
+        } else if (before && !after && workshopIndex >= 0) {
+          const stillEnabled = (group.options || []).some((entry) =>
+            ZMModManager.isOptionEnabledInDraft(draft, lastModListPayload, entry.modId));
+          if (!stillEnabled) {
+            draft.addedWorkshopIds.splice(workshopIndex, 1);
+          }
+        }
+      }
+    });
+  }
+
+  function renderMultiOptionGroups(payload) {
+    const host = document.getElementById("mod-multi-options");
+    if (!host) {
+      return;
+    }
+    const previousScroll = host.querySelector(".mod-multi-options-grid")?.scrollTop || 0;
+    host.replaceChildren();
+    const groups = Array.isArray(payload?.multiOptionGroups)
+      ? payload.multiOptionGroups.filter((group) => group && Array.isArray(group.options) && group.options.length > 1)
+      : [];
+    if (!groups.length) {
+      host.classList.add("hidden");
+      return;
+    }
+    host.classList.remove("hidden");
+
+    let totalOptions = 0;
+    let enabledTotal = 0;
+    const resolvedGroups = groups.map((group) => {
+      const options = group.options.map((option) => {
+        const state = multiOptionState(option, payload);
+        totalOptions++;
+        if (state.enabled) enabledTotal++;
+        return {
+          option,
+          ...state,
+          changed: state.enabled !== Boolean(option.enabled)
+        };
+      });
+      return { group, options };
+    });
+
+    const details = document.createElement("details");
+    details.className = "mod-multi-options-details";
+    details.open = multiOptionsOpen;
+    details.addEventListener("toggle", () => { multiOptionsOpen = details.open; });
+    const summary = document.createElement("summary");
+    summary.className = "mod-multi-options-summary";
+    const summaryTitle = document.createElement("strong");
+    summaryTitle.textContent = fillTemplate("mod.multiOptionsTitle", { count: groups.length });
+    const summaryHint = document.createElement("span");
+    summaryHint.className = "muted";
+    summaryHint.textContent = fillTemplate("mod.multiOptionsHint", {
+      options: totalOptions,
+      enabled: enabledTotal,
+      disabled: totalOptions - enabledTotal
+    });
+    summary.append(summaryTitle, summaryHint);
+    details.appendChild(summary);
+
+    const grid = document.createElement("div");
+    grid.className = "mod-multi-options-grid";
+    resolvedGroups.forEach(({ group, options }) => {
+      const card = document.createElement("section");
+      card.className = "mod-multi-option-group";
+      const head = document.createElement("div");
+      head.className = "mod-multi-option-head";
+      const name = document.createElement("strong");
+      name.className = "mod-multi-option-name";
+      name.textContent = group.name || tr("mod.unknown");
+      head.appendChild(name);
+      if (group.workshopId) {
+        const link = document.createElement("a");
+        link.href = "#";
+        link.className = "mod-multi-option-link";
+        link.textContent = `Workshop ${group.workshopId}`;
+        link.addEventListener("click", (event) => {
+          event.preventDefault();
+          if (group.steamUrl) sendToCSharp("open_url", { url: group.steamUrl });
+        });
+        head.appendChild(link);
+      }
+      const count = document.createElement("span");
+      count.className = "mod-multi-option-count muted";
+      const enabledCount = options.filter((entry) => entry.enabled).length;
+      count.textContent = fillTemplate("mod.multiOptionBadge", { enabled: enabledCount, count: options.length });
+      head.appendChild(count);
+      card.appendChild(head);
+
+      const list = document.createElement("div");
+      list.className = "mod-multi-option-list";
+      options.forEach(({ option, enabled, position, changed }) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = `mod-option-chip ${enabled ? "is-enabled" : "is-disabled"}${changed ? " is-pending" : ""}`;
+        chip.title = enabled ? tr("mod.multiOptionClickDisable") : tr("mod.multiOptionClickEnable");
+        chip.setAttribute("aria-pressed", enabled ? "true" : "false");
+        chip.addEventListener("click", () => toggleMultiOption(group, option));
+        const mark = document.createElement("span");
+        mark.className = "mod-option-mark";
+        mark.innerHTML = enabled ? svgIcon("circle-check") : `<span class="mod-option-dot"></span>`;
+        const main = document.createElement("div");
+        main.className = "mod-option-main";
+        const optionName = document.createElement("span");
+        optionName.className = "mod-option-name";
+        optionName.textContent = option.name || option.modId;
+        const code = document.createElement("code");
+        code.textContent = option.modId;
+        main.append(optionName, code);
+        const meta = document.createElement("span");
+        meta.className = "mod-option-meta";
+        const stateText = enabled
+          ? (position ? `#${position} ${tr("mod.multiOptionEnabled")}` : tr("mod.multiOptionEnabled"))
+          : tr("mod.multiOptionDisabled");
+        meta.textContent = changed
+          ? `${stateText} \u00b7 ${tr("mod.multiOptionPending")}`
+          : stateText;
+        chip.append(mark, main, meta);
+        list.appendChild(chip);
+      });
+      card.appendChild(list);
+      grid.appendChild(card);
+    });
+    details.appendChild(grid);
+    host.appendChild(details);
+    grid.scrollTop = previousScroll;
+  }
+
+  function modOptionBadge(mod, payload) {
+    const count = Number(mod?.optionCount || 0);
+    if (count <= 1) {
+      return "";
+    }
+    let enabled = Number(mod.enabledOptionCount || 0);
+    if (modListDraft) {
+      const groups = Array.isArray(payload?.multiOptionGroups) ? payload.multiOptionGroups : [];
+      const group = groups.find((entry) => String(entry?.workshopId || "") === String(mod.workshopId || ""));
+      if (group && Array.isArray(group.options)) {
+        enabled = group.options.filter((option) => multiOptionState(option, payload).enabled).length;
+      }
+    }
+    const text = fillTemplate("mod.multiOptionBadge", { enabled, count });
+    return `<span class="mod-pack-badge mod-option-badge" title="${escapeHtml(tr("mod.multiOptionBadgeHint"))}">${escapeHtml(text)}</span>`;
+  }
 
   // Rebuilding the list would jump back to its start.
   function renderModList(payload) {
@@ -5161,6 +6855,7 @@
     }
 
     if (!payload || payload.success === false) {
+      renderMultiOptionGroups(null);
       container.innerHTML = `<p class="muted">${escapeHtml(payload?.message || tr("mod.none"))}</p>`;
       if (stats) {
         stats.textContent = "";
@@ -5198,13 +6893,37 @@
       warningsEl.style.color = warningCount > 0 ? "var(--warning)" : "";
     }
 
+    renderMultiOptionGroups(payload);
+
     const isList = modViewMode === "list";
     container.className = isList ? "mod-tiles list-mode compact" : "mod-tiles tiles-mode";
     container.innerHTML = "";
 
     const allMods = Array.isArray(payload.mods) ? payload.mods : [];
+    const buildAddedModRow = (modId) => {
+      const found = findOptionMetadata(payload, modId);
+      const group = found?.group;
+      const option = found?.option;
+      const workshopId = String(group?.workshopId || "");
+      const optionCount = Array.isArray(group?.options) ? group.options.length : Number(option?.optionCount || 0);
+      return {
+        modId,
+        name: option?.name || modId,
+        workshopId,
+        status: workshopId ? "linked" : "local",
+        manualMapping: false,
+        steamUrl: group?.steamUrl || "",
+        optionCount,
+        enabledOptionCount: group && Array.isArray(group.options)
+          ? group.options.filter((entry) => multiOptionState(entry, payload).enabled).length
+          : 0,
+        pendingAdded: true
+      };
+    };
     const mods = modListDraft
-      ? modListDraft.order.map((index) => allMods[index]).filter(Boolean)
+      ? modListDraft.order.map((token) => token >= 0
+          ? allMods[token]
+          : buildAddedModRow((modListDraft.addedModIds || [])[-token - 1])).filter(Boolean)
       : allMods;
     if (!mods.length) {
       const empty = document.createElement("p");
@@ -5218,6 +6937,11 @@
       const modId = String(mod.modId || "");
       const badge = mod.manualMapping
         ? `<span class="mod-pack-badge">${tr("mod.statusManual")}</span>`
+        : "";
+      const optionBadge = modOptionBadge(mod, payload);
+      const pendingAdded = Boolean(mod.pendingAdded);
+      const pendingBadge = pendingAdded
+        ? `<span class="mod-pack-badge mod-pending-badge">${escapeHtml(tr("mod.multiOptionPendingAdded"))}</span>`
         : "";
       const unconfigured = mod.status === "unconfigured";
       const linkLabel = unconfigured
@@ -5242,11 +6966,14 @@
         if (mod.manualMapping) {
           row.classList.add("mod-row-bundle");
         }
+        if (pendingAdded) {
+          row.classList.add("mod-row-pending");
+        }
         const steamCell = `${statusNote}${steamLink || `<span class="muted mod-row-steam">${linkLabel}</span>`}`;
         row.innerHTML = `
           <div class="mod-row-main">
             <span class="mod-row-index">${svgIcon("grip-vertical")}#${position + 1}</span>
-            <span class="mod-row-title">${escapeHtml(title)}${badge}</span>
+            <span class="mod-row-title">${escapeHtml(title)}${badge}${optionBadge}${pendingBadge}</span>
             <span class="mod-row-workshop muted"><code>${escapeHtml(mod.workshopId || "–")}</code></span>
             <span class="mod-row-link">${steamCell}</span>
             ${modRowTools(position, mods.length, title)}
@@ -5270,11 +6997,14 @@
       if (mod.manualMapping) {
         card.classList.add("mod-card-pack");
       }
+      if (pendingAdded) {
+        card.classList.add("mod-card-pending");
+      }
       const steam = `${statusNote}${mod.steamUrl
         ? `<a href="#" class="steam-link">${tr("mod.openSteam")}</a>`
         : `<span class='muted'>${linkLabel}</span>`}`;
       card.innerHTML = `
-        <h4>#${position + 1} ${escapeHtml(title)}${badge}</h4>
+        <h4>#${position + 1} ${escapeHtml(title)}${badge}${optionBadge}${pendingBadge}</h4>
         <div class="muted mod-card-meta">${tr("mod.modId")}: <code>${escapeHtml(modId)}</code></div>
         <div class="muted mod-card-meta">${tr("mod.workshopId")}: <code>${escapeHtml(mod.workshopId || "–")}</code></div>
         <div class="mod-card-actions"><span>${steam}</span>${modRemoveButton(title)}</div>
@@ -5424,6 +7154,9 @@
       modListDraft = null;
       renderModList(lastModListPayload);
     });
+    document.getElementById("mod-health-check")?.addEventListener("click", requestModHealthCheck);
+    document.getElementById("mod-health-clear")?.addEventListener("click", clearModHealthPanel);
+    updateModHealthButton();
     setupModAddControls();
   }
 
@@ -6060,6 +7793,7 @@
   });
 
   function handleCSharpModListData(message) {
+    clearModHealthPanel();
     renderModList(message.payload);
     return;
   }
@@ -6139,7 +7873,7 @@
       message.payload?.file || "",
       message.payload?.total || 0,
       message.payload?.percent,
-      message.payload?.operation === "restore",
+      message.payload?.operation || "backup",
       message.payload?.cancellable !== false
     );
     return;
@@ -6157,6 +7891,16 @@
     const text = message.payload?.message
       || (cancelled ? tr("backup.cancelled") : (success ? tr("backup.created") : tr("backup.failed")));
     const outdatedWarning = Boolean(message.payload?.mayBeOutdated);
+    if (message.payload?.operation === "reset") {
+      resetMapBusy = false;
+      showToast(text, success, 9000);
+      sendToCSharp("get_reset_map_info");
+      if (success) {
+        sendToCSharp("list_backups");
+      }
+      updateResetMapButtons();
+      return;
+    }
     if (message.payload?.operation === "restore") {
       showToast(text, success, 9000);
       if (success) {
@@ -6176,6 +7920,11 @@
 
   function handleCSharpBackupList(message) {
     renderBackupList(message.payload);
+    return;
+  }
+
+  function handleCSharpResetMapInfo(message) {
+    renderResetMapInfo(message.payload || {});
     return;
   }
 
@@ -6539,6 +8288,7 @@
     ["scheduled_command_result", handleCSharpScheduledCommandResult],
     ["mod_list_loading", handleCSharpModListLoading],
     ["mod_list_scan_status", handleCSharpModListScanStatus],
+    ["mod_health_result", handleCSharpModHealthResult],
     ["mod_add_status", handleCSharpModAddStatus],
     ["mod_add_result", handleCSharpModAddResult],
     ["language_saved", handleCSharpLanguageSaved],
@@ -6547,6 +8297,11 @@
     ["backup_progress", handleCSharpBackupProgress],
     ["backup_result", handleCSharpBackupResult],
     ["backup_list", handleCSharpBackupList],
+    ["reset_map_info", handleCSharpResetMapInfo],
+    ["map_reload_info", handleCSharpMapReloadInfo],
+    ["map_reload_preview", handleCSharpMapReloadPreview],
+    ["map_reload_result", handleCSharpMapReloadResult],
+    ["map_reload_backup_deleted", handleCSharpMapReloadBackupDeleted],
     ["broadcast_status", handleCSharpBroadcastStatus],
     ["broadcast_send_result", handleCSharpBroadcastSendResult],
     ["backup_schedule_status", handleCSharpBackupScheduleStatus],

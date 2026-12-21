@@ -86,6 +86,7 @@ public partial class MainForm : Form
     private int? _lastDiscordCustomHour;
     private bool _backupInProgress;
     private bool _backupRestoreInFlight;
+    private bool _worldResetInFlight;
     private CancellationTokenSource? _backupCts;
     private readonly HashSet<int> _broadcastInFlight = new();
     private LogAnalyzeSession? _logSession;
@@ -494,6 +495,10 @@ public partial class MainForm : Form
                     _ = HandleGetModListAsync();
                     break;
 
+                case "check_mod_health":
+                    _ = HandleCheckModHealthAsync();
+                    break;
+
                 case "select_workshop_folder":
                     HandleSelectWorkshopFolder();
                     break;
@@ -590,6 +595,37 @@ public partial class MainForm : Form
 
                 case "list_backups":
                     HandleListBackups();
+                    break;
+
+                case "get_reset_map_info":
+                    HandleGetResetMapInfo();
+                    break;
+
+                case "reset_map":
+                    _ = HandleResetMapAsync(
+                        ReadJsonString(message.Data, "mode"),
+                        backupFirst: ReadSteamCmdFlag(message.Data, "backupFirst"),
+                        startAfter: ReadSteamCmdFlag(message.Data, "startAfter"));
+                    break;
+
+                case "get_map_reload_info":
+                    HandleGetMapReloadInfo();
+                    break;
+
+                case "preview_map_reload":
+                    HandlePreviewMapReload(message.Data);
+                    break;
+
+                case "apply_map_reload":
+                    _ = HandleApplyMapReloadAsync(message.Data);
+                    break;
+
+                case "delete_map_reload_backup":
+                    HandleDeleteMapReloadBackup(message.Data);
+                    break;
+
+                case "release_map_reload_cache":
+                    HandleReleaseMapReloadCache();
                     break;
 
                 case "save_backup_retention":

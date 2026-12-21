@@ -110,6 +110,71 @@ public partial class MainForm
         }
     }
 
+    private async Task HandleCheckModHealthAsync()
+    {
+        try
+        {
+            string? path = _config.LastIniFilePath;
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            {
+                SendToWeb("mod_health_result", new
+                {
+                    success = false,
+                    message = Ui("config.noIniLoaded")
+                });
+                return;
+            }
+
+            string? steamCmdPath = _lastResolvedSteamCmdPath;
+            AppConfig configSnapshot = _config;
+            ModHealthReport report = await Task.Run(() =>
+            {
+                (List<string> workshopIds, List<string> modIds) =
+                    IniManager.ParseModLists(IniManager.ReadIni(path));
+                ModWorkshopScanResult scan = ModWorkshopScanner.Scan(configSnapshot, steamCmdPath);
+                return ModHealthChecker.Check(workshopIds, modIds, scan);
+            });
+
+            SendToWeb("mod_health_result", new
+            {
+                success = report.Success,
+                message = report.Message,
+                serverBuild = report.ServerBuild,
+                checkedMods = report.CheckedMods,
+                checkedWorkshopItems = report.CheckedWorkshopItems,
+                errorCount = report.ErrorCount,
+                warningCount = report.WarningCount,
+                categoryCounts = report.CategoryCounts,
+                issues = report.Issues.Select(issue => new
+                {
+                    category = issue.Category,
+                    severity = issue.Severity,
+                    title = issue.Title,
+                    detail = issue.Detail,
+                    suggestion = issue.Suggestion,
+                    modIds = issue.ModIds,
+                    modNames = issue.ModNames,
+                    moveModId = issue.MoveModId,
+                    moveBeforeModId = issue.MoveBeforeModId,
+                    workshopIds = issue.WorkshopIds,
+                    links = issue.Links.Select(link => new
+                    {
+                        label = link.Label,
+                        url = link.Url
+                    }).ToArray()
+                }).ToArray()
+            });
+        }
+        catch (Exception ex)
+        {
+            SendToWeb("mod_health_result", new
+            {
+                success = false,
+                message = ex.Message
+            });
+        }
+    }
+
     private void SendModListPayload(
         string path,
         IReadOnlyList<string> workshopIds,
@@ -140,6 +205,7 @@ public partial class MainForm
                 row.Status is "unknown" or "ambiguous"),
             mappings = mappings.Select(ManualModMappingHelper.ToUiPayload),
             mods = presentation.Rows.Select(ModListPresenter.ToUiPayload),
+            multiOptionGroups = presentation.MultiOptionGroups.Select(ModListPresenter.ToUiPayload),
             workshopOnly = presentation.WorkshopOnly.Select(ModListPresenter.ToUiPayload),
             scanRoots = scan.ScannedRoots,
             warningCount = presentation.Warnings.Count
@@ -826,7 +892,8 @@ public partial class MainForm
                     updatedMods: updated,
                     countdownOverride: null,
                     skipCountdown: false,
-                    pendingState: check);
+                    pendingState: check,
+                    updatedModDetails: check.UpdatedMods);
             }
             else
             {
@@ -1222,8 +1289,26 @@ public partial class MainForm
             Read<string[]>("workshopIds"),
             Read<string[]>("modIds"),
             Read<int[]>("order"),
-            Read<string[]>("removeWorkshopIds"));
+            Read<string[]>("removeWorkshopIds"),
+            ReadModListOptionalStringArray(data, "addedModIds"),
+            ReadModListOptionalStringArray(data, "addedWorkshopIds"));
     });
+
+    private static string[] ReadModListOptionalStringArray(JsonElement data, string name)
+    {
+        if (data.ValueKind != JsonValueKind.Object
+            || !data.TryGetProperty(name, out JsonElement value)
+            || value.ValueKind != JsonValueKind.Array)
+        {
+            return Array.Empty<string>();
+        }
+
+        return value.EnumerateArray()
+            .Where(item => item.ValueKind == JsonValueKind.String)
+            .Select(item => (item.GetString() ?? "").Trim())
+            .Where(item => item.Length > 0)
+            .ToArray();
+    }
 
     /// <summary>Runs a change of the server.ini mod lists that the page asked for and reloads the list.</summary>
     private void ChangeModList(JsonElement data, Action<string> change)
@@ -1377,8 +1462,12 @@ public partial class MainForm
         IReadOnlyList<string> updatedMods,
         TimeSpan? countdownOverride,
         bool skipCountdown,
-        ModUpdateChecker.ModUpdateCheckResult? pendingState = null)
+        ModUpdateChecker.ModUpdateCheckResult? pendingState = null,
+        IReadOnlyList<ModUpdateInfo>? updatedModDetails = null)
     {
+        StatsRestartMod[] restartMods = (updatedModDetails ?? Array.Empty<ModUpdateInfo>())
+            .Select(mod => new StatsRestartMod(mod.WorkshopId, mod.Name))
+            .ToArray();
         string? batPath = ResolveStartBatPath();
         if (batPath is null)
         {
@@ -1454,7 +1543,7 @@ public partial class MainForm
                     _restartInProgress = true;
                     try
                     {
-                        await RunCleanSaveQuitStartAsync(batPath, ct, RestartReasons.ModUpdate);
+                        await RunCleanSaveQuitStartAsync(batPath, ct, RestartReasons.ModUpdate, restartMods);
                     }
                     finally
                     {

@@ -123,7 +123,7 @@ public static class BackupRestorer
         finally
         {
             if (!keepStaging)
-                TryDeleteDirectory(staging);
+                SafeDirectory.TryDelete(staging);
         }
     }
 
@@ -313,16 +313,4 @@ public static class BackupRestorer
         }
     }
 
-    private static void TryDeleteDirectory(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
-        }
-        catch
-        {
-            // Leftover staging files are harmless and outside Server/Saves.
-        }
-    }
 }

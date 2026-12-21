@@ -8,6 +8,8 @@ static class Program
     [STAThread]
     static void Main()
     {
+        // Remove any map background cache left behind by a previous run before the UI starts.
+        MapReloadManager.ClearBackgroundCache();
         string[] args = Environment.GetCommandLineArgs();
         if (args.Any(a => string.Equals(a, "--selftest-mod-updates", StringComparison.OrdinalIgnoreCase)))
         {
