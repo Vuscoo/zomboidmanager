@@ -1,5 +1,64 @@
 # Changelog
 
+## v1.2.14 (unreleased)
+
+### Improved
+- **Load order results first and one-click fix** — Mod Health Check now shows **Load order** above **Malformed mods and config**, and each load-order finding has a **Fix → Move above** button on the right that stages the reorder in the mod-list draft, highlighted yellow until **Save settings** is pressed.
+
+## v1.2.13 (unreleased)
+
+### Improved
+- **Smarter unsupported Mod ID suggestions** — Mod Health Check now scans the affected mod's Lua files for `ModStorage` / `getModStorage` / `getFileReader` / `getFileWriter` usage. When none is found, the suggestion says the warning is safe to ignore as long as the mod does not use ModStorage; when usage is found, it flags the broken storage feature as a real problem.
+
+## v1.2.12 (unreleased)
+
+### Improved
+- **Mod health check fixes use the mod-list draft** — choosing which conflicting mod to keep now stages the change instead of saving immediately, so choosing a resolution no longer fails while the server is running. The edited conflict card and resolve dropdown are highlighted yellow with a **Pending save** badge, edited state appears in the **Save settings** bar above the health results, and a failed save keeps the yellow draft.
+
+## v1.2.11 (unreleased)
+
+### New
+- **Resolve conflict option in Mod health check** — conflict findings now have a **Resolve** dropdown on the right where you can choose which of the conflicting mods to keep enabled. The other conflicting Mod IDs are removed from `Mods=` through the guarded INI patcher, and the health report refreshes afterwards.
+
+## v1.2.10 (unreleased)
+
+### Improved
+- **Enable or disable multi-option mods with a click** — option entries in the multi-option summary can now be toggled directly. Pending changes are highlighted in yellow, newly enabled mods appear in the mods list with a **Pending add** badge, and nothing is written until **Save mod list** is pressed.
+
+## v1.2.9 (unreleased)
+
+### New
+- **Multi-option mods summary** — the Mod Manager now breaks out Workshop packages that contain more than one Mod ID option in an expanded list above the mods list. Every option is shown with its name, Mod ID, load position and whether it is enabled, and rows belonging to those packages get an option-count badge.
+
+## v1.2.8 (unreleased)
+
+### New
+- **Mod health check** — the Mod Manager now has a **Check mod health** button that checks the enabled `Mods=` and `WorkshopItems=` lists against the installed mod metadata. Results are grouped into missing required libraries, conflict groups, malformed mods and config, load order, and version/build compatibility. Each issue includes a repair suggestion and Workshop links where available.
+
+## v1.2.7 (unreleased)
+
+### Improved
+- **Saved-chunk indicators in Map Reloader** — chunks that already have saved data are tinted and outlined green in the chunk view, and cells containing any saved chunks get a green tint and outline in the world view. The preview tooltip shows the saved count/status, and a compact legend under the toolbar explains the green, purple and orange colors.
+- **Clearer empty-selection preview** — when a selection has no saved chunks yet, the preview now says it is already fresh and will generate on first visit instead of implying the reset failed.
+
+## v1.2.6 (unreleased)
+
+### Improved
+- **Sharper Map Reloader background** — the world map is now cached at up to 8192×6655 pixels (about 8 MB, near the source map's native 10234×8314) instead of 1600 pixels, and loaded from a local file URL instead of an embedded base64 payload.
+- **Map cache cleanup** — only one active background image is kept; stale copies are removed automatically, the cache is deleted when leaving the Map Reloader, and any leftover cache is cleared on manager startup.
+
+## v1.2.5 (unreleased)
+
+### New
+- **Map Reloader vehicle regeneration** — vehicles in reloaded chunks are now removed from `vehicles.db` as part of the patch, so those chunks spawn fresh vehicles when regenerated. The preview, confirmation and result show the vehicle count. Untouched chunks keep their vehicles.
+- **Map Reloader select-all and zoom** — added **Select all**, **Deselect all**, whole-cell shortcuts in chunk view, plus **Zoom in/out/reset** buttons, mouse-wheel zoom and right-drag pan on the world map.
+
+## v1.2.4 (unreleased)
+
+### New
+- **Map Reloader** — Tools now includes a map selector for Build 42 saves. Pick whole cells in the world view, then double-click a cell to paint individual 8×8-tile chunks. Choose **Reload selected sections** or **Reload everything except selected sections**. Before patching, the manager creates a full save backup (with a delete button and confirmation in the tool), saves and stops the server, moves the selected chunk data out of the save, and restarts the server so only those sections regenerate. Cell-level zombie/animal population is reset only for fully selected cells.
+- **Mod map placement view** — the Map Reloader overlays map mod terrain cells on the world map, lists each map's cell range and base-map overlap, and flags cell-level conflicts between map mods.
+
 ## v1.2.3 (unreleased)
 
 ### Improved
@@ -30,6 +89,15 @@ Know who plays on your server, find the cause of a crash, and let the manager wo
 
 ### Fixed
 - **Mod IDs from the Workshop description** — the manager did not read the description that Steam sends, so it could not suggest Mod IDs for mods that are not installed yet. It does now
+## Custom fork v1.2.3 (unreleased)
+
+### New
+- **Updated mods in Statistics** — every mod-update restart in the restart history now lists the Workshop items that were updated, each as a link to its Steam Workshop page so patch notes are one click away. Older restarts recorded before this update show that the mod names were not recorded.
+
+## Custom fork v1.2.2 (unreleased)
+
+### New
+- **Reset & regenerate map** — the Tools tab has a Reset Map tool that deletes the current world save and lets the server generate a fresh world on the next start with the current mods and settings. Choose a completely fresh start (new characters) or keep characters from `players.db`. The server is saved and stopped first when needed; a safety backup is offered before anything is deleted, and the server can start again automatically. Server configuration, player accounts, whitelist and bans stay.
 
 ## v1.2.1 — 2026-12-15
 

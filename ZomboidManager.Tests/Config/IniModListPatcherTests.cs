@@ -55,6 +55,41 @@ public class IniModListPatcherTests : IDisposable
     }
 
     [Fact]
+    public void Rearrange_AddsNewModsAndWorkshopItemsAtRequestedPositions()
+    {
+        string path = WriteIni("Mods=A;B\nWorkshopItems=111\nOther=keep\n");
+
+        string? backup = IniModListPatcher.Rearrange(
+            path,
+            ["111"],
+            ["A", "B"],
+            [0, -1, 1],
+            [],
+            ["C"],
+            ["222"]);
+
+        Assert.NotNull(backup);
+        Assert.Equal(
+            "Mods=A;C;B\nWorkshopItems=111;222\nOther=keep\n",
+            File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Rearrange_RejectsInvalidAddedEntriesWithoutWriting()
+    {
+        string content = "Mods=A\nWorkshopItems=111\n";
+        string path = WriteIni(content);
+
+        Assert.Throws<ArgumentException>(() =>
+            IniModListPatcher.Rearrange(path, ["111"], ["A"], [-2], [], ["C"]));
+        Assert.Throws<ArgumentException>(() =>
+            IniModListPatcher.Rearrange(path, ["111"], ["A"], [-1], [], ["Bad;Mod"]));
+
+        Assert.Equal(content, File.ReadAllText(path));
+        Assert.False(File.Exists(path + ".bak"));
+    }
+
+    [Fact]
     public void Rearrange_DoesNotWrite_WhenNothingChangesOrTheListIsOutdated()
     {
         string path = WriteIni("Mods=A;B\nWorkshopItems=111\n");
