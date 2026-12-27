@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3.0 (unreleased)
+## v1.3.0 — 2026-12-28
 
 Refresh parts of your map or the whole world, and find mod problems before your players do. Most of this release was contributed by [Durama](https://github.com/Durama).
 

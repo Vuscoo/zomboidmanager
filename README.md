@@ -67,10 +67,17 @@
 - Manual, weekly, or one-time backups, also while the server is running
 - Restore from inside the app. Your current state is saved first
 - Old backups can be deleted automatically
-- Reset the whole map for a fresh start, with an optional backup and the choice to keep all characters
-- **Map Reloader**: regenerate only the cells or chunks you select, or everything except them. A full backup is always created first
 
 ![Backup Manager with the backup list and schedule](.github/assets/05-backups.png)
+
+### World and map
+
+- **Map Reloader**: regenerate only the cells or chunks you select, or everything except them. A full backup is always created first
+- Reset the whole map for a fresh start, with an optional backup and the choice to keep all characters
+
+![Map Reloader with three selected cells in Muldraugh](.github/assets/06-map-reloader.png)
+
+![Reset & Regenerate Map with the choice to keep characters](.github/assets/09-reset-map.png)
 
 ### Mods and configuration
 
@@ -82,6 +89,8 @@
 - Update the dedicated server with SteamCMD, with an optional backup and player warning first
 
 ![Mod Manager with the mod list](.github/assets/03-mod-manager.png)
+
+![Mod health check with a missing mod, a conflict, and a wrong load order](.github/assets/07-mod-health.png)
 
 ![Sandbox settings in the config editor](.github/assets/04-config.png)
 
