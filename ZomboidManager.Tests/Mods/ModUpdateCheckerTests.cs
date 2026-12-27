@@ -35,6 +35,30 @@ public class ModUpdateCheckerTests : IDisposable
     }
 
     [Fact]
+    public void CheckResult_ExposesStructuredUpdatedModsInOrder()
+    {
+        var store = new ModUpdateStateStore(_statePath);
+        var result = new ModUpdateChecker.ModUpdateCheckResult(
+            new[] { "Some Mod", "RV Military" },
+            new[] { "111", "222" },
+            new[] { "111", "222" },
+            new Dictionary<string, long> { ["111"] = 200, ["222"] = 300 },
+            store);
+
+        Assert.Collection(result.UpdatedMods,
+            mod =>
+            {
+                Assert.Equal("111", mod.WorkshopId);
+                Assert.Equal("Some Mod", mod.Name);
+            },
+            mod =>
+            {
+                Assert.Equal("222", mod.WorkshopId);
+                Assert.Equal("RV Military", mod.Name);
+            });
+    }
+
+    [Fact]
     public void CheckResult_CommitsOnlyToTheProvidedStore()
     {
         var store = new ModUpdateStateStore(_statePath);

@@ -51,7 +51,7 @@ public partial class MainForm
             SendToWeb("backup_result", new
             {
                 success = false,
-                message = Ui("backup.alreadyRunning")
+                message = Ui(_worldResetInFlight ? "reset.inProgress" : "backup.alreadyRunning")
             });
             return false;
         }
@@ -243,20 +243,11 @@ public partial class MainForm
         }
 
         void PushProgress(bool active, BackupProgressUpdate? update, bool cancellable) =>
-            SendToWeb("backup_progress", new
-            {
-                operation = "restore",
-                active,
-                done = update?.Done ?? 0,
-                total = update?.Total ?? 0,
-                percent = update?.Percent ?? 0,
-                file = update?.CurrentFile ?? "",
-                cancellable
-            });
+            SendBackupProgress("restore", active, update, cancellable);
 
         if (_backupInProgress)
         {
-            Reply(false, Ui(_backupRestoreInFlight ? "backup.restoreRunning" : "backup.alreadyRunning"));
+            Reply(false, Ui(_worldResetInFlight ? "reset.inProgress" : (_backupRestoreInFlight ? "backup.restoreRunning" : "backup.alreadyRunning")));
             return;
         }
 
@@ -401,6 +392,39 @@ public partial class MainForm
 
         if (startServer)
             HandleStartServer();
+    }
+
+    private void SendBackupProgress(
+        string? operation,
+        bool active,
+        BackupProgressUpdate? update,
+        bool cancellable,
+        string? phase = null)
+    {
+        if (string.IsNullOrEmpty(operation))
+        {
+            SendToWeb("backup_progress", new
+            {
+                active,
+                done = update?.Done ?? 0,
+                total = update?.Total ?? 0,
+                percent = update?.Percent ?? 0,
+                file = phase ?? update?.CurrentFile ?? "",
+                cancellable
+            });
+            return;
+        }
+
+        SendToWeb("backup_progress", new
+        {
+            operation,
+            active,
+            done = update?.Done ?? 0,
+            total = update?.Total ?? 0,
+            percent = update?.Percent ?? 0,
+            file = phase ?? update?.CurrentFile ?? "",
+            cancellable
+        });
     }
 
     private static AppConfig CloneConfigForBackup(AppConfig source) => new()

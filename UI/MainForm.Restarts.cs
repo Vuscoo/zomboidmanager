@@ -253,7 +253,8 @@ public partial class MainForm
     private async Task RunCleanSaveQuitStartAsync(
         string batPath,
         CancellationToken ct = default,
-        string? restartReason = null)
+        string? restartReason = null,
+        IReadOnlyList<StatsRestartMod>? restartMods = null)
     {
         void Mirror(string text)
         {
@@ -361,7 +362,7 @@ public partial class MainForm
         {
             try
             {
-                _statsHistory.AddRestart(DateTime.UtcNow, restartReason);
+                _statsHistory.AddRestart(DateTime.UtcNow, restartReason, restartMods);
             }
             catch
             {

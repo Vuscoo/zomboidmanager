@@ -873,6 +873,22 @@
               <h3 data-i18n="tools.backup">Backup Manager</h3>
               <p data-i18n="tools.backupDesc">Date-sorted backups of important server files</p>
             </div>
+            <div class="tool-card" id="tool-reset-map" onclick="openResetMapTool()">
+              <div class="tool-card-top">
+                <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg></span>
+                <span class="tool-card-arrow" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+              </div>
+              <h3 data-i18n="tools.resetMap">Reset Map</h3>
+              <p data-i18n="tools.resetMapDesc">Delete the save and let the server generate a fresh world</p>
+            </div>
+            <div class="tool-card" id="tool-map-reload" onclick="openMapReloadTool()">
+              <div class="tool-card-top">
+                <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-map"></use></svg></span>
+                <span class="tool-card-arrow" aria-hidden="true"><svg class="icon"><use href="#i-chevron-right"></use></svg></span>
+              </div>
+              <h3 data-i18n="tools.mapReload">Map Reloader</h3>
+              <p data-i18n="tools.mapReloadDesc">Regenerate selected map chunks and compare mod map placement</p>
+            </div>
             <div class="tool-card" onclick="openBroadcastTool()">
               <div class="tool-card-top">
                 <span class="tool-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-megaphone"></use></svg></span>
@@ -944,6 +960,10 @@
                 <button class="btn secondary" type="button" id="mod-view-tiles" data-i18n="mod.tiles">Tiles</button>
                 <button class="btn secondary" type="button" id="mod-view-list" data-i18n="mod.list">List</button>
                 <button class="btn secondary" type="button" id="mod-locate-workshop" data-i18n="mod.locateWorkshop">Locate Workshop folder</button>
+                <button class="btn secondary" type="button" id="mod-health-check">
+                  <svg class="icon" aria-hidden="true"><use href="#i-circle-check"></use></svg>
+                  <span data-i18n="modHealth.check">Check mod health</span>
+                </button>
                 <button class="btn secondary" type="button" onclick="sendToCSharp('get_mod_list')">
                   <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
                   <span data-i18n="mod.refresh">Refresh</span>
@@ -974,7 +994,6 @@
             <div id="mod-check" class="mod-check hidden" role="status"></div>
             <div id="mod-list-stats" class="muted mod-list-stats"></div>
             <div id="mod-list-warnings" class="mod-list-warnings"></div>
-            <div id="mod-list-scan-status" class="muted mod-list-scan-status"></div>
             <div id="mod-draft-bar" class="mod-draft-bar hidden">
               <div>
                 <strong id="mod-draft-summary"></strong>
@@ -983,11 +1002,23 @@
               <div class="button-row" style="margin:0">
                 <button class="btn" type="button" id="mod-draft-save">
                   <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>
-                  <span data-i18n="modList.save">Save mod list</span>
+                  <span data-i18n="modList.save">Save settings</span>
                 </button>
                 <button class="btn secondary" type="button" id="mod-draft-discard" data-i18n="modList.discard">Discard</button>
               </div>
             </div>
+            <div id="mod-health-panel" class="mod-health-panel hidden">
+              <div class="mod-health-head">
+                <div>
+                  <strong data-i18n="modHealth.title">Mod health check</strong>
+                  <div id="mod-health-summary" class="muted mod-health-summary"></div>
+                </div>
+                <button class="btn secondary btn-sm" type="button" id="mod-health-clear" data-i18n="modHealth.clear">Clear</button>
+              </div>
+              <div id="mod-health-body" class="mod-health-body"></div>
+            </div>
+            <div id="mod-list-scan-status" class="muted mod-list-scan-status"></div>
+            <div id="mod-multi-options" class="mod-multi-options hidden"></div>
             <div id="mod-list-scroll" class="mod-list-scroll">
               <div id="mod-list-container" class="mod-tiles list-mode compact"></div>
             </div>
@@ -1092,6 +1123,145 @@
                   <span data-i18n="backup.keepSave">Save</span>
                 </button>
               </div>
+            </div>
+          </div>
+
+          <div id="reset-map-panel" class="card hidden">
+            <div class="button-row" style="justify-content: space-between; align-items: center;">
+              <div>
+                <h3 style="margin:0">
+                  <svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg>
+                  <span data-i18n="reset.title">Reset &amp; Regenerate Map</span>
+                </h3>
+                <p class="muted" style="margin:4px 0 0" data-i18n="reset.hint">Deletes the current world save so the server generates a fresh map on the next start. Mods, settings and server accounts stay.</p>
+              </div>
+              <div class="button-row" style="margin:0">
+                <button class="btn secondary" type="button" onclick="sendToCSharp('get_reset_map_info')">
+                  <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+                  <span data-i18n="reset.refresh">Refresh</span>
+                </button>
+                <button class="btn secondary" type="button" onclick="closeResetMapTool()">
+                  <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                  <span data-i18n="reset.close">Close</span>
+                </button>
+              </div>
+            </div>
+            <div id="reset-map-info" class="reset-map-info" style="margin-top:16px"></div>
+            <div class="reset-map-warning" style="margin-top:16px">
+              <strong data-i18n="reset.warningTitle">This cannot be undone</strong>
+              <p class="muted" data-i18n="reset.warning">The current world is permanently deleted and generated again from scratch on the next server start with the current mods and settings. Player accounts, whitelist, bans and server configuration stay. Creating a safety backup first is strongly recommended.</p>
+            </div>
+            <div class="settings-section" style="margin-top:20px">
+              <h4 data-i18n="reset.modeTitle">What should be reset?</h4>
+              <label class="reset-mode-option">
+                <input type="radio" name="reset-mode" id="reset-mode-full" value="full" checked />
+                <span>
+                  <strong data-i18n="reset.modeFull">Fresh world and new characters</strong>
+                  <small data-i18n="reset.modeFullHint">Deletes the whole world save. Players create new characters; accounts, whitelist and bans stay.</small>
+                </span>
+              </label>
+              <label class="reset-mode-option">
+                <input type="radio" name="reset-mode" id="reset-mode-keep-players" value="keepPlayers" />
+                <span>
+                  <strong data-i18n="reset.modeKeepPlayers">Fresh world, keep characters</strong>
+                  <small data-i18n="reset.modeKeepPlayersHint">Deletes map and world state but keeps players.db. Characters keep their names, skills and inventory.</small>
+                </span>
+              </label>
+              <p id="reset-keep-players-note" class="muted hidden" style="margin:8px 0 0" data-i18n="reset.keepPlayersNoDb">players.db was not found in this save, so there are no characters to keep.</p>
+            </div>
+            <div class="button-row" style="margin-top:20px; align-items:center; gap:12px;">
+              <button class="btn danger" type="button" id="reset-map-start" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg>
+                <span data-i18n="reset.resetButton">Reset &amp; regenerate map</span>
+              </button>
+              <span id="reset-map-status" class="muted"></span>
+            </div>
+          </div>
+
+          <div id="map-reload-panel" class="card hidden">
+            <div class="button-row" style="justify-content: space-between; align-items: center;">
+              <div>
+                <h3 style="margin:0">
+                  <svg class="icon" aria-hidden="true"><use href="#i-map"></use></svg>
+                  <span data-i18n="mapReload.title">Map Reloader</span>
+                </h3>
+                <p class="muted" style="margin:4px 0 0" data-i18n="mapReload.hint">Regenerate only the map chunks you select. A full save backup is created first; the server is saved, stopped, patched and restarted automatically.</p>
+              </div>
+              <div class="button-row" style="margin:0">
+                <button class="btn secondary" type="button" onclick="sendToCSharp('get_map_reload_info')">
+                  <svg class="icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+                  <span data-i18n="mapReload.refresh">Refresh</span>
+                </button>
+                <button class="btn secondary" type="button" onclick="closeMapReloadTool()">
+                  <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+                  <span data-i18n="mapReload.close">Close</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="map-reload-info" class="reset-map-info" style="margin-top:16px"></div>
+
+            <div class="map-reload-controls">
+              <label class="checkbox-row"><input type="radio" name="map-reload-mode" value="selected" checked /> <span data-i18n="mapReload.modeSelected">Reload selected sections</span></label>
+              <label class="checkbox-row"><input type="radio" name="map-reload-mode" value="except" /> <span data-i18n="mapReload.modeExcept">Reload everything except selected sections</span></label>
+            </div>
+
+            <div class="map-reload-viewbar">
+              <div>
+                <strong id="map-reload-view-title" data-i18n="mapReload.worldView">World view - click or drag cells to select; double-click a cell to edit its chunks</strong>
+                <div id="map-reload-hover" class="muted map-reload-hover"></div>
+              </div>
+              <div class="button-row" style="margin:0">
+                <span id="map-reload-zoom-controls" class="button-row" style="margin:0; gap:6px; align-items:center;">
+                  <button class="btn secondary btn-sm" type="button" id="map-reload-zoom-out" aria-label="Zoom out" data-i18n-aria-label="mapReload.zoomOut">−</button>
+                  <span id="map-reload-zoom-label" class="muted map-reload-zoom-label">100%</span>
+                  <button class="btn secondary btn-sm" type="button" id="map-reload-zoom-in" aria-label="Zoom in" data-i18n-aria-label="mapReload.zoomIn">+</button>
+                  <button class="btn secondary btn-sm" type="button" id="map-reload-zoom-reset" data-i18n="mapReload.zoomReset">Reset</button>
+                </span>
+                <button class="btn secondary" type="button" id="map-reload-select-all" data-i18n="mapReload.selectAll">Select all</button>
+                <button class="btn secondary" type="button" id="map-reload-deselect-all" data-i18n="mapReload.deselectAll">Deselect all</button>
+                <button class="btn secondary hidden" type="button" id="map-reload-cell-select" data-i18n="mapReload.selectCell">Select cell</button>
+                <button class="btn secondary hidden" type="button" id="map-reload-cell-clear" data-i18n="mapReload.clearCell">Clear cell</button>
+                <button class="btn secondary hidden" type="button" id="map-reload-back" data-i18n="mapReload.backToWorld">Back to world</button>
+                <button class="btn secondary" type="button" id="map-reload-clear" data-i18n="mapReload.clear">Clear selection</button>
+              </div>
+            </div>
+            <div class="map-reload-legend" aria-hidden="true">
+              <span class="map-reload-legend-item"><span class="map-reload-legend-swatch map-reload-legend-saved"></span><span id="map-reload-legend-saved">Green = cell has saved chunks</span></span>
+              <span class="map-reload-legend-item"><span class="map-reload-legend-swatch map-reload-legend-selected"></span><span data-i18n="mapReload.legendSelected">Purple = selected</span></span>
+              <span class="map-reload-legend-item"><span class="map-reload-legend-swatch map-reload-legend-partial"></span><span data-i18n="mapReload.legendPartial">Orange = partial cell selection</span></span>
+            </div>
+            <div class="map-reload-canvas-wrap">
+              <canvas id="map-reload-canvas" class="map-reload-canvas" width="900" height="620"></canvas>
+              <div id="map-reload-loading" class="map-reload-loading hidden" data-i18n="mapReload.loading">Scanning maps and save data…</div>
+            </div>
+
+            <div class="map-reload-footer">
+              <div>
+                <div id="map-reload-selection" class="map-reload-selection" data-i18n="mapReload.fill">Select sections on the map.</div>
+                <div id="map-reload-preview" class="muted map-reload-preview"></div>
+              </div>
+              <button class="btn danger" type="button" id="map-reload-apply" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#i-rotate-ccw"></use></svg>
+                <span data-i18n="mapReload.apply">Apply map reload</span>
+              </button>
+            </div>
+
+            <div class="reset-map-warning" style="margin-top:16px">
+              <strong data-i18n="mapReload.warningTitle">Selected chunks are reset to fresh map state</strong>
+              <p class="muted" data-i18n="mapReload.warning">Buildings, bases, loot, vehicles, blood, corpses and player edits in selected chunks are lost and regenerate from the current map and mods. A full save backup is always created first. Cell-level zombie/animal population is reset only for cells where every chunk is selected.</p>
+            </div>
+
+            <div class="settings-section" style="margin-top:20px">
+              <h4 data-i18n="mapReload.sourcesTitle">Mod map placement</h4>
+              <p class="muted" style="margin:0 0 10px" data-i18n="mapReload.sourcesHint">Colored outlines on the map show where map mods add terrain cells. Overlapping mod cells are listed as conflicts; overlaying the base map is normal.</p>
+              <div id="map-reload-sources" class="map-reload-sources"></div>
+            </div>
+
+            <div class="settings-section" style="margin-top:20px">
+              <h4 data-i18n="mapReload.backupsTitle">Map reload backups</h4>
+              <p class="muted" style="margin:0 0 10px" data-i18n="mapReload.backupsHint">Full save backups created before each map reload. Restore them from Backup Manager or delete them here.</p>
+              <div id="map-reload-backups" class="map-reload-backups"></div>
             </div>
           </div>
 

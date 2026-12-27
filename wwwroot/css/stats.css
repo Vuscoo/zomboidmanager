@@ -450,6 +450,51 @@
   background: var(--surface-tint);
 }
 
+.stats-restart-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stats-restart-mods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.stats-mod-link,
+.stats-mod-name {
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.stats-mod-link {
+  color: var(--accent-icon);
+  text-decoration: none;
+}
+
+.stats-mod-link:hover {
+  color: var(--accent-link-hover);
+  text-decoration: underline;
+}
+
+.stats-mod-link::after {
+  content: " \2197";
+  font-size: var(--text-xs);
+}
+
+.stats-mod-name {
+  color: var(--text-secondary);
+}
+
+.stats-restart-mods-note {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
 .stats-restart-reason {
   font-size: var(--text-md);
   font-weight: 600;

@@ -232,6 +232,73 @@ public class ModListPresenterTests
     }
 
     [Fact]
+    public void Build_BreaksOutPackagesWithMultipleOptionsAndMarksEnabledState()
+    {
+        var scan = new ModWorkshopScanResult(new[]
+        {
+            Candidate("PackBase", "111", "Pack Base"),
+            Candidate("PackOption", "111", "Pack Option"),
+            Candidate("PackExtra", "111", "Pack Extra"),
+            Candidate("Solo", "222", "Solo Mod")
+        });
+
+        ModListPresentation result = ModListPresenter.Build(
+            new[] { "111", "222" },
+            new[] { "PackOption", "Solo", "PackBase" },
+            scan,
+            Array.Empty<ManualModMapping>());
+
+        ModListMultiOptionGroup group = Assert.Single(result.MultiOptionGroups);
+        Assert.Equal("111", group.WorkshopId);
+        Assert.Equal("Pack", group.Name);
+        Assert.Equal("https://steamcommunity.com/sharedfiles/filedetails/?id=111", group.SteamUrl);
+        Assert.Equal(
+            new[] { "PackOption", "PackBase", "PackExtra" },
+            group.Options.Select(option => option.ModId).ToArray());
+        Assert.Equal(
+            new[] { true, true, false },
+            group.Options.Select(option => option.Enabled).ToArray());
+        Assert.Equal(
+            new[] { 1, 3, 0 },
+            group.Options.Select(option => option.Index).ToArray());
+
+        ModListRow packRow = result.Rows.Single(row => row.ModId == "PackOption");
+        Assert.Equal(3, packRow.OptionCount);
+        Assert.Equal(2, packRow.EnabledOptionCount);
+        ModListRow soloRow = result.Rows.Single(row => row.ModId == "Solo");
+        Assert.Equal(0, soloRow.OptionCount);
+        Assert.Equal(0, soloRow.EnabledOptionCount);
+    }
+
+    [Fact]
+    public void Build_DetectsMultipleOptionsFromManualMappingAndEnabledRows()
+    {
+        var mapping = new ManualModMapping
+        {
+            WorkshopId = "111",
+            DisplayName = "My Multi Pack",
+            ModIds = new List<string> { "ModA", "ModB" }
+        };
+
+        ModListPresentation result = ModListPresenter.Build(
+            new[] { "111" },
+            new[] { "ModA", "ModB" },
+            new ModWorkshopScanResult(Array.Empty<ModWorkshopCandidate>()),
+            new[] { mapping });
+
+        ModListMultiOptionGroup group = Assert.Single(result.MultiOptionGroups);
+        Assert.Equal("111", group.WorkshopId);
+        Assert.Equal("My Multi Pack", group.Name);
+        Assert.Equal(new[] { "ModA", "ModB" }, group.Options.Select(option => option.ModId).ToArray());
+        Assert.All(group.Options, option => Assert.True(option.Enabled));
+        Assert.All(result.Rows, row =>
+        {
+            Assert.Equal(2, row.OptionCount);
+            Assert.Equal(2, row.EnabledOptionCount);
+        });
+    }
+
+    [Fact]
     public void Build_UnconfiguredManualMappingFallsThroughToConfiguredScanLink()
     {
         var scan = new ModWorkshopScanResult(new[]

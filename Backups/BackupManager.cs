@@ -27,7 +27,8 @@ public static class BackupManager
     public static BackupResult CreateBackup(
         AppConfig config,
         IProgress<BackupProgressUpdate>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string nameSuffix = "")
     {
         string zomboidData = ServerDataPathResolver.ResolveConfigured(config).DataPath ?? string.Empty;
         if (string.IsNullOrWhiteSpace(zomboidData) || !Directory.Exists(zomboidData))
@@ -50,7 +51,7 @@ public static class BackupManager
         {
             entries.AddRange(CollectAccountDatabases(zomboidData, baseName, snapshotDir));
             return WriteArchive(
-                entries, GetBackupsRoot(), zomboidData, config.LastIniFilePath, string.Empty, progress, cancellationToken);
+                entries, GetBackupsRoot(), zomboidData, config.LastIniFilePath, nameSuffix, progress, cancellationToken);
         }
         catch (Exception ex)
         {

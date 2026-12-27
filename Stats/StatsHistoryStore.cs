@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace ZomboidManager;
@@ -23,7 +24,11 @@ public sealed class StatsRestartEvent
 {
     public long Ts { get; init; }
     public string Reason { get; init; } = "";
+    public IReadOnlyList<StatsRestartMod> Mods { get; init; } = Array.Empty<StatsRestartMod>();
 }
+
+/// <summary>One Workshop item that triggered a mod-update restart.</summary>
+public sealed record StatsRestartMod(string WorkshopId, string Name);
 
 public sealed class StatsSession
 {
@@ -141,19 +146,64 @@ public sealed class StatsHistoryStore : IDisposable
         }
     }
 
-    public void AddRestart(DateTime utc, string reason)
+    public void AddRestart(DateTime utc, string reason, IReadOnlyList<StatsRestartMod>? mods = null)
     {
         ThrowIfDisposed();
         string normalized = NormalizeReason(reason);
+        StatsRestartMod[] updateMods = NormalizeRestartMods(mods);
+        string? modsJson = updateMods.Length > 0
+            ? JsonSerializer.Serialize(updateMods)
+            : null;
         long ts = ToUnixMs(utc);
         lock (_gate)
         {
             EnsureOpen();
             using var cmd = _conn!.CreateCommand();
-            cmd.CommandText = "INSERT INTO restarts (ts, reason) VALUES ($ts, $reason)";
+            cmd.CommandText = "INSERT INTO restarts (ts, reason, mods_json) VALUES ($ts, $reason, $mods)";
             cmd.Parameters.AddWithValue("$ts", ts);
             cmd.Parameters.AddWithValue("$reason", normalized);
+            cmd.Parameters.AddWithValue("$mods", modsJson is null ? DBNull.Value : modsJson);
             cmd.ExecuteNonQuery();
+        }
+    }
+
+    internal static StatsRestartMod[] NormalizeRestartMods(IReadOnlyList<StatsRestartMod>? mods)
+    {
+        if (mods is null || mods.Count == 0)
+            return Array.Empty<StatsRestartMod>();
+
+        var result = new List<StatsRestartMod>();
+        var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (StatsRestartMod? mod in mods)
+        {
+            if (mod is null)
+                continue;
+            string id = (mod.WorkshopId ?? string.Empty).Trim();
+            string name = (mod.Name ?? string.Empty).Trim();
+            if (id.Length == 0 && name.Length == 0)
+                continue;
+            // A row with only a name cannot be linked reliably; keep it under a unique key so it still shows.
+            string key = id.Length > 0 ? "id:" + id : "name:" + name;
+            if (!seenIds.Add(key))
+                continue;
+            result.Add(new StatsRestartMod(id, name.Length > 0 ? name : id));
+        }
+
+        return result.ToArray();
+    }
+
+    private static StatsRestartMod[] ParseRestartMods(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return Array.Empty<StatsRestartMod>();
+        try
+        {
+            List<StatsRestartMod>? parsed = JsonSerializer.Deserialize<List<StatsRestartMod>>(json);
+            return NormalizeRestartMods(parsed);
+        }
+        catch (JsonException)
+        {
+            return Array.Empty<StatsRestartMod>();
         }
     }
 
@@ -285,7 +335,13 @@ public sealed class StatsHistoryStore : IDisposable
             {
                 t = r.Ts,
                 reason = r.Reason,
-                at = FromUnixMs(r.Ts).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")
+                at = FromUnixMs(r.Ts).ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss"),
+                mods = r.Mods.Select(m => new
+                {
+                    workshopId = m.WorkshopId,
+                    name = m.Name,
+                    steamUrl = ManualModMappingHelper.SteamUrl(m.WorkshopId)
+                })
             }),
             uptime = new
             {
@@ -339,7 +395,8 @@ public sealed class StatsHistoryStore : IDisposable
             store.NoteOnline(t0.AddHours(1).AddMinutes(3));
             store.AddSample(t0.AddHours(1).AddMinutes(4), 2, 18, 41, 119L * 1024 * 1024 * 1024);
             store.AddRestart(t0.AddHours(2), RestartReasons.Manual);
-            store.AddRestart(t0.AddHours(3), RestartReasons.ModUpdate);
+            store.AddRestart(t0.AddHours(3), RestartReasons.ModUpdate,
+                new[] { new StatsRestartMod("123", "Test Mod") });
             store.AddRestart(t0.AddHours(4), RestartReasons.CrashRecovery);
             store.NoteOffline(t0.AddHours(4));
             store.NoteOnline(t0.AddHours(4).AddMinutes(8));
@@ -401,8 +458,13 @@ public sealed class StatsHistoryStore : IDisposable
                 uptimeSessions,
                 Array.Empty<StatsRestartEvent>());
             bool uptimeOk = uptime.HasData && Math.Abs(uptime.Percent - 50) < 0.2;
+            bool modsOk = dash.Restarts.Any(r =>
+                r.Reason == RestartReasons.ModUpdate
+                && r.Mods.Count == 1
+                && r.Mods[0].WorkshopId == "123"
+                && r.Mods[0].Name == "Test Mod");
 
-            bool ok = samplesOk && pruneOk && restartCount && reasonsOk && uptimeOk && File.Exists(db);
+            bool ok = samplesOk && pruneOk && restartCount && reasonsOk && uptimeOk && modsOk && File.Exists(db);
 
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
             {
@@ -412,6 +474,7 @@ public sealed class StatsHistoryStore : IDisposable
                 restartCount,
                 reasonsOk,
                 uptimeOk,
+                modsOk,
                 db,
                 sampleCount = dash.Samples.Count,
                 afterFirstBatch,
@@ -496,11 +559,13 @@ public sealed class StatsHistoryStore : IDisposable
                 CREATE TABLE IF NOT EXISTS restarts (
                   id INTEGER PRIMARY KEY AUTOINCREMENT,
                   ts INTEGER NOT NULL,
-                  reason TEXT NOT NULL
+                  reason TEXT NOT NULL,
+                  mods_json TEXT
                 )
                 """;
             restarts.ExecuteNonQuery();
         }
+        EnsureRestartsModsColumn();
         using (var ixRestarts = _conn.CreateCommand())
         {
             ixRestarts.CommandText = "CREATE INDEX IF NOT EXISTS ix_restarts_ts ON restarts(ts)";
@@ -523,6 +588,32 @@ public sealed class StatsHistoryStore : IDisposable
             ixSessions.CommandText = "CREATE INDEX IF NOT EXISTS ix_sessions_start ON sessions(start_ts)";
             ixSessions.ExecuteNonQuery();
         }
+    }
+
+    /// <summary>Older history databases predate mod details; add the nullable column in place.</summary>
+    private void EnsureRestartsModsColumn()
+    {
+        bool hasColumn = false;
+        using (var columns = _conn!.CreateCommand())
+        {
+            columns.CommandText = "PRAGMA table_info(restarts)";
+            using SqliteDataReader reader = columns.ExecuteReader();
+            while (reader.Read())
+            {
+                if (string.Equals(reader.GetString(1), "mods_json", StringComparison.OrdinalIgnoreCase))
+                {
+                    hasColumn = true;
+                    break;
+                }
+            }
+        }
+
+        if (hasColumn)
+            return;
+
+        using var alter = _conn.CreateCommand();
+        alter.CommandText = "ALTER TABLE restarts ADD COLUMN mods_json TEXT";
+        alter.ExecuteNonQuery();
     }
 
     private List<StatsSample> ReadSamples(long fromTs, long toTs, long bucketMs)
@@ -582,7 +673,7 @@ public sealed class StatsHistoryStore : IDisposable
         using var cmd = _conn!.CreateCommand();
         cmd.CommandText =
             """
-            SELECT ts, reason FROM restarts
+            SELECT ts, reason, mods_json FROM restarts
             WHERE ts >= $from AND ts <= $to
             ORDER BY ts DESC
             """;
@@ -594,7 +685,8 @@ public sealed class StatsHistoryStore : IDisposable
             result.Add(new StatsRestartEvent
             {
                 Ts = reader.GetInt64(0),
-                Reason = reader.GetString(1)
+                Reason = reader.GetString(1),
+                Mods = reader.IsDBNull(2) ? Array.Empty<StatsRestartMod>() : ParseRestartMods(reader.GetString(2))
             });
         }
 

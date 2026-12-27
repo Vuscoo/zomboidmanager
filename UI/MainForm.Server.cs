@@ -14,7 +14,9 @@ public partial class MainForm
         userStopInProgress: _userStopInProgress,
         modUpdateRestartActive: _modUpdateRestartFlow.IsActive,
         modWorkshopDownloadInFlight: _modAddDownloadInFlight || IsModAddDownloadOrphanAlive(),
-        backupRestoreInFlight: _backupRestoreInFlight);
+        backupRestoreInFlight: _backupRestoreInFlight,
+        worldResetInFlight: _worldResetInFlight,
+        mapReloadInFlight: _mapReloadInFlight);
 
     private bool IsServerMaintenanceActiveForClose => ServerMaintenanceGuard.IsActive(
         steamCmdUpdateInFlight: _steamCmdUpdateInFlight,
@@ -22,11 +24,15 @@ public partial class MainForm
         userStopInProgress: _userStopInProgress,
         modUpdateRestartActive: _modUpdateRestartFlow.IsActive,
         modWorkshopDownloadInFlight: _modAddDownloadInFlight,
-        backupRestoreInFlight: _backupRestoreInFlight);
+        backupRestoreInFlight: _backupRestoreInFlight,
+        worldResetInFlight: _worldResetInFlight,
+        mapReloadInFlight: _mapReloadInFlight);
 
     private string ResolveMaintenanceBlockMessage(string fallbackKey) =>
         Ui(_steamCmdUpdateInFlight
             ? "steamcmd.alreadyRunning"
+            : _mapReloadInFlight ? "mapReload.inProgress"
+            : _worldResetInFlight ? "reset.inProgress"
             : _backupRestoreInFlight ? "backup.restoreRunning" : fallbackKey);
 
     private void WireServerProcessEvents()
@@ -322,6 +328,20 @@ public partial class MainForm
         if (error is null)
             await HandleGetServerStatusAsync();
         return error;
+    }
+
+    /// <summary>Stops the server as an explicit user stop so status polling and close guards expect the shutdown.</summary>
+    private async Task<string?> StopServerForOperationAsync()
+    {
+        _userStopInProgress = true;
+        try
+        {
+            return await EnsureServerStoppedAsync();
+        }
+        finally
+        {
+            _userStopInProgress = false;
+        }
     }
 
     private async Task HandleUpdateServerAsync()

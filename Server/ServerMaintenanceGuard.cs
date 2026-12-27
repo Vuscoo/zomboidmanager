@@ -14,11 +14,15 @@ public static class ServerMaintenanceGuard
         bool userStopInProgress,
         bool modUpdateRestartActive,
         bool modWorkshopDownloadInFlight = false,
-        bool backupRestoreInFlight = false) =>
+        bool backupRestoreInFlight = false,
+        bool worldResetInFlight = false,
+        bool mapReloadInFlight = false) =>
         steamCmdUpdateInFlight
         || restartInProgress
         || userStopInProgress
         || modUpdateRestartActive
         || modWorkshopDownloadInFlight
-        || backupRestoreInFlight;
+        || backupRestoreInFlight
+        || worldResetInFlight
+        || mapReloadInFlight;
 }

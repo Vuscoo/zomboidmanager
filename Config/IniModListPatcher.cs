@@ -121,18 +121,27 @@ public static class IniModListPatcher
     /// removes Workshop items. The expected lists are what the user edited; when the file no
     /// longer matches them, nothing is written.
     /// </summary>
-    /// <param name="order">Indexes into <paramref name="expectedModIds"/> in the new order.</param>
+    /// <param name="order">
+    /// Entries in the new order: non-negative values are indexes into
+    /// <paramref name="expectedModIds"/>; negative values reference new entries in
+    /// <paramref name="addedModIds"/> as <c>-(index + 1)</c>.
+    /// </param>
     /// <returns>The backup path, or null when there was nothing to change.</returns>
     public static string? Rearrange(
         string iniPath,
         IReadOnlyList<string> expectedWorkshopIds,
         IReadOnlyList<string> expectedModIds,
         IReadOnlyList<int> order,
-        IReadOnlyCollection<string> removeWorkshopIds)
+        IReadOnlyCollection<string> removeWorkshopIds,
+        IReadOnlyList<string>? addedModIds = null,
+        IReadOnlyList<string>? addedWorkshopIds = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(iniPath);
+        List<string> addedMods = NormalizeModIds(addedModIds);
         if (order.Distinct().Count() != order.Count
-            || order.Any(index => index < 0 || index >= expectedModIds.Count))
+            || order.Any(index =>
+                index >= expectedModIds.Count
+                || (index < 0 && -index - 1 >= addedMods.Count)))
         {
             throw new ArgumentException("The new mod order is invalid.", nameof(order));
         }
@@ -153,10 +162,17 @@ public static class IniModListPatcher
                     "The mod list in the INI file changed in the meantime. Nothing was written; refresh and try again.");
             }
 
-            List<string> newMods = order.Select(index => mods[index]).ToList();
+            List<string> newMods = order
+                .Select(index => index >= 0 ? mods[index] : addedMods[-index - 1])
+                .ToList();
             List<string> newWorkshops = workshops.Where(id => !removeWorkshopIds.Contains(id)).ToList();
+            foreach (string workshopId in NormalizeWorkshopIds(addedWorkshopIds))
+            {
+                if (!newWorkshops.Contains(workshopId, StringComparer.Ordinal))
+                    newWorkshops.Add(workshopId);
+            }
             bool modsChanged = !newMods.SequenceEqual(mods, StringComparer.Ordinal);
-            bool workshopsChanged = newWorkshops.Count != workshops.Count;
+            bool workshopsChanged = !newWorkshops.SequenceEqual(workshops, StringComparer.Ordinal);
             if (!modsChanged && !workshopsChanged)
                 return null;
 
