@@ -133,14 +133,11 @@ public static class MapReloadManager
             return plan;
 
         var partialCells = new HashSet<(int X, int Y)>();
-        var affectedCells = new HashSet<(int X, int Y)>(wholeCells);
+        var affectedCells = new HashSet<(int X, int Y)>();
         foreach ((int cx, int cy) in partialChunks)
         {
-            var cell = (cx / ChunksPerCell, cy / ChunksPerCell);
-            partialCells.Add(cell);
-            affectedCells.Add(cell);
+            partialCells.Add((cx / ChunksPerCell, cy / ChunksPerCell));
         }
-        plan.CellsAffected = affectedCells.Count;
 
         bool TargetChunk(int cx, int cy)
         {
@@ -173,6 +170,7 @@ public static class MapReloadManager
                         continue;
                     string rel = Path.GetRelativePath(worldPath, file);
                     plan.ChunkFiles.Add(rel);
+                    affectedCells.Add((cx / ChunksPerCell, cy / ChunksPerCell));
                     plan.ChunkBytes += SafeLength(file);
                 }
             }
@@ -191,6 +189,7 @@ public static class MapReloadManager
                 if (!TargetChunk(cx, cy))
                     continue;
                 plan.IsoRegionFiles.Add(Path.GetRelativePath(worldPath, file));
+                affectedCells.Add((cx / ChunksPerCell, cy / ChunksPerCell));
                 plan.IsoRegionBytes += SafeLength(file);
             }
         }
@@ -213,9 +212,12 @@ public static class MapReloadManager
                 if (!TargetCell(cell))
                     continue;
                 plan.CellFiles.Add(Path.GetRelativePath(worldPath, file));
+                affectedCells.Add(cell);
                 plan.CellBytes += SafeLength(file);
             }
         }
+
+        plan.CellsAffected = affectedCells.Count;
 
         // Vehicles are stored in vehicles.db with wx/wy as chunk coordinates. Removing the matching
         // rows lets the regenerated chunks spawn fresh vehicles instead of leaving old cars behind.

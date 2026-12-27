@@ -132,7 +132,10 @@ public partial class MainForm
                 (List<string> workshopIds, List<string> modIds) =
                     IniManager.ParseModLists(IniManager.ReadIni(path));
                 ModWorkshopScanResult scan = ModWorkshopScanner.Scan(configSnapshot, steamCmdPath);
-                return ModHealthChecker.Check(workshopIds, modIds, scan);
+                string? serverBuild = SteamCmdUpdateHelper.ReadInstalledGameVersion(
+                    configSnapshot.ServerPath,
+                    ServerDataPathResolver.ResolveConfigured(configSnapshot).DataPath);
+                return ModHealthChecker.Check(workshopIds, modIds, scan, serverBuild);
             });
 
             SendToWeb("mod_health_result", new

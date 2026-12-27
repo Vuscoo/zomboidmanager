@@ -1185,7 +1185,7 @@
                   <svg class="icon" aria-hidden="true"><use href="#i-map"></use></svg>
                   <span data-i18n="mapReload.title">Map Reloader</span>
                 </h3>
-                <p class="muted" style="margin:4px 0 0" data-i18n="mapReload.hint">Regenerate only the map chunks you select. A full save backup is created first; the server is saved, stopped, patched and restarted automatically.</p>
+                <p class="muted" style="margin:4px 0 0" data-i18n="mapReload.hint">Regenerate only the map chunks you select. A full save backup is created first; a running server is saved, stopped and started again automatically.</p>
               </div>
               <div class="button-row" style="margin:0">
                 <button class="btn secondary" type="button" onclick="sendToCSharp('get_map_reload_info')">
@@ -1248,8 +1248,8 @@
             </div>
 
             <div class="reset-map-warning" style="margin-top:16px">
-              <strong data-i18n="mapReload.warningTitle">Selected chunks are reset to fresh map state</strong>
-              <p class="muted" data-i18n="mapReload.warning">Buildings, bases, loot, vehicles, blood, corpses and player edits in selected chunks are lost and regenerate from the current map and mods. A full save backup is always created first. Cell-level zombie/animal population is reset only for cells where every chunk is selected.</p>
+              <strong data-i18n="mapReload.warningTitle">Reloaded chunks are reset to fresh map state</strong>
+              <p class="muted" data-i18n="mapReload.warning">Buildings, bases, loot, vehicles, blood, corpses and player edits in reloaded chunks are lost and regenerate from the current map and mods. A full save backup is always created first. Cell-level zombie/animal population is reset only for cells that are reloaded completely.</p>
             </div>
 
             <div class="settings-section" style="margin-top:20px">

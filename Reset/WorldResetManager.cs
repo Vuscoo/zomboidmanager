@@ -84,7 +84,8 @@ public static class WorldResetManager
         }
     }
 
-    public static WorldResetInfo GetInfo(string? dataPath, string? lastIniFilePath)
+    /// <param name="countFiles">False skips the slow file count when only the paths are needed.</param>
+    public static WorldResetInfo GetInfo(string? dataPath, string? lastIniFilePath, bool countFiles = true)
     {
         string worldName = TryGetWorldName(lastIniFilePath) ?? string.Empty;
         string worldPath = ResolveWorldPath(dataPath, worldName) ?? string.Empty;
@@ -92,7 +93,7 @@ public static class WorldResetManager
             return new WorldResetInfo(false, dataPath ?? string.Empty, worldName, worldPath, false, 0, 0, false);
 
         bool exists = Directory.Exists(worldPath);
-        (int files, long bytes) = exists ? CountFiles(worldPath) : (0, 0);
+        (int files, long bytes) = exists && countFiles ? CountFiles(worldPath) : (0, 0);
         bool hasPlayersDb = exists && File.Exists(Path.Combine(worldPath, "players.db"));
         return new WorldResetInfo(true, dataPath ?? string.Empty, worldName, worldPath, exists, files, bytes, hasPlayersDb);
     }
@@ -197,10 +198,12 @@ public static class WorldResetManager
         }
         catch (Exception ex)
         {
-            if (movedOld && Directory.Exists(trash) && !Directory.Exists(worldPath))
+            if (movedOld && Directory.Exists(trash))
             {
                 try
                 {
+                    // Anything at worldPath now is only the fresh save; the old one is complete in trash.
+                    SafeDirectory.TryDelete(worldPath);
                     Directory.Move(trash, worldPath);
                     return new WorldResetResult(WorldResetStatus.Failed, ex.Message, files, bytes);
                 }

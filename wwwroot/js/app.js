@@ -3440,7 +3440,7 @@
     appendResetInfoRow(box, tr("reset.worldLabel"), payload.worldName || "-", payload.worldPath || "");
     const size = payload.worldExists
       ? fillTemplate("reset.size", {
-        files: Number(payload.fileCount || 0).toLocaleString(),
+        files: Number(payload.fileCount || 0).toLocaleString(statsLocale()),
         size: payload.sizeLabel || "0 B"
       })
       : tr("reset.worldMissing");
@@ -3530,6 +3530,7 @@
   let mapReloadPan = { x: 0, y: 0 };
   let mapReloadPanning = false;
   let mapReloadPanStart = null;
+  let mapReloadCellPresses = [];
   const MAP_RELOAD_ZOOM_LEVELS = [1, 1.5, 2, 3, 4, 6, 8];
   const MAP_RELOAD_COLORS = ["#a78bfa", "#f97316", "#22d3ee", "#f43f5e", "#84cc16", "#eab308", "#ec4899", "#14b8a6"];
 
@@ -3581,6 +3582,26 @@
       const [cx, cy] = key.split(",").map(Number);
       if (Math.floor(cx / 32) === x && Math.floor(cy / 32) === y) mapReloadPartialChunks.delete(key);
     }
+  }
+
+  function cellSelectionSnapshot(x, y) {
+    return {
+      x,
+      y,
+      whole: mapReloadWholeCells.has(cp(x, y)),
+      chunks: Array.from(mapReloadPartialChunks).filter((key) => {
+        const [cx, cy] = key.split(",").map(Number);
+        return cellOfChunk(cx, cy) === cp(x, y);
+      })
+    };
+  }
+
+  function restoreCellSelection(snapshot) {
+    removePartialChunksInCell(snapshot.x, snapshot.y);
+    mapReloadWholeCells.delete(cp(snapshot.x, snapshot.y));
+    if (snapshot.whole) mapReloadWholeCells.add(cp(snapshot.x, snapshot.y));
+    snapshot.chunks.forEach((key) => mapReloadPartialChunks.add(key));
+    mapReloadSelectionChanged();
   }
 
   function promoteCellIfFull(x, y) {
@@ -4313,6 +4334,7 @@
         mapReloadDragValue = !isChunkSelected(hit.cx, hit.cy);
         setChunk(hit.cx, hit.cy, mapReloadDragValue);
       } else {
+        mapReloadCellPresses = [...mapReloadCellPresses.slice(-1), cellSelectionSnapshot(hit.x, hit.y)];
         mapReloadDragValue = !mapReloadWholeCells.has(cp(hit.x, hit.y));
         setWholeCell(hit.x, hit.y, mapReloadDragValue);
       }
@@ -4348,6 +4370,12 @@
       if (mapReloadViewCell) return;
       const hit = mapReloadEventHit(event);
       if (hit?.kind !== "cell") return;
+      // The two presses of the double-click toggled the cell; put back what was painted before.
+      const pressed = mapReloadCellPresses[0];
+      if (mapReloadCellPresses.length === 2 && pressed.x === hit.x && pressed.y === hit.y) {
+        restoreCellSelection(pressed);
+      }
+      mapReloadCellPresses = [];
       mapReloadViewCell = { x: hit.x, y: hit.y };
       mapReloadHover = null;
       mapReloadHoverText(null);
@@ -4363,7 +4391,7 @@
   async function requestMapReloadApply() {
     if (!mapReloadInfo?.worldExists || mapReloadBusy || !mapReloadPreview?.canApply) return;
     const modeLabel = tr(mapReloadMode === "except" ? "mapReload.modeExcept" : "mapReload.modeSelected");
-    const message = fillTemplate("mapReload.confirmMessage", {
+    const message = fillTemplate(mapReloadMode === "except" ? "mapReload.confirmExcept" : "mapReload.confirmMessage", {
       mode: modeLabel,
       files: Number(mapReloadPreview.files || 0).toLocaleString(statsLocale()),
       size: mapReloadPreview.sizeLabel || "0 B",
@@ -4421,6 +4449,8 @@
     if (preview) {
       if (!payload.success) {
         preview.textContent = payload.message || tr("mapReload.previewEmpty");
+      } else if (payload.needsSelection) {
+        preview.textContent = tr("mapReload.exceptNeedsSelection");
       } else if (!payload.canApply) {
         preview.textContent = payload.files > 0 ? (mapReloadInfo?.serverRunning && mapReloadInfo?.rconConfigured === false ? tr("mapReload.rconRequired") : tr("mapReload.previewEmpty")) : tr("mapReload.previewEmpty");
       } else {

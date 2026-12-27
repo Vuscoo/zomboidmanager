@@ -178,7 +178,7 @@ public static class ModHealthChecker
         foreach (string modId in modOrder.Keys)
         {
             // The Mods= entry itself can be malformed even when it loads.
-            if (!ValidModIdRegex.IsMatch(modId))
+            if (build.Major >= 42 && !ValidModIdRegex.IsMatch(modId))
             {
                 List<ModWorkshopCandidate> badIdCandidates = localByMod.TryGetValue(modId, out List<ModWorkshopCandidate>? foundBadIdCandidates)
                     ? foundBadIdCandidates
@@ -334,14 +334,14 @@ public static class ModHealthChecker
                 });
             }
 
-            if (selection.IsLegacyRootOnly)
+            if (selection.IsLegacyRootOnly && build.Major >= 42)
             {
                 AddIssue(new ModHealthIssue
                 {
                     Category = "version",
                     Severity = "error",
                     Title = $"Build 41-style root mod.info layout: {CandidateName(chosen, modId)}",
-                    Detail = "This mod has no common/ or 42+ version folder. Build 42 ignores the root mod.info layout, so this mod is not properly loadable on 42.23.",
+                    Detail = $"This mod has no common/ or 42+ version folder. Build 42 ignores the root mod.info layout, so this mod is not properly loadable on {buildText}.",
                     Suggestion = "Replace it with a Build 42 version of the mod (or remove it). Check the mod's Workshop page for a B42 reupload/port.",
                     ModIds = new[] { modId },
                     WorkshopIds = modWorkshops,
@@ -657,7 +657,7 @@ public static class ModHealthChecker
                     ? $"The active mod.info declares versionMax={info.VersionMax}; the server is on {serverBuildText}."
                     : $"The active mod.info declares versionMax={info.VersionMax}, but the server is on {serverBuildText}. It may still load, but is not marked compatible with this build.",
                 Suggestion = build41Only
-                    ? "Replace it with a Build 42 version, or remove it. Build 41 mods are not supported on a 42.23 server."
+                    ? $"Replace it with a Build 42 version, or remove it. Build 41 mods are not supported on a {serverBuildText} server."
                     : "Check the Workshop page for a newer version. If none exists, test carefully or replace the mod with a maintained alternative.",
                 ModIds = new[] { modId },
                 WorkshopIds = workshopIds,

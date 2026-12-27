@@ -6,29 +6,33 @@ public partial class MainForm
 {
     private void HandleGetResetMapInfo()
     {
-        try
+        // Counting the files of a large save takes a while; keep the window responsive.
+        _ = Task.Run(() =>
         {
-            string? dataPath = ServerDataPathResolver.ResolveConfigured(_config).DataPath;
-            bool running = _serverProcessManager.IsPzServerJavaRunning();
-            WorldResetInfo info = WorldResetManager.GetInfo(dataPath, _config.LastIniFilePath);
-            SendToWeb("reset_map_info", new
+            try
             {
-                success = info.Configured && info.WorldPath.Length > 0,
-                configured = info.Configured,
-                worldName = info.WorldName,
-                worldPath = info.WorldPath,
-                worldExists = info.WorldExists,
-                fileCount = info.FileCount,
-                sizeLabel = info.Bytes > 0 ? FormatSize(info.Bytes) : "",
-                hasPlayersDb = info.HasPlayersDb,
-                serverRunning = running,
-                rconConfigured = IsRconConfigured()
-            });
-        }
-        catch (Exception ex)
-        {
-            SendToWeb("reset_map_info", new { success = false, message = ex.Message });
-        }
+                string? dataPath = ServerDataPathResolver.ResolveConfigured(_config).DataPath;
+                bool running = _serverProcessManager.IsPzServerJavaRunning();
+                WorldResetInfo info = WorldResetManager.GetInfo(dataPath, _config.LastIniFilePath);
+                SendToWeb("reset_map_info", new
+                {
+                    success = info.Configured && info.WorldPath.Length > 0,
+                    configured = info.Configured,
+                    worldName = info.WorldName,
+                    worldPath = info.WorldPath,
+                    worldExists = info.WorldExists,
+                    fileCount = info.FileCount,
+                    sizeLabel = info.Bytes > 0 ? FormatSize(info.Bytes) : "",
+                    hasPlayersDb = info.HasPlayersDb,
+                    serverRunning = running,
+                    rconConfigured = IsRconConfigured()
+                });
+            }
+            catch (Exception ex)
+            {
+                SendToWeb("reset_map_info", new { success = false, message = ex.Message });
+            }
+        });
     }
 
     private async Task HandleResetMapAsync(string modeValue, bool backupFirst, bool startAfter)
@@ -67,7 +71,7 @@ public partial class MainForm
         }
 
         string? dataPath = ServerDataPathResolver.ResolveConfigured(_config).DataPath;
-        WorldResetInfo info = WorldResetManager.GetInfo(dataPath, _config.LastIniFilePath);
+        WorldResetInfo info = WorldResetManager.GetInfo(dataPath, _config.LastIniFilePath, countFiles: false);
         if (!info.Configured || info.WorldPath.Length == 0 || !info.WorldExists)
         {
             Reply(false, Ui("reset.notFound", string.IsNullOrWhiteSpace(info.WorldName) ? "?" : info.WorldName));

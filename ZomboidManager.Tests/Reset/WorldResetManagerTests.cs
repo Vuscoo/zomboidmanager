@@ -116,6 +116,36 @@ public sealed class WorldResetManagerTests : IDisposable
         AssertNoTempDirectories();
     }
 
+    [Theory]
+    [InlineData(WorldResetMode.Full)]
+    [InlineData(WorldResetMode.KeepPlayers)]
+    public void Reset_WhenTheOldSaveCannotBePutBack_ReportsWhereItIs(WorldResetMode mode)
+    {
+        Seed();
+        FileStream? locked = null;
+        int checks = 0;
+        try
+        {
+            WorldResetResult result = WorldResetManager.Reset(Data, Ini, mode, () =>
+            {
+                if (++checks < 3)
+                    return false;
+                // The server came back and holds files in a new save at the same place.
+                Directory.CreateDirectory(World);
+                locked = new FileStream(Path.Combine(World, "locked.bin"), FileMode.Create, FileAccess.Write, FileShare.None);
+                return true;
+            });
+
+            Assert.Equal(WorldResetStatus.RollbackFailed, result.Status);
+            Assert.Equal("old-map", Read(Path.Combine(result.LeftoverPath!, "map", "chunk.bin")));
+            Assert.Equal("old-players", Read(Path.Combine(result.LeftoverPath!, "players.db")));
+        }
+        finally
+        {
+            locked?.Dispose();
+        }
+    }
+
     [Fact]
     public void Reset_MissingWorld_ReturnsNotFoundAndCreatesNothing()
     {

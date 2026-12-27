@@ -119,6 +119,13 @@ public partial class MainForm
         return true;
     }
 
+    /// <summary>"Everything except" without an exclusion would wipe the whole map; Reset Map is the tool for that.</summary>
+    private static bool IsEmptyExclusion(
+        MapReloadMode mode,
+        HashSet<(int X, int Y)> wholeCells,
+        HashSet<(int X, int Y)> partialChunks) =>
+        mode == MapReloadMode.ExceptSelected && wholeCells.Count == 0 && partialChunks.Count == 0;
+
     private void HandlePreviewMapReload(JsonElement data)
     {
         if (!ReadMapReloadRequest(data, out MapReloadMode mode, out HashSet<(int X, int Y)> wholeCells, out HashSet<(int X, int Y)> chunks))
@@ -136,10 +143,12 @@ public partial class MainForm
                 string worldPath = WorldResetManager.ResolveWorldPath(dataPath, worldName) ?? "";
                 MapReloadPlan plan = MapReloadManager.BuildPlan(worldPath, mode, wholeCells, chunks);
                 bool running = _serverProcessManager.IsPzServerJavaRunning();
+                bool needsSelection = IsEmptyExclusion(mode, wholeCells, chunks);
                 SendToWeb("map_reload_preview", new
                 {
                     success = true,
-                    canApply = plan.TotalFiles > 0 && !(running && !IsRconConfigured()),
+                    needsSelection,
+                    canApply = !needsSelection && plan.TotalFiles > 0 && !(running && !IsRconConfigured()),
                     files = plan.TotalFiles,
                     chunks = plan.ChunkFiles.Count,
                     isoregions = plan.IsoRegionFiles.Count,
@@ -167,7 +176,8 @@ public partial class MainForm
         }
 
 
-        if (!ReadMapReloadRequest(data, out MapReloadMode mode, out HashSet<(int X, int Y)> wholeCells, out HashSet<(int X, int Y)> chunks))
+        if (!ReadMapReloadRequest(data, out MapReloadMode mode, out HashSet<(int X, int Y)> wholeCells, out HashSet<(int X, int Y)> chunks)
+            || IsEmptyExclusion(mode, wholeCells, chunks))
         {
             Reply(false, Ui("mapReload.badRequest"));
             return;
@@ -194,13 +204,6 @@ public partial class MainForm
             return;
         }
 
-        MapReloadPlan plan = await Task.Run(() => MapReloadManager.BuildPlan(worldPath, mode, wholeCells, chunks));
-        if (plan.TotalFiles == 0)
-        {
-            Reply(false, Ui("mapReload.nothingToReset"));
-            return;
-        }
-
         _backupInProgress = true;
         _mapReloadInFlight = true;
         var cts = new CancellationTokenSource();
@@ -216,6 +219,13 @@ public partial class MainForm
 
         try
         {
+            MapReloadPlan plan = await Task.Run(() => MapReloadManager.BuildPlan(worldPath, mode, wholeCells, chunks));
+            if (plan.TotalFiles == 0)
+            {
+                Reply(false, Ui("mapReload.nothingToReset"));
+                return;
+            }
+
             await Task.Run(() => _serverBootMonitor.EvaluateAsync());
             bool javaRunning = await Task.Run(_serverProcessManager.IsPzServerJavaRunning);
             wasRunning = ServerStartGuard.ShouldBlockStart(_serverBootMonitor.Snapshot.State, javaRunning);
@@ -268,6 +278,14 @@ public partial class MainForm
             }
 
             SendBackupProgress("map-reload", true, null, cancellable: false, phase: Ui("mapReload.movingFiles"));
+            if (await Task.Run(_serverProcessManager.IsPzServerJavaRunning))
+            {
+                Reply(false, Ui("mapReload.serverRunning"));
+                return;
+            }
+
+            // The server saves more chunks and vehicles while it stops, so the first plan is outdated.
+            plan = await Task.Run(() => MapReloadManager.BuildPlan(worldPath, mode, wholeCells, chunks));
             string stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
             trashPath = Path.Combine(dataPath, "Saves", "MapReloadTrash", stamp);
             MapReloadMoveResult move = await Task.Run(() => MapReloadManager.MoveToTrash(worldPath, plan.AllFiles, trashPath));
@@ -305,7 +323,7 @@ public partial class MainForm
                 deletedVehicles,
                 backupName);
             Reply(true, message, backupName: backupName);
-            startServer = true;
+            startServer = wasRunning;
         }
         catch (OperationCanceledException)
         {

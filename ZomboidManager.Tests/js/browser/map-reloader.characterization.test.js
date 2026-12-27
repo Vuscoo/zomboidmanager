@@ -113,9 +113,40 @@ describe("map reloader", () => {
     const p = await cellPoint(app, 0, 2);
     await app.page.mouse.click(p.x, p.y);
     await app.page.waitForTimeout(260);
-    const previewReq = (await app.sent()).find((entry) => entry.action === "preview_map_reload");
+    const previewReq = (await app.sent()).findLast((entry) => entry.action === "preview_map_reload");
     assert.equal(previewReq.data.mode, "except");
     assert.deepEqual(previewReq.data.wholeCells, ["0,2"]);
+  });
+
+  test("except mode warns that everything outside the selection is reset", async () => {
+    await app.page.check('input[name="map-reload-mode"][value="except"]');
+    const preview = { success: true, canApply: true, files: 900, chunks: 800, isoregions: 90, cellFiles: 10, vehicles: 7, bytes: 2048, sizeLabel: "2.0 KB", wholeCells: 1, partialChunks: 0 };
+    await app.send({ type: "map_reload_preview", payload: { ...preview, canApply: false, needsSelection: true, wholeCells: 0 } });
+    assert.match(await app.text("#map-reload-preview"), /want to keep first/);
+    assert.equal(await app.page.locator("#map-reload-apply").isDisabled(), true);
+
+    const p = await cellPoint(app, 0, 2);
+    await app.page.mouse.click(p.x, p.y);
+    await app.send({ type: "map_reload_preview", payload: preview });
+    await app.click("#map-reload-apply");
+    const message = await app.text("#options-modal-message");
+    assert.match(message, /OUTSIDE your selection will be reset/);
+    assert.doesNotMatch(message, /Only the selected sections regenerate/);
+  });
+
+  test("double-clicking a painted cell keeps its chunks", async () => {
+    const p = await cellPoint(app, 1, 1);
+    await app.page.mouse.dblclick(p.x, p.y);
+    const chunk = await app.page.evaluate(() => {
+      const r = document.getElementById("map-reload-canvas").getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await app.page.mouse.click(chunk.x + 3, chunk.y + 3);
+    assert.match(await app.text("#map-reload-selection"), /1 cells, 1 chunks/);
+    await app.click("#map-reload-back");
+    await app.page.mouse.dblclick(p.x, p.y);
+    assert.equal(await app.page.locator("#map-reload-back").isVisible(), true);
+    assert.match(await app.text("#map-reload-selection"), /1 cells, 1 chunks/);
   });
 
   test("select all selects every cell and deselect all clears them", async () => {

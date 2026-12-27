@@ -144,6 +144,12 @@ public sealed class MapReloadManagerTests : IDisposable
         // Cell (3,6) has an excluded chunk, so its cell-level files stay; cell (2,2) has none excluded.
         Assert.DoesNotContain(@"chunkdata\chunkdata_3_6.bin", plan.CellFiles);
         Assert.Contains(@"chunkdata\chunkdata_2_2.bin", plan.CellFiles);
+        // The count describes what is reset, not what was selected to be kept.
+        Assert.Equal(
+            plan.ChunkFiles.Select(file => file.Split('\\'))
+                .Select(parts => (int.Parse(parts[1]) / 32, int.Parse(Path.GetFileNameWithoutExtension(parts[2])) / 32))
+                .Union([(2, 2)]).Distinct().Count(),
+            plan.CellsAffected);
         Assert.Equal(new long[] { 2, 3, 4 }, plan.VehicleIds.OrderBy(id => id).ToArray());
     }
 
