@@ -262,4 +262,15 @@ public sealed class ModHealthCheckerTests : IDisposable
         Assert.Contains(report.Issues, item =>
             item.Category == "malformed" && item.Title.Contains("Workshop item not in WorkshopItems=: B"));
     }
+
+    [Theory]
+    [InlineData("de", "Doppelter Eintrag in Mods=: A")]
+    [InlineData("uk", "Повторний запис у Mods=: A")]
+    [InlineData("en", "Duplicate Mods= entry: A")]
+    public void Findings_UseTheSelectedLanguage(string language, string expected)
+    {
+        ModHealthReport report = ModHealthChecker.Check([], ["A", "A"], null, language: language);
+
+        Assert.Contains(report.Issues, item => item.Title == expected);
+    }
 }

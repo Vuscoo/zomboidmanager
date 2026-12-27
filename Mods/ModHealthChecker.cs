@@ -64,8 +64,11 @@ public static class ModHealthChecker
         IReadOnlyList<string>? configuredWorkshopIds,
         IReadOnlyList<string>? configuredModIds,
         ModWorkshopScanResult? scan,
-        string? serverBuild = null)
+        string? serverBuild = null,
+        string? language = null)
     {
+        string T(string key, params object[] values) => AppLocalizer.Format(language, key, values);
+
         scan ??= new ModWorkshopScanResult(Array.Empty<ModWorkshopCandidate>());
         Version build = ParseVersion(serverBuild) ?? ParseVersion(DefaultServerBuild)!;
         string buildText = serverBuild is not null && ParseVersion(serverBuild) is not null
@@ -109,9 +112,9 @@ public static class ModHealthChecker
             {
                 Category = "malformed",
                 Severity = "warning",
-                Title = $"Duplicate Mods= entry: {group.Key}",
-                Detail = $"'{group.Key}' appears {group.Count()} times in Mods=.",
-                Suggestion = "Remove the duplicate entry from Mods=. Keep one entry in the intended load position.",
+                Title = T("modHealth.dupMod.title", group.Key),
+                Detail = T("modHealth.dupMod.detail", group.Key, group.Count()),
+                Suggestion = T("modHealth.dupMod.fix"),
                 ModIds = new[] { group.Key }
             });
         }
@@ -123,9 +126,9 @@ public static class ModHealthChecker
             {
                 Category = "malformed",
                 Severity = "warning",
-                Title = $"Duplicate WorkshopItems= entry: {group.Key}",
-                Detail = $"Workshop item {group.Key} appears {group.Count()} times in WorkshopItems=.",
-                Suggestion = "Remove the duplicate Workshop ID from WorkshopItems=.",
+                Title = T("modHealth.dupWorkshop.title", group.Key),
+                Detail = T("modHealth.dupWorkshop.detail", group.Key, group.Count()),
+                Suggestion = T("modHealth.dupWorkshop.fix"),
                 WorkshopIds = new[] { group.Key },
                 Links = LinksFor(new[] { group.Key })
             });
@@ -144,9 +147,9 @@ public static class ModHealthChecker
             {
                 Category = "malformed",
                 Severity = "warning",
-                Title = $"Workshop item {workshopId} is not installed locally",
-                Detail = "It is listed in WorkshopItems= but no downloaded Workshop folder metadata was found for it.",
-                Suggestion = "Restart the server or manager so Steam can download/register the item. If it still fails, verify the server-local Workshop content and appworkshop_108600.acf.",
+                Title = T("modHealth.noWorkshop.title", workshopId),
+                Detail = T("modHealth.noWorkshop.detail"),
+                Suggestion = T("modHealth.noWorkshop.fix"),
                 WorkshopIds = new[] { workshopId },
                 Links = LinksFor(new[] { workshopId })
             });
@@ -205,25 +208,25 @@ public static class ModHealthChecker
                 string suggestion;
                 if (usesModStorage == true)
                 {
-                    detail = "Build 42 only allows A-Z, a-z, 0-9, underscore, dot and hyphen in Mod IDs. This mod uses ModStorage (getModStorage/getFileReader/getFileWriter) in its Lua files, so the game's broken-modid warning is an actual problem for it.";
-                    suggestion = "ModStorage usage was found in this mod's Lua files. Because the Mod ID is unsupported, the game blocks ModStorage for it and its storage feature will fail. Wait for an author-side Mod ID fix or replace/remove the mod; a locally renamed ID breaks checksums.";
+                    detail = T("modHealth.badId.detailUsed");
+                    suggestion = T("modHealth.badId.fixUsed");
                 }
                 else if (usesModStorage == false)
                 {
-                    detail = "Build 42 only allows A-Z, a-z, 0-9, underscore, dot and hyphen in Mod IDs. The game logs a broken-modid warning, but this only blocks ModStorage, which this mod does not use.";
-                    suggestion = "No ModStorage usage was found in this mod's Lua files, so this warning is safe to ignore. The mod is fine to keep as long as it does not start using ModStorage; if a future update adds ModStorage, it will need an author-side Mod ID fix. A locally renamed ID breaks checksums.";
+                    detail = T("modHealth.badId.detailUnused");
+                    suggestion = T("modHealth.badId.fixUnused");
                 }
                 else
                 {
-                    detail = "Build 42 only allows A-Z, a-z, 0-9, underscore, dot and hyphen in Mod IDs. This ID loads but cannot use ModStorage, and may produce author-side errors.";
-                    suggestion = "Could not scan this mod's Lua files for ModStorage usage. The game only blocks ModStorage for this ID, so it is fine as long as the mod does not use ModStorage. A locally renamed ID breaks checksums.";
+                    detail = T("modHealth.badId.detailUnknown");
+                    suggestion = T("modHealth.badId.fixUnknown");
                 }
 
                 AddIssue(new ModHealthIssue
                 {
                     Category = "malformed",
                     Severity = "warning",
-                    Title = $"Mod ID uses unsupported characters: {modId}",
+                    Title = T("modHealth.badId.title", modId),
                     Detail = detail,
                     Suggestion = suggestion,
                     ModIds = new[] { modId },
@@ -245,14 +248,14 @@ public static class ModHealthChecker
                     .Distinct(StringComparer.Ordinal)
                     .ToList();
                 string suggestion = suggestedWorkshops.Count > 0
-                    ? $"The Mod ID may be misspelled, or Workshop item {string.Join(", ", suggestedWorkshops)} is not downloaded. Re-download the item and restart the server; otherwise remove the broken entry from Mods=."
-                    : "The Mod ID may be misspelled, the Workshop item is not downloaded, or the mod was removed. Verify Mods= and reinstall/update the source mod, or remove the entry.";
+                    ? T("modHealth.notInstalled.fixKnown", string.Join(", ", suggestedWorkshops))
+                    : T("modHealth.notInstalled.fix");
                 AddIssue(new ModHealthIssue
                 {
                     Category = "malformed",
                     Severity = "error",
-                    Title = $"Enabled mod is not installed: {modId}",
-                    Detail = $"'{modId}' is listed in Mods= but no installed Workshop/local mod metadata was found for it.",
+                    Title = T("modHealth.notInstalled.title", modId),
+                    Detail = T("modHealth.notInstalled.detail", modId),
                     Suggestion = suggestion,
                     ModIds = new[] { modId },
                     WorkshopIds = suggestedWorkshops,
@@ -284,9 +287,9 @@ public static class ModHealthChecker
                 {
                     Category = "malformed",
                     Severity = "warning",
-                    Title = $"Could not locate mod files for {CandidateName(chosen, modId)}",
-                    Detail = $"The installed metadata source for '{modId}' does not point to a readable mod folder.",
-                    Suggestion = "Re-download/re-subscribe to the mod and restart the server, or remove the broken entry from Mods=.",
+                    Title = T("modHealth.noFiles.title", CandidateName(chosen, modId)),
+                    Detail = T("modHealth.noFiles.detail", modId),
+                    Suggestion = T("modHealth.noFiles.fix"),
                     ModIds = new[] { modId },
                     WorkshopIds = modWorkshops,
                     Links = LinksFor(modWorkshops)
@@ -305,9 +308,9 @@ public static class ModHealthChecker
                 {
                     Category = "malformed",
                     Severity = "warning",
-                    Title = $"Missing or unreadable mod.info: {CandidateName(chosen, modId)}",
-                    Detail = $"No readable mod.info was found for '{modId}' in '{modRoot}' or its version subfolders.",
-                    Suggestion = "Re-download or re-subscribe to the mod. If it is a local mod, verify its folder layout and mod.info syntax.",
+                    Title = T("modHealth.noInfo.title", CandidateName(chosen, modId)),
+                    Detail = T("modHealth.noInfo.detail", modId, modRoot!),
+                    Suggestion = T("modHealth.noInfo.fix"),
                     ModIds = new[] { modId },
                     WorkshopIds = modWorkshops,
                     Links = LinksFor(modWorkshops)
@@ -325,9 +328,9 @@ public static class ModHealthChecker
                 {
                     Category = "malformed",
                     Severity = "warning",
-                    Title = $"Mod ID mismatch in mod.info: {modId}",
-                    Detail = $"Mods= entry '{modId}' resolved to mod.info id '{info.Id}'.",
-                    Suggestion = "Use the Mod ID from the mod's active mod.info in Mods=, or update/replace the mod if the package is corrupted.",
+                    Title = T("modHealth.idMismatch.title", modId),
+                    Detail = T("modHealth.idMismatch.detail", modId, info.Id),
+                    Suggestion = T("modHealth.idMismatch.fix"),
                     ModIds = new[] { modId },
                     WorkshopIds = modWorkshops,
                     Links = LinksFor(modWorkshops)
@@ -340,9 +343,9 @@ public static class ModHealthChecker
                 {
                     Category = "version",
                     Severity = "error",
-                    Title = $"Build 41-style root mod.info layout: {CandidateName(chosen, modId)}",
-                    Detail = $"This mod has no common/ or 42+ version folder. Build 42 ignores the root mod.info layout, so this mod is not properly loadable on {buildText}.",
-                    Suggestion = "Replace it with a Build 42 version of the mod (or remove it). Check the mod's Workshop page for a B42 reupload/port.",
+                    Title = T("modHealth.legacy.title", CandidateName(chosen, modId)),
+                    Detail = T("modHealth.legacy.detail", buildText),
+                    Suggestion = T("modHealth.legacy.fix"),
                     ModIds = new[] { modId },
                     WorkshopIds = modWorkshops,
                     Links = LinksFor(modWorkshops)
@@ -350,7 +353,7 @@ public static class ModHealthChecker
             }
             else
             {
-                CheckVersionRange(modId, CandidateName(chosen, modId), info, build, buildText, modWorkshops, AddIssue);
+                CheckVersionRange(modId, CandidateName(chosen, modId), info, build, buildText, modWorkshops, T, AddIssue);
             }
 
             if (!string.IsNullOrWhiteSpace(chosen.WorkshopId)
@@ -361,9 +364,9 @@ public static class ModHealthChecker
                 {
                     Category = "malformed",
                     Severity = "warning",
-                    Title = $"Workshop item not in WorkshopItems=: {CandidateName(chosen, modId)}",
-                    Detail = $"'{modId}' comes from installed Workshop item {chosen.WorkshopId}, but that Workshop ID is not listed in WorkshopItems=, so clients will not be told to download it.",
-                    Suggestion = $"Add Workshop ID {chosen.WorkshopId} to WorkshopItems= (or add the mod through the Add Workshop mod tool).",
+                    Title = T("modHealth.notListed.title", CandidateName(chosen, modId)),
+                    Detail = T("modHealth.notListed.detail", modId, chosen.WorkshopId!),
+                    Suggestion = T("modHealth.notListed.fix", chosen.WorkshopId!),
                     ModIds = new[] { modId },
                     WorkshopIds = new[] { chosen.WorkshopId! },
                     Links = LinksFor(new[] { chosen.WorkshopId! })
@@ -397,9 +400,9 @@ public static class ModHealthChecker
                 {
                     Category = "conflict",
                     Severity = "error",
-                    Title = $"Conflict: {aName} and {bName}",
-                    Detail = $"'{modId}' declares that it is incompatible with '{other}', and both are enabled in Mods=.",
-                    Suggestion = "Disable or remove one of them. If they are alternative variants of the same mod, keep only the variant you want.",
+                    Title = T("modHealth.conflict.title", aName, bName),
+                    Detail = T("modHealth.conflict.detail", modId, other),
+                    Suggestion = T("modHealth.conflict.fix"),
                     ModIds = pair,
                     WorkshopIds = ws,
                     Links = LinksFor(ws)
@@ -425,20 +428,21 @@ public static class ModHealthChecker
                         string wsId = depWorkshops.FirstOrDefault() ?? "";
                         bool wsConfigured = wsId.Length > 0 && configuredWorkshopSet.Contains(wsId);
                         suggestion = wsId.Length > 0 && !wsConfigured
-                            ? $"Enable '{required}' in Mods= before '{modId}' and add Workshop item {wsId} to WorkshopItems=."
-                            : $"Enable '{required}' in Mods= before '{modId}' (required library is already installed).";
+                            ? T("modHealth.missing.fixAdd", required, modId, wsId)
+                            : T("modHealth.missing.fixEnable", required, modId);
                     }
                     else
                     {
-                        string wsText = depWorkshops.Count > 0 ? $" (Workshop item {string.Join(", ", depWorkshops)})" : "";
-                        suggestion = $"Install the missing library '{required}'{wsText} and enable it before '{modId}', or remove '{modId}'.";
+                        suggestion = depWorkshops.Count > 0
+                            ? T("modHealth.missing.fixInstallKnown", required, modId, string.Join(", ", depWorkshops))
+                            : T("modHealth.missing.fixInstall", required, modId);
                     }
                     AddIssue(new ModHealthIssue
                     {
                         Category = "missing-library",
                         Severity = "error",
-                        Title = $"{NameOf(modId)} requires missing library {required}",
-                        Detail = $"'{modId}' declares require={required}, but '{required}' is not enabled in Mods=.",
+                        Title = T("modHealth.missing.title", NameOf(modId), required),
+                        Detail = T("modHealth.missing.detail", modId, required),
                         Suggestion = suggestion,
                         ModIds = new[] { modId, required },
                         WorkshopIds = depWorkshops,
@@ -453,9 +457,9 @@ public static class ModHealthChecker
                     {
                         Category = "load-order",
                         Severity = "warning",
-                        Title = $"Load order: {required} should load before {NameOf(modId)}",
-                        Detail = $"'{modId}' requires '{required}', but '{required}' appears later in Mods=.",
-                        Suggestion = $"Move '{required}' before '{modId}' in the Mods= line.",
+                        Title = T("modHealth.order.title", required, NameOf(modId)),
+                        Detail = T("modHealth.order.detailRequire", modId, required),
+                        Suggestion = T("modHealth.order.fix", required, modId),
                         ModIds = new[] { modId, required },
                         MoveModId = required,
                         MoveBeforeModId = modId
@@ -474,9 +478,9 @@ public static class ModHealthChecker
                     {
                         Category = "load-order",
                         Severity = "warning",
-                        Title = $"Load order: {after} should load before {NameOf(modId)}",
-                        Detail = $"'{modId}' declares loadModAfter={after}, but '{after}' appears later in Mods=.",
-                        Suggestion = $"Move '{after}' before '{modId}' in the Mods= line.",
+                        Title = T("modHealth.order.title", after, NameOf(modId)),
+                        Detail = T("modHealth.order.detailAfter", modId, after),
+                        Suggestion = T("modHealth.order.fix", after, modId),
                         ModIds = new[] { modId, after },
                         MoveModId = after,
                         MoveBeforeModId = modId
@@ -495,9 +499,9 @@ public static class ModHealthChecker
                     {
                         Category = "load-order",
                         Severity = "warning",
-                        Title = $"Load order: {NameOf(modId)} should load before {before}",
-                        Detail = $"'{modId}' declares loadModBefore={before}, but '{modId}' appears later in Mods=.",
-                        Suggestion = $"Move '{modId}' before '{before}' in the Mods= line.",
+                        Title = T("modHealth.order.title", NameOf(modId), before),
+                        Detail = T("modHealth.order.detailBefore", modId, before),
+                        Suggestion = T("modHealth.order.fix", modId, before),
                         ModIds = new[] { modId, before },
                         MoveModId = modId,
                         MoveBeforeModId = before
@@ -625,8 +629,11 @@ public static class ModHealthChecker
         Version serverBuild,
         string serverBuildText,
         IReadOnlyList<string> workshopIds,
+        Func<string, object[], string> translate,
         Action<ModHealthIssue> addIssue)
     {
+        string T(string key, params object[] values) => translate(key, values);
+
         Version? min = ParseVersion(info.VersionMin);
         Version? max = ParseVersion(info.VersionMax);
         if (min is not null && CompareVersions(serverBuild, min) < 0)
@@ -635,9 +642,9 @@ public static class ModHealthChecker
             {
                 Category = "version",
                 Severity = "error",
-                Title = $"{name} requires a newer game build ({info.VersionMin})",
-                Detail = $"The active mod.info declares versionMin={info.VersionMin}, but the server is on {serverBuildText}.",
-                Suggestion = "Update the dedicated server to the required build, or replace/remove this mod with a version compatible with the current server build.",
+                Title = T("modHealth.min.title", name, info.VersionMin),
+                Detail = T("modHealth.min.detail", info.VersionMin, serverBuildText),
+                Suggestion = T("modHealth.min.fix"),
                 ModIds = new[] { modId },
                 WorkshopIds = workshopIds,
                 Links = LinksFor(workshopIds)
@@ -651,14 +658,14 @@ public static class ModHealthChecker
                 Category = "version",
                 Severity = build41Only ? "error" : "warning",
                 Title = build41Only
-                    ? $"Build 41-only mod: {name}"
-                    : $"{name} lists support only up to {info.VersionMax}",
+                    ? T("modHealth.max41.title", name)
+                    : T("modHealth.max.title", name, info.VersionMax),
                 Detail = build41Only
-                    ? $"The active mod.info declares versionMax={info.VersionMax}; the server is on {serverBuildText}."
-                    : $"The active mod.info declares versionMax={info.VersionMax}, but the server is on {serverBuildText}. It may still load, but is not marked compatible with this build.",
+                    ? T("modHealth.max41.detail", info.VersionMax, serverBuildText)
+                    : T("modHealth.max.detail", info.VersionMax, serverBuildText),
                 Suggestion = build41Only
-                    ? $"Replace it with a Build 42 version, or remove it. Build 41 mods are not supported on a {serverBuildText} server."
-                    : "Check the Workshop page for a newer version. If none exists, test carefully or replace the mod with a maintained alternative.",
+                    ? T("modHealth.max41.fix", serverBuildText)
+                    : T("modHealth.max.fix"),
                 ModIds = new[] { modId },
                 WorkshopIds = workshopIds,
                 Links = LinksFor(workshopIds)

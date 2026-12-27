@@ -67,8 +67,8 @@
 - Manual, weekly, or one-time backups, also while the server is running
 - Restore from inside the app. Your current state is saved first
 - Old backups can be deleted automatically
-- Reset & regenerate the map from the Tools tab: delete the world save for a fresh start, with optional safety backup, automatic restart, or keeping characters from `players.db`
-- **Map Reloader** in the Tools tab: select cells or individual 8×8-tile chunks on the map, reload only those sections (or everything except them), regenerate vehicles in those chunks, compare mod map placement, and keep full backups with one-click delete and confirmation. Includes Select all / Deselect all, zoom buttons, mouse-wheel zoom and right-drag pan.
+- Reset the whole map for a fresh start, with an optional backup and the choice to keep all characters
+- **Map Reloader**: regenerate only the cells or chunks you select, or everything except them. A full backup is always created first
 
 ![Backup Manager with the backup list and schedule](.github/assets/05-backups.png)
 
@@ -76,7 +76,7 @@
 
 - Add mods by Workshop link or ID. The app finds the Mod IDs and downloads the mod with SteamCMD when needed
 - Remove mods and change the load order by dragging
-- Check for missing dependencies, duplicate entries, and mods deleted from the Workshop
+- Check for missing dependencies, conflicts, wrong load order, duplicate entries, and mods deleted from the Workshop
 - Edit `server.ini` and `SandboxVars.lua` by category, with search
 - Save complete setups as profiles and switch between them
 - Update the dedicated server with SteamCMD, with an optional backup and player warning first

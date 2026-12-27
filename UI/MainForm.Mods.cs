@@ -135,7 +135,7 @@ public partial class MainForm
                 string? serverBuild = SteamCmdUpdateHelper.ReadInstalledGameVersion(
                     configSnapshot.ServerPath,
                     ServerDataPathResolver.ResolveConfigured(configSnapshot).DataPath);
-                return ModHealthChecker.Check(workshopIds, modIds, scan, serverBuild);
+                return ModHealthChecker.Check(workshopIds, modIds, scan, serverBuild, configSnapshot.UiLanguage);
             });
 
             SendToWeb("mod_health_result", new
