@@ -823,6 +823,22 @@ public static class MapReloadManager
         }
     }
 
+    /// <summary>Deletes one quarantine folder and its parent once no other quarantine is left in it.</summary>
+    public static void DeleteTrash(string trashRoot)
+    {
+        SafeDirectory.TryDelete(trashRoot);
+        string? parent = Path.GetDirectoryName(Path.GetFullPath(trashRoot));
+        try
+        {
+            if (parent is not null && Directory.Exists(parent) && !Directory.EnumerateFileSystemEntries(parent).Any())
+                Directory.Delete(parent);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // An empty folder may stay behind.
+        }
+    }
+
     public static bool RestoreFromTrash(string trashRoot, string worldPath, out string error)
     {
         error = "";
@@ -843,7 +859,7 @@ public static class MapReloadManager
                     File.Delete(dest);
                 File.Move(file, dest);
             }
-            SafeDirectory.TryDelete(trashFull);
+            DeleteTrash(trashFull);
             return true;
         }
         catch (Exception ex)

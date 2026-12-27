@@ -508,7 +508,7 @@ public static partial class AppLocalizer
             ["mapReload.cancelled"] = "Map reload cancelled. Nothing was changed.",
             ["mapReload.backupFailed"] = "The map backup failed, so nothing was changed: {0}",
             ["mapReload.failed"] = "Map reload failed, the previous map was kept: {0}",
-            ["mapReload.done"] = "Map reload applied: {0} files in {1} cells ({2} chunks, {3} vehicles) were moved out and will regenerate. Full backup: {4}.",
+            ["mapReload.done"] = "Map sections were reset. Chunks: {2}, vehicles: {3}, files: {0}, affected cells: {1}. Full backup: {4}.",
             ["mapReload.serverRunning"] = "The server is running again, so the map was not changed. Stop it and try again.",
             ["mapReload.vehicleDeleteFailed"] = "The vehicle database could not be updated, so the map was restored: {0}",
             ["mapReload.backupNotFound"] = "Map backup not found.",

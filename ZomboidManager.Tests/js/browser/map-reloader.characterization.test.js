@@ -142,17 +142,17 @@ describe("map reloader", () => {
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     });
     await app.page.mouse.click(chunk.x + 3, chunk.y + 3);
-    assert.match(await app.text("#map-reload-selection"), /1 cells, 1 chunks/);
+    assert.match(await app.text("#map-reload-selection"), /cells: 1, chunks: 1$/);
     await app.click("#map-reload-back");
     await app.page.mouse.dblclick(p.x, p.y);
     assert.equal(await app.page.locator("#map-reload-back").isVisible(), true);
-    assert.match(await app.text("#map-reload-selection"), /1 cells, 1 chunks/);
+    assert.match(await app.text("#map-reload-selection"), /cells: 1, chunks: 1$/);
   });
 
   test("select all selects every cell and deselect all clears them", async () => {
     await app.click("#map-reload-select-all");
-    assert.match(await app.text("#map-reload-selection"), /12 cells/);
-    assert.match(await app.text("#map-reload-selection"), /12,288 chunks/);
+    assert.match(await app.text("#map-reload-selection"), /cells: 12,/);
+    assert.match(await app.text("#map-reload-selection"), /chunks: 12,288$/);
     await app.page.waitForTimeout(240);
     const previewReq = (await app.sent()).find((entry) => entry.action === "preview_map_reload");
     assert.equal(previewReq.data.wholeCells.length, 12);
@@ -179,8 +179,8 @@ describe("map reloader", () => {
     assert.equal(await app.page.locator("#map-reload-back").isVisible(), true);
     assert.equal(await app.page.locator("#map-reload-cell-select").isVisible(), true);
     await app.click("#map-reload-cell-select");
-    assert.match(await app.text("#map-reload-selection"), /1 cells/);
-    assert.match(await app.text("#map-reload-selection"), /1,024 chunks/);
+    assert.match(await app.text("#map-reload-selection"), /cells: 1,/);
+    assert.match(await app.text("#map-reload-selection"), /chunks: 1,024$/);
     await app.click("#map-reload-cell-clear");
     assert.match(await app.text("#map-reload-selection"), /Select sections on the map/);
     await app.click("#map-reload-back");

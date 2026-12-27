@@ -12,7 +12,7 @@ public partial class MainForm
             try
             {
                 string? dataPath = ServerDataPathResolver.ResolveConfigured(_config).DataPath;
-                bool running = _serverProcessManager.IsPzServerJavaRunning();
+                bool running = IsServerRunningOrStarting();
                 WorldResetInfo info = WorldResetManager.GetInfo(dataPath, _config.LastIniFilePath);
                 SendToWeb("reset_map_info", new
                 {
@@ -229,10 +229,10 @@ public partial class MainForm
             SendBackupProgress("reset", false, null, cancellable: false);
             if (backupCreated)
                 HandleListBackups();
-            HandleGetResetMapInfo();
         }
 
         if (startServer)
             HandleStartServer();
+        HandleGetResetMapInfo();
     }
 }

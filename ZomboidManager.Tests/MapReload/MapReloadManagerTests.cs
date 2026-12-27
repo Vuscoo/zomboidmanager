@@ -195,5 +195,19 @@ public sealed class MapReloadManagerTests : IDisposable
         Assert.Equal("a", File.ReadAllText(Path.Combine(World, @"map\100\200.bin")));
         Assert.Equal("cd", File.ReadAllText(Path.Combine(World, @"chunkdata\chunkdata_3_6.bin")));
         Assert.False(Directory.Exists(Trash));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(Trash)));
+    }
+
+    [Fact]
+    public void DeleteTrash_KeepsTheParentWhileAnotherQuarantineIsLeft()
+    {
+        string other = Path.Combine(Path.GetDirectoryName(Trash)!, "other");
+        Directory.CreateDirectory(Trash);
+        Directory.CreateDirectory(other);
+
+        MapReloadManager.DeleteTrash(Trash);
+
+        Assert.False(Directory.Exists(Trash));
+        Assert.True(Directory.Exists(other));
     }
 }

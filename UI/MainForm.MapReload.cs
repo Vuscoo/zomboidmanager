@@ -10,6 +10,12 @@ public partial class MainForm
     private static bool IsMapReloadBackup(BackupInfo backup) =>
         backup.IsZip && backup.Name.Contains("_before-map-reload", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Also true while a server that was just launched has no Java process yet.</summary>
+    private bool IsServerRunningOrStarting() =>
+        ServerStartGuard.ShouldBlockStart(
+            _serverBootMonitor.Snapshot.State,
+            _serverProcessManager.IsPzServerJavaRunning());
+
     private void HandleGetMapReloadInfo()
     {
         _ = Task.Run(() =>
@@ -18,7 +24,7 @@ public partial class MainForm
             {
                 string? dataPath = ServerDataPathResolver.ResolveConfigured(_config).DataPath;
                 MapReloadInfo info = MapReloadManager.GetInfo(_config, dataPath, _config.LastIniFilePath);
-                bool running = _serverProcessManager.IsPzServerJavaRunning();
+                bool running = IsServerRunningOrStarting();
                 object payload = new
                 {
                     success = info.Configured && info.WorldPath.Length > 0,
@@ -142,7 +148,7 @@ public partial class MainForm
                 string worldName = WorldResetManager.TryGetWorldName(_config.LastIniFilePath) ?? "";
                 string worldPath = WorldResetManager.ResolveWorldPath(dataPath, worldName) ?? "";
                 MapReloadPlan plan = MapReloadManager.BuildPlan(worldPath, mode, wholeCells, chunks);
-                bool running = _serverProcessManager.IsPzServerJavaRunning();
+                bool running = IsServerRunningOrStarting();
                 bool needsSelection = IsEmptyExclusion(mode, wholeCells, chunks);
                 SendToWeb("map_reload_preview", new
                 {
@@ -312,7 +318,7 @@ public partial class MainForm
                 deletedVehicles = vehicleDelete.Deleted;
             }
 
-            SafeDirectory.TryDelete(move.TrashPath);
+            MapReloadManager.DeleteTrash(move.TrashPath);
             moved = false;
             string backupName = Path.GetFileName(backup.Path ?? "");
             string message = Ui(
@@ -341,7 +347,9 @@ public partial class MainForm
             if (moved && trashPath.Length > 0)
             {
                 // Patch failed after moving files: put the previous chunks back before restarting.
-                try { MapReloadManager.RestoreFromTrash(trashPath, worldPath, out _); } catch { /* backup remains */ }
+                // Without them the server would generate those chunks again, so it stays stopped then.
+                if (!MapReloadManager.RestoreFromTrash(trashPath, worldPath, out _))
+                    startServer = false;
             }
             _backupInProgress = false;
             _mapReloadInFlight = false;
@@ -349,11 +357,11 @@ public partial class MainForm
             cts.Dispose();
             SendBackupProgress("map-reload", false, null, cancellable: false);
             HandleListBackups();
+            // Inside finally: the early returns above must bring a stopped server back, too.
+            if (startServer)
+                HandleStartServer();
             HandleGetMapReloadInfo();
         }
-
-        if (startServer)
-            HandleStartServer();
     }
 
     private void HandleReleaseMapReloadCache()

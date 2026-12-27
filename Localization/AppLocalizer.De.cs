@@ -494,7 +494,7 @@ public static partial class AppLocalizer
             ["mapReload.cancelled"] = "Karten-Reload abgebrochen. Nichts wurde geändert.",
             ["mapReload.backupFailed"] = "Das Karten-Backup ist fehlgeschlagen, daher wurde nichts geändert: {0}",
             ["mapReload.failed"] = "Karten-Reload fehlgeschlagen, die bisherige Karte wurde behalten: {0}",
-            ["mapReload.done"] = "Karten-Reload angewendet: {0} Dateien in {1} Zellen ({2} Chunks, {3} Fahrzeuge) wurden verschoben und werden neu erzeugt. Vollständiges Backup: {4}.",
+            ["mapReload.done"] = "Kartenbereiche wurden zurückgesetzt. Chunks: {2}, Fahrzeuge: {3}, Dateien: {0}, betroffene Zellen: {1}. Vollständiges Backup: {4}.",
             ["mapReload.serverRunning"] = "Der Server läuft wieder, deshalb wurde die Karte nicht geändert. Stoppe ihn und versuche es erneut.",
             ["mapReload.vehicleDeleteFailed"] = "Die Fahrzeugdatenbank konnte nicht aktualisiert werden, daher wurde die Karte wiederhergestellt: {0}",
             ["mapReload.backupNotFound"] = "Karten-Backup nicht gefunden.",
